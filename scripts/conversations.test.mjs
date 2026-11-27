@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationState, conversationListItems, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../client/src/lib/conversations.mjs';
+import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../client/src/lib/conversations.mjs';
 
 const now = Date.parse('2026-10-01T12:00:00Z');
 test('Home and Messages use identical request and meeting states', () => {
@@ -56,6 +56,15 @@ test('repeated mentoring sessions form one peer conversation', () => {
   assert.deepEqual(conversationThreads(sessions, 'viewer').map(session => session.id), [2, 3]);
   assert.deepEqual(peerConversationSessions(sessions, sessions[0], 'viewer').map(session => session.id), [2, 1]);
   assert.equal(conversationUnreadCount(peerConversationSessions(sessions, sessions[0], 'viewer'), { 1: 2, 2: 3 }), 5);
+});
+
+test('a newer request cannot hide an older meeting that needs reflection', () => {
+  const sessions = [
+    { id: 1, mentor_id: 'mentor', mentee_id: 'viewer', status: 'scheduled', scheduled_at: '2026-09-30', viewer_completed: false, created_at: '2026-09-01', last_activity_at: '2026-09-30', conversation_archived: false },
+    { id: 2, mentor_id: 'mentor', mentee_id: 'viewer', status: 'pending', isMentor: false, created_at: '2026-10-02', last_activity_at: '2026-10-02', conversation_archived: false },
+  ];
+  assert.equal(peerConversationState(sessions, sessions[1], 'viewer', now), 'needs');
+  assert.deepEqual(conversationListItems(sessions, [], 'needs', 'viewer').map(item => item.data.id), [2]);
 });
 
 test('the old session API remains usable while the migration rolls out', () => {

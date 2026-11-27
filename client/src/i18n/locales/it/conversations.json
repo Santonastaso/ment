@@ -46,7 +46,7 @@
   "conversations.archive": "Rimuovi dalla posta in arrivo",
   "conversations.restore": "Riporta nella posta in arrivo",
   "conversations.archiveHelp": "Le conversazioni rimosse non vengono eliminate. Restano disponibili qui e tornano nella posta in arrivo quando arriva un nuovo messaggio o una nuova richiesta.",
-  "conversations.delete": "Elimina conversazione",
+  "conversations.delete": "Elimina dalla posta in arrivo",
   "conversations.deleteConfirm": "Eliminare questa conversazione dalla tua posta in arrivo? L’altra persona conserverà la propria copia.",
   "conversations.unreadCount": "{count} messaggi non letti",
   "conversations.state.reply": "Rispondi",

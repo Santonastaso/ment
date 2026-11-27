@@ -46,7 +46,7 @@
   "conversations.archive": "Retirer de la boîte de réception",
   "conversations.restore": "Remettre dans la boîte de réception",
   "conversations.archiveHelp": "Les conversations retirées ne sont pas supprimées. Elles restent disponibles ici et reviennent dans la boîte de réception après un nouveau message ou une nouvelle demande.",
-  "conversations.delete": "Supprimer la conversation",
+  "conversations.delete": "Supprimer de la boîte de réception",
   "conversations.deleteConfirm": "Supprimer cette conversation de votre boîte de réception ? L’autre personne conservera sa copie.",
   "conversations.unreadCount": "{count} messages non lus",
   "conversations.state.reply": "Répondre",

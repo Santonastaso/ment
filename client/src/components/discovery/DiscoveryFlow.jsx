@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button, ButtonLink } from '../ui/button.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
-import { CONVERSATION_FILTERS, conversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
+import { CONVERSATION_FILTERS, conversationThreads, peerConversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
 import { homeCopy } from '../demo/homeCopy.js';
 import { avatarTint } from '../../lib/avatarTint.js';
@@ -584,8 +584,11 @@ export default function DiscoveryFlow() {
 
   const firstName = user?.name?.split(' ')[0] || '';
   const connectionFilters = CONVERSATION_FILTERS.filter(option => ['needs', 'waiting', 'scheduled', 'past'].includes(option.key));
+  // A peer can have several requests. Keep Home aligned with Messages by
+  // showing and counting the single representative thread for that peer.
+  const connectionThreads = useMemo(() => conversationThreads(connections, user?.id), [connections, user?.id]);
   const selectedConnectionFilter = connectionFilters.find(option => option.key === connectionCategory);
-  const visibleConnections = selectedConnectionFilter ? connections.filter(session => selectedConnectionFilter.match(conversationState(session))) : [];
+  const visibleConnections = selectedConnectionFilter ? connectionThreads.filter(session => selectedConnectionFilter.match(peerConversationState(connections, session, user?.id), session)) : [];
   const isConversation = stage !== 'ask';
   // The opening question names the thread, so the header says which search you are in.
   const threadTitle = turns.find(turn => turn.role === 'user')?.content || submittedQuery || copy.placeholder;
@@ -652,7 +655,7 @@ export default function DiscoveryFlow() {
                 <div className="discovery-connection-bubbles" role="group" aria-label={copy.snapshot}>
                   {connectionFilters.map(option => {
                     const active = option.key === connectionCategory;
-                    const count = connections.filter(session => option.match(conversationState(session))).length;
+                    const count = connectionThreads.filter(session => option.match(peerConversationState(connections, session, user?.id), session)).length;
                     return <Button
                       key={option.key}
                       id={`connection-category-${option.key}`}

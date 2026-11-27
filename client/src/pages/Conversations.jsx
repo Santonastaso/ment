@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, isExpired, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, canCompleteMeeting, conversationListItems, conversationState as rowState, peerConversationState, isExpired, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -110,7 +110,7 @@ function sessionPreview(session, t) {
 export default function Conversations() {
   const { user, unreadCounts, refreshPendingAcceptances, refreshUnreadCounts } = useAuth();
   const { t, lang } = useT();
-  const confirm = useConfirm();
+  const [confirm, confirmDialog] = useConfirm();
   const navigate = useNavigate();
   const { sessionToken, groupToken } = useParams();
   const copy = homeCopy(lang);
@@ -628,7 +628,7 @@ export default function Conversations() {
                 ? conversationList.filter(session => option.match(rowState(session), session)).length + groups.length
                 : option.key === 'groups'
                   ? groups.length
-                  : conversationList.filter(session => option.match(rowState(session), session)).length;
+                  : conversationList.filter(session => option.match(peerConversationState(sessions, session, user?.id), session)).length;
               return (
                 <Button
                   key={option.key}
@@ -681,8 +681,10 @@ export default function Conversations() {
             }
             const session = item.data;
             const peer = otherPerson(session, user?.id);
-            const state = rowState(session);
-            const unreadCount = conversationUnreadCount(peerConversationSessions(sessions, session, user?.id), unreadCounts.sessionMessages);
+            const threadSessions = peerConversationSessions(sessions, session, user?.id);
+            const state = peerConversationState(sessions, session, user?.id);
+            const reflectionCount = threadSessions.filter(item => item.needs_my_completion || canCompleteMeeting(item)).length;
+            const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
               <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[state] }}>{initials(peer?.name)}</AvatarFallback></Avatar>
@@ -690,7 +692,7 @@ export default function Conversations() {
                 {/* Who, what state, when — the scannable line. */}
                 <span className="conversation-list-top">
                   <strong>{peer?.name}</strong>
-                  <em className={`conversation-state is-${state}`}>{stateLabel(session, state, t, lang)}</em>
+                  <em className={`conversation-state is-${state}`} data-testid={reflectionCount ? 'conversation-reflection-badge' : undefined}>{reflectionCount ? t('conversations.state.markComplete') : stateLabel(session, state, t, lang)}</em>
                 </span>
                 <small>{sessionPreview(session, t)}</small>
               </span>
@@ -727,23 +729,9 @@ export default function Conversations() {
               <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
               <div className="conversation-header-actions">
-                {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" disabled={archiving} onClick={toggleArchive} aria-label={t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')} title={t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}>
-                  {selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-                </Button>}
-                {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" disabled={deleting} onClick={deleteConversation} aria-label={t('conversations.delete')} title={t('conversations.delete')}>
-                  <Trash2 aria-hidden="true" />
-                </Button>}
                 <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
               </div>
             </header>}
-
-            {selected && !selectedGroup && selected.needs_my_completion && (
-              <div className="conversation-completion-banner" data-testid="meeting-completion-banner">
-                <span>{t('conversations.state.markComplete')}</span>
-                <MeetingFeedback compact session={selected} onSaved={loadSessions} />
-              </div>
-            )}
-
             <div className="conversation-messages" ref={messagesRef}>
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
                 <Skeleton className="h-28 w-2/3 rounded-2xl" />
@@ -758,6 +746,7 @@ export default function Conversations() {
                 const EventIcon = event?.icon;
                 const itemSession = message.kind === 'request-card' ? message.session : selectedConversationSessions.find(session => session.id === message.session_id) || selected;
                 const isCurrentRequest = itemSession?.id === selected?.id;
+                const itemNeedsReflection = itemSession && (itemSession.needs_my_completion || canCompleteMeeting(itemSession));
                 return <React.Fragment key={message.id}>
                   {showDay && <div className="conversation-day"><time dateTime={day}>{dayFormatter.format(new Date(message.created_at))}</time></div>}
                   {message.kind === 'request-card' ? <article className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
@@ -779,7 +768,11 @@ export default function Conversations() {
                     {itemSession.scheduled_at && <IcsDownloadButton sessionId={itemSession.id} session={itemSession} meetingUrl={itemSession.meeting_url} label={t('conversations.sendInvite')} />}
                     <Button type="button" variant="ghost" size="sm" onClick={() => { setOverviewOpen(true); setScheduleOpen(true); }}>{t(itemSession.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>
                   </>}
-                  {(itemSession.status === 'scheduled' || itemSession.status === 'completed') && !itemSession.needs_my_completion && <MeetingFeedback key={`prominent-${itemSession.id}`} session={itemSession} onSaved={loadSessions} />}
+                  {(itemSession.status === 'scheduled' || itemSession.status === 'completed') && !itemNeedsReflection && <MeetingFeedback key={`prominent-${itemSession.id}`} session={itemSession} onSaved={loadSessions} />}
+                </div>}
+                {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
+                  <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={loadSessions} actionClassName="conversation-reflection-button" />
                 </div>}
                 {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
@@ -801,7 +794,7 @@ export default function Conversations() {
       </div>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); await loadSessions(); selectThread('session', session.id); }} />}
       {selected && <Dialog open={overviewOpen} onOpenChange={value => { setOverviewOpen(value); if (!value) setScheduleOpen(false); }}>
-        <DialogContent className="conversation-overview sm:max-w-md">
+        <DialogContent className="conversation-overview conversation-request-overview">
           <DialogHeader>
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
             <DialogDescription>{person?.name}</DialogDescription>
@@ -831,9 +824,11 @@ export default function Conversations() {
             </div>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
-          <DialogFooter className="conversation-overview-footer">
-            <ButtonLink size="sm" to={`/profile/${person?.id}`}><UserRound aria-hidden="true" />{t('conversations.profile')}</ButtonLink>
-          </DialogFooter>
+          <div className="conversation-overview-actions">
+            <ButtonLink variant="outline" size="sm" to={`/profile/${person?.id}`}><UserRound aria-hidden="true" />{t('conversations.profile')}</ButtonLink>
+            {peerHistoryAvailable && <Button type="button" variant="outline" size="sm" disabled={archiving} onClick={toggleArchive}>{selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}{t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}</Button>}
+            {peerHistoryAvailable && <Button type="button" variant="danger" size="sm" className="conversation-overview-delete" disabled={deleting} onClick={deleteConversation}><Trash2 aria-hidden="true" />{t('conversations.delete')}</Button>}
+          </div>
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
@@ -879,6 +874,7 @@ export default function Conversations() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </section>
   );
 }

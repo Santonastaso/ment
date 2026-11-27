@@ -8,8 +8,8 @@ export default function LegalPage({ type }) {
     <div className="min-h-screen bg-background">
       <header className="border-b border-[var(--border)]">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <Link to="/welcome" aria-label="Ment home"><span className="landing-wordmark">ment<span>.</span></span></Link>
-          <Link to="/welcome" className="text-sm text-muted-foreground hover:text-foreground">{t('legal.back')}</Link>
+          <Link to="/" aria-label="Ment home"><span className="landing-wordmark">ment<span>.</span></span></Link>
+          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">{t('legal.back')}</Link>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-6 py-14">

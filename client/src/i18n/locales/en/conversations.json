@@ -46,7 +46,7 @@
   "conversations.archive": "Remove from inbox",
   "conversations.restore": "Return to inbox",
   "conversations.archiveHelp": "Removed conversations are not deleted. They stay available here and return to the inbox when someone sends a new message or request.",
-  "conversations.delete": "Delete conversation",
+  "conversations.delete": "Delete from inbox",
   "conversations.deleteConfirm": "Delete this conversation from your inbox? The other person will keep their copy.",
   "conversations.unreadCount": "{count} unread messages",
   "conversations.state.reply": "Reply",
