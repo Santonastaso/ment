@@ -368,6 +368,7 @@ async function listDirectory(params = {}) {
     loadSessionRelationships(),
   ]);
   if (error) throw new ApiError(error.message);
+  if (data?.error === 'rate_limited') throw new ApiError('rate_limited', 429);
   const sourcePeople = data?.people || [];
   const people = sourcePeople
     .filter((person) => person.mentorship_available !== false)
@@ -645,6 +646,11 @@ async function get(url) {
     const params = new URLSearchParams(url.split('?')[1] || '');
     const org = params.get('org');
     const { data, error } = await supabase.rpc('admin_pm_kpis', { p_org: org || null });
+    if (error) throw new ApiError(error.message);
+    return ok(data);
+  }
+  if (url === '/admin/directory-access-health') {
+    const { data, error } = await supabase.rpc('directory_access_health');
     if (error) throw new ApiError(error.message);
     return ok(data);
   }

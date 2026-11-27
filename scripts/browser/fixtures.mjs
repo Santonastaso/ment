@@ -233,6 +233,7 @@ function fixtureApi(state, ApiError) {
         '/admin/request-settings': { weekly: 3, pending: 2, cooldown: 7 },
         '/admin/retention': state.retention || { conversation_days: null, search_days: null, reflection_days: null, audit_log_days: null, deactivated_account_days: null },
         '/admin/privacy-status': { peerVisibleFields: ['name', 'department', 'skills'], hiddenFields: ['email'], minTeamDashboardSize: 5 },
+        '/admin/directory-access-health': { period_hours: 24, directory_requests: 18, rate_limit_blocks: 1, active_temporary_restrictions: 0 },
         '/admin/kpis': { metrics: {
           alumniEngagementRate: { value: 42, numerator: 27, denominator: 64, available: true },
           connectionCoverageRate: { value: 23, numerator: 41, denominator: 180, available: true },
