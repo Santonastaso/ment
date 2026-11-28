@@ -26,13 +26,13 @@
     --surface: #efeef8;
     --control-surface: #e7e5f5;
     --control-surface-hover: #dcd9ee;
-    --control-radius: 0.75rem;
-    --interactive-radius: 0.75rem;
+    --control-radius: 0.5rem;
+    --interactive-radius: 0.625rem;
     --navigation-row-height: 40px;
     --workspace-top-row: 68px;
-    --panel-radius: 1.125rem;
-    --dialog-radius: 1.25rem;
-    --item-radius: 0.625rem;
+    --panel-radius: 0.75rem;
+    --dialog-radius: 1rem;
+    --item-radius: 0.5rem;
     --card-foreground: #1e1b3a;
     --popover: #ffffff;
     --popover-foreground: #1e1b3a;
@@ -218,6 +218,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .page-frame-list .person-row:last-child { border-bottom-color: transparent; }
 
 .profile-workspace { display: flex; min-width: 0; flex-direction: column; }
+.profile-workspace > .profile-tab-content.page-frame { border: 0; border-radius: 0; background: transparent; }
 .page-tabs {
   display: flex;
   align-items: center;
