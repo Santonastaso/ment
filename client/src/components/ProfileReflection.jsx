@@ -5,7 +5,7 @@ import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Textarea } from './ui/textarea.jsx';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog.jsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Info, X } from 'lucide-react';
 import { useModalA11y } from '../lib/useModalA11y.js';
 import Portal from './ui/portal.jsx';
@@ -113,7 +113,6 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
           <DialogContent className="sm:max-w-lg" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
             <DialogHeader>
               <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
-              <DialogDescription>{t('components.reflection.formDescription')}</DialogDescription>
             </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
           {['support_needed', 'managed_well'].map(key => (
@@ -121,7 +120,7 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
               <label htmlFor={fieldId + key} className="block text-sm font-semibold leading-5">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
               <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={3} className="resize-y" disabled={busy}
                 value={draft[key]} onChange={event => onDraftChange({ ...draft, [key]: event.target.value })}
-                placeholder={t(key === 'support_needed' ? 'components.reflection.supportPlaceholder' : 'components.reflection.managedWellPlaceholder')} />
+                placeholder="" />
             </div>
           ))}
           {/* AI Act Art. 50: said where the answers are written, not only in the page intro. */}
