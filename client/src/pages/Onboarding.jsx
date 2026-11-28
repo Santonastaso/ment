@@ -302,7 +302,7 @@ export default function Onboarding() {
                         type="button"
                         onClick={() => setPersona(p)}
                         aria-pressed={persona === p}
-                        className={`h-14 flex-1 rounded-lg border text-base font-semibold transition-colors ${persona === p ? 'border-transparent bg-primary text-primary-foreground' : 'border-[var(--border)] bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'}`}
+                        className={`h-14 flex-1 rounded-[var(--interactive-radius)] border text-base font-semibold transition-colors ${persona === p ? 'border-transparent bg-primary text-primary-foreground' : 'border-[var(--border)] bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'}`}
                       >
                         {t(`onboarding.persona.${p}`)}
                       </button>

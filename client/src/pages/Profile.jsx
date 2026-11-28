@@ -22,7 +22,7 @@ import { Surface, SurfaceBody, SurfaceHeader } from '../components/Surface.jsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { ArrowLeft, Download, MapPin, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
@@ -588,9 +588,9 @@ export default function Profile() {
                   <Button variant="outline" onClick={() => setEditing(true)}>{t('profile.btn.editProfile')}</Button>
                 )
               ) : profile.session_id ? (
-                <Link to={sessionPath({ id: profile.session_id, route_token: profile.session_token })} className="inline-flex h-10 items-center rounded-full border border-[var(--border)] bg-[var(--control-surface)] px-4 text-sm font-semibold text-foreground hover:bg-[var(--control-surface-hover)]">
+                <ButtonLink variant="outline" to={sessionPath({ id: profile.session_id, route_token: profile.session_token })}>
                   {t('profile.btn.openChat')}
-                </Link>
+                </ButtonLink>
               ) : profile.mentorship_available === false ? (
                 <Button variant="outline" disabled>
                   {t('profile.btn.currentlyUnavailable')}
