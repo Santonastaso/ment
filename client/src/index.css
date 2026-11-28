@@ -223,17 +223,16 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
   align-items: center;
   min-width: 0;
   box-sizing: content-box;
-  min-height: 48px;
-  gap: 4px;
+  min-height: 46px;
+  gap: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  /* Room for the focus ring, which the scroll container would otherwise clip. */
   margin: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  background: var(--surface);
-  padding: 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0;
   position: sticky;
   top: var(--workspace-top-row);
   z-index: 10;
@@ -242,25 +241,25 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .page-tabs::-webkit-scrollbar { display: none; }
 .page-tab {
   flex: 0 0 auto;
-  height: 38px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  height: 46px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
-  box-shadow: none;
-  padding: 0 12px;
+  box-shadow: inset 0 -2px transparent;
+  padding: 0 16px;
   color: var(--secondary-foreground);
   font-size: var(--type-label);
   line-height: 20px;
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
-  transition: color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease);
+  transition: color var(--motion-control) var(--motion-ease), background-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease);
 }
-.page-tab[aria-selected="true"] { border-color: var(--border); background: var(--card); box-shadow: 0 1px 2px rgba(30, 27, 58, .06); color: var(--foreground); }
+.page-tab[aria-selected="true"] { background: transparent; box-shadow: inset 0 -2px var(--foreground); color: var(--foreground); }
 /* Navigation stays anchored on press. */
 .page-tabs .page-tab:active { scale: 1; }
-.page-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.page-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) {
-  .page-tab[aria-selected="false"]:hover { color: var(--foreground); }
+  .page-tab[aria-selected="false"]:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); color: var(--foreground); }
 }
 .profile-workspace > .profile-tab-content { min-width: 0; gap: 0; }
 .profile-tab-content:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
@@ -288,7 +287,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
   .page-frame-list .person-row { padding-inline: 16px; }
   .page-frame-list .person-row-actions { flex-wrap: wrap; }
   /* The end padding lets the last tab scroll clear of the edge. */
-  .page-tabs { gap: 4px; padding-right: 4px; }
+  .page-tabs { padding-right: 16px; }
   .profile-section > [data-slot="card-header"] { flex-wrap: wrap; }
   .profile-section > [data-slot="card-header"] > :last-child { min-width: 0; max-width: 100%; padding-left: 0; }
 }
