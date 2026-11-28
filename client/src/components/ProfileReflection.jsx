@@ -113,21 +113,21 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
           <DialogContent size="standard" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
             <DialogHeader>
               <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
-              <DialogDescription>{t('components.reflection.formPlaceholder')}</DialogDescription>
+              <DialogDescription>{t('components.reflection.formDescription')}</DialogDescription>
             </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-5">
           {['support_needed', 'managed_well'].map(key => (
-            <div key={key}>
-              <label htmlFor={fieldId + key} className="mb-1 block text-sm font-medium">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
-              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={2} className="resize-y" disabled={busy}
+            <div key={key} className="space-y-2">
+              <label htmlFor={fieldId + key} className="block text-sm font-semibold leading-5">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
+              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={3} className="resize-y" disabled={busy}
                 value={draft[key]} onChange={event => onDraftChange({ ...draft, [key]: event.target.value })}
-                placeholder={t('components.reflection.formPlaceholder')} />
+                placeholder={t(key === 'support_needed' ? 'components.reflection.supportPlaceholder' : 'components.reflection.managedWellPlaceholder')} />
             </div>
           ))}
           {/* AI Act Art. 50: said where the answers are written, not only in the page intro. */}
-          <p className="text-xs text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
+          <p className="border-t border-[var(--border-subtle)] pt-3 text-xs leading-5 text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] pt-4">
             <Button type="button" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>{t('components.reflection.cancel')}</Button>
             <Button type="submit" disabled={busy}>{t(busy ? 'components.reflection.saving' : 'components.reflection.save')}</Button>
           </div>
