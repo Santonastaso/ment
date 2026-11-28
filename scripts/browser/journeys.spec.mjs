@@ -106,7 +106,7 @@ test('the public site has one canonical home URL', async ({ page }) => {
   await page.evaluate(() => window.fixture.setUser(null));
   await page.goto('/welcome');
   await expect(page).toHaveURL(new URL('/', page.url()).href);
-  await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 });
 
 test('onboarding language can be changed before profile setup is complete', async ({ page }) => {
