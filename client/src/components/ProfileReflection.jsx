@@ -232,7 +232,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-full px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-[var(--item-radius)] px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
         <span className="w-24 shrink-0 text-xs text-muted-foreground">{dateLabel}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">{summary}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
