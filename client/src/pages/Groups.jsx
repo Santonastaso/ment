@@ -218,7 +218,7 @@ export default function Groups() {
         as="h2"
         title={t('groups.list.title')}
         action={
-        <Button type="button" size="icon" aria-label={t('groups.create.title')} title={t('groups.create.title')} onClick={() => { setError(''); setCreateOpen(true); }}><Plus className="size-5" aria-hidden="true" /></Button>
+        <Button type="button" size="sm" onClick={() => { setError(''); setCreateOpen(true); }}><Plus className="size-4" aria-hidden="true" />{t('groups.create.title')}</Button>
         }
       />
       <PageTabs
