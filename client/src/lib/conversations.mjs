@@ -45,6 +45,17 @@ export function peerConversationSessions(sessions, session, viewerId) {
   return newestSessionsFirst(sessions.filter(item => conversationPeerId(item, viewerId) === peerId));
 }
 
+// The inbox shows one row per person. Its state must represent the whole
+// relationship, otherwise a newer request can hide an older meeting that still
+// needs the member's reflection.
+export function peerConversationState(sessions, session, viewerId, now = Date.now()) {
+  const states = peerConversationSessions(sessions, session, viewerId).map(item => conversationState(item, now));
+  if (states.includes('needs')) return 'needs';
+  if (states.includes('waiting')) return 'waiting';
+  if (states.includes('scheduled')) return 'scheduled';
+  return states.includes('past') ? 'past' : 'closed';
+}
+
 export function conversationThreads(sessions, viewerId) {
   if (!supportsPeerConversationHistory(sessions)) return sessions;
   const seen = new Set();
@@ -73,7 +84,7 @@ function activityTime(item) {
 export function conversationListItems(sessions = [], groups = [], filter = 'all', viewerId = null) {
   const option = CONVERSATION_FILTERS.find(item => item.key === filter) || CONVERSATION_FILTERS[0];
   const sessionItems = conversationThreads(sessions, viewerId)
-    .filter(session => option.match(conversationState(session), session))
+    .filter(session => option.match(peerConversationState(sessions, session, viewerId), session))
     .map((data, sourceIndex) => ({ kind: 'session', data, sourceIndex }));
   const groupItems = option.groups
     ? groups.map((data, sourceIndex) => ({ kind: 'group', data, sourceIndex: sessions.length + sourceIndex }))

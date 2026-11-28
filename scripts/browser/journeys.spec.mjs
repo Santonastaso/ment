@@ -101,6 +101,13 @@ test('invited member signs in, changes temporary password, imports CV, and finis
   await expect(page.getByRole('link', { name: 'My profile' })).toBeVisible();
 });
 
+test('the public site has one canonical home URL', async ({ page }) => {
+  await page.goto('/welcome');
+  await page.evaluate(() => window.fixture.setUser(null));
+  await page.goto('/welcome');
+  await expect(page).toHaveURL(new URL('/', page.url()).href);
+});
+
 test('onboarding language can be changed before profile setup is complete', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.fixture.setUser({ ...window.fixture.user, onboarding_complete: false }));
@@ -220,13 +227,14 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await page.goto('/groups');
   await page.evaluate(() => {
     const current = window.fixture.sessions.find(session => session.id === 1);
-    Object.assign(current, { created_at: '2026-11-10T10:00:00Z', last_activity_at: '2026-11-10T10:30:00Z' });
+    Object.assign(current, { status: 'pending', created_at: '2026-11-10T10:00:00Z', last_activity_at: '2026-11-10T10:30:00Z' });
     window.fixture.sessions.push({
       ...current,
       id: 3,
       title: 'Earlier mentoring request',
-      status: 'completed',
-      viewer_completed: true,
+      status: 'scheduled',
+      scheduled_at: '2026-10-10T10:00:00Z',
+      viewer_completed: false,
       created_at: '2026-10-10T10:00:00Z',
       last_activity_at: '2026-10-10T10:30:00Z',
     });
@@ -239,13 +247,30 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await expect(page.locator('.conversation-request-card')).toHaveCount(2);
   await expect(page.getByText('Earlier session', { exact: true })).toBeVisible();
   await expect(page.locator('.conversation-message').getByText('Current session', { exact: true })).toBeVisible();
+  const peerThread = page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' });
+  await expect(peerThread.getByTestId('conversation-reflection-badge')).toHaveText('Reflect on meeting');
+  await expect(page.getByTestId('meeting-completion-banner')).toHaveCount(0);
+  await expect(page.locator('.conversation-header-actions').getByRole('button')).toHaveCount(1);
+  const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
+  await earlierRequest.getByRole('button', { name: 'Reflect on meeting', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('What is one thing you will do differently based on this conversation?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'Remove from inbox' }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  const overview = page.getByRole('dialog');
+  await expect(overview.getByRole('link', { name: 'View profile' })).toBeVisible();
+  await expect(overview.getByRole('button', { name: 'Remove from inbox' })).toBeVisible();
+  await expect(overview.getByRole('button', { name: 'Delete from inbox' })).toBeVisible();
+  await overview.getByRole('button', { name: 'Delete from inbox' }).click();
+  const deleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await overview.getByRole('button', { name: 'Remove from inbox' }).click();
   await expect(page).toHaveURL(/filter=archived/);
   await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' })).toBeVisible();
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
-  await page.getByRole('button', { name: 'Return to inbox' }).click();
-  await expect(page.getByRole('button', { name: 'Remove from inbox' })).toBeVisible();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Return to inbox' }).click();
 });
 
 test('Home greeting stays static', async ({ page }) => {

@@ -27,7 +27,6 @@ const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
 const PUBLIC_META = {
   '/': ['landing.hero.title', 'landing.hero.subtitle'],
-  '/welcome': ['landing.hero.title', 'landing.hero.subtitle'],
   '/login': ['auth.login.title', 'auth.login.description'],
   '/request-access': ['auth.requestAccess.title', 'auth.requestAccess.description'],
   '/terms': ['legal.terms.title', 'legal.terms.intro'],
@@ -54,7 +53,7 @@ function PageMetadata() {
     // and mobile app switchers.
     const title = 'ment · Ask & Learn';
     const description = routeMeta ? t(routeMeta[1]) : '';
-    const indexable = ['/', '/welcome', '/request-access', '/terms', '/privacy'].includes(pathname);
+    const indexable = ['/', '/request-access', '/terms', '/privacy'].includes(pathname);
 
     document.title = title;
     document.documentElement.lang = lang;
@@ -217,7 +216,8 @@ export default function App() {
     <>
     <PageMetadata />
     <Routes>
-      <Route path="/welcome" element={page(<LandingPage />)} />
+      {/* Keep old shared links working, but give the public site one canonical URL. */}
+      <Route path="/welcome" element={<Navigate to="/" replace />} />
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/sign-up" element={<Navigate to="/request-access" replace />} />
       <Route path="/request-access" element={page(<RequestAccess />)} />

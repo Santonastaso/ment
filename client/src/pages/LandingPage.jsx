@@ -68,7 +68,7 @@ function CountUp({ value }) {
 
 function Brand() {
   return (
-    <Link to="/welcome" className="flex items-center gap-2.5" aria-label="Ment home">
+    <Link to="/" className="flex items-center gap-2.5" aria-label="Ment home">
       <span className="landing-wordmark">ment<span>.</span></span>
     </Link>
   );

@@ -162,6 +162,8 @@ export default function AdminDashboard() {
   const [managerEmailDraft, setManagerEmailDraft] = useState('');
   const [kpis, setKpis] = useState(null);
   const [kpisLoading, setKpisLoading] = useState(false);
+  const [directoryAccessHealth, setDirectoryAccessHealth] = useState(null);
+  const [directoryAccessHealthLoading, setDirectoryAccessHealthLoading] = useState(false);
   const [outreachSavingId, setOutreachSavingId] = useState(null);
   const [outreachTarget, setOutreachTarget] = useState({ email: '', persona: 'alumnus', cohort_term: 'All' });
   const [outreachTargetSaving, setOutreachTargetSaving] = useState(false);
@@ -178,6 +180,18 @@ export default function AdminDashboard() {
       if (id === requestIds.current.kpis) { setKpis(null); setLoadErrors(prev => ({ ...prev, kpis: true })); }
     } finally {
       if (id === requestIds.current.kpis) setKpisLoading(false);
+    }
+  }
+
+  async function loadDirectoryAccessHealth() {
+    setDirectoryAccessHealthLoading(true);
+    try {
+      const res = await api.get('/admin/directory-access-health');
+      setDirectoryAccessHealth(res.data);
+    } catch {
+      setDirectoryAccessHealth(null);
+    } finally {
+      setDirectoryAccessHealthLoading(false);
     }
   }
 
@@ -400,7 +414,7 @@ export default function AdminDashboard() {
 
   useEffect(() => { loadStats(); loadFieldsOfStudy(); loadPrivacyStatus(); loadRetention(); loadRequestSettings(); }, []);
   useEffect(() => {
-    if (tab === 'overview') { loadProgramme(); loadScorecard(); loadKpis(); }
+    if (tab === 'overview') { loadProgramme(); loadScorecard(); loadKpis(); loadDirectoryAccessHealth(); }
     if (tab === 'people') loadUsers();
     if (tab === 'audit') loadAudit();
     if (tab === 'settings') loadRequestSettings();
@@ -866,6 +880,27 @@ export default function AdminDashboard() {
                       </section>
                     ))}
                   </div>
+                </SurfaceBody>
+              </Surface>
+
+              <Surface className="profile-section" data-testid="directory-access-health">
+                <SurfaceHeader
+                  title={t('admin.directoryHealth.title')}
+                  description={t('admin.directoryHealth.description')}
+                  action={<Button type="button" variant="outline" size="sm" onClick={loadDirectoryAccessHealth} disabled={directoryAccessHealthLoading}>{t('admin.common.refresh')}</Button>}
+                />
+                <SurfaceBody className="pt-5">
+                  {directoryAccessHealthLoading ? <p role="status" className="text-sm text-muted-foreground">{t('admin.common.loading')}</p>
+                    : directoryAccessHealth ? <div className="grid gap-3 sm:grid-cols-3">
+                      {[
+                        ['directory_requests', 'admin.directoryHealth.requests'],
+                        ['rate_limit_blocks', 'admin.directoryHealth.blocks'],
+                        ['active_temporary_restrictions', 'admin.directoryHealth.restrictions'],
+                      ].map(([key, label]) => <div key={key} className="rounded-[var(--item-radius)] border border-[var(--border)] bg-card px-3.5 py-3">
+                        <p className="text-sm font-medium text-foreground">{t(label)}</p>
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">{directoryAccessHealth[key] ?? '—'}</p>
+                      </div>)}
+                    </div> : <p role="status" className="text-sm text-muted-foreground">{t('admin.directoryHealth.unavailable')}</p>}
                 </SurfaceBody>
               </Surface>
 
