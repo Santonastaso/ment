@@ -851,7 +851,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-icon-action { color: var(--muted-foreground); }
 .conversation-icon-action:hover { color: var(--foreground); }
 .conversation-overview { border-radius: var(--dialog-radius); padding: 20px; }
-.conversation-request-overview { display: flex; width: min(520px, calc(100vw - 32px)); max-width: min(520px, calc(100vw - 32px)); height: auto; flex-direction: column; align-self: center; box-sizing: border-box; }
+.conversation-request-overview { display: flex; width: min(560px, calc(100vw - 32px)); max-width: min(560px, calc(100vw - 32px)); height: auto; flex-direction: column; align-self: center; box-sizing: border-box; }
 .conversation-overview-body { display: grid; gap: 16px; padding-block: 2px; }
 .conversation-overview-body h2 { font-size: var(--font-size-section-title); font-weight: var(--font-weight-semibold); line-height: 24px; overflow-wrap: anywhere; }
 .conversation-overview-fact { display: grid; gap: 6px; }

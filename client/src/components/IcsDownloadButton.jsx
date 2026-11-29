@@ -93,7 +93,7 @@ export default function IcsDownloadButton({ sessionId, session, className = '', 
   return <>
     <Button type="button" size="sm" className={className} onClick={() => setOpen(true)}><CalendarDays aria-hidden="true" />{actionLabel}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('components.ics.addToCalendar')}</DialogTitle>
           <DialogDescription>{t('components.ics.chooseMethod')}</DialogDescription>

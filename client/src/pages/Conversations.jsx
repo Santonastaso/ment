@@ -843,7 +843,7 @@ export default function Conversations() {
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
-        <DialogContent className="conversation-overview sm:max-w-md">
+        <DialogContent className="conversation-overview">
           <DialogHeader>
             <DialogTitle>{selectedGroup.name}</DialogTitle>
             <DialogDescription>{selectedGroup.description || t('groups.chatSubtitle')}</DialogDescription>
