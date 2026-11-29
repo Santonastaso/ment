@@ -894,7 +894,8 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-event time { border-left: 1px solid var(--border-subtle); padding-left: 8px; white-space: nowrap; }
 .conversation-composer { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; gap: 8px; margin: 8px auto 18px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--field); padding: 7px 8px 7px 16px; }
 .conversation-placeholder { grid-row: 1 / -1; }
-.conversation-composer textarea { min-width: 0; max-height: 160px; flex: 1; border: 0; outline: 0; background: transparent; resize: none; font: inherit; font-size: var(--type-body); line-height: 20px; }
+.conversation-composer textarea { min-width: 0; max-height: 160px; flex: 1; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; resize: none; font: inherit; font-size: var(--type-body); line-height: 20px; }
+.conversation-composer textarea:focus { outline: 0; box-shadow: none; }
 .conversation-composer svg { width: 16px; }
 .conversation-error { position: absolute; right: 18px; bottom: 82px; border-radius: var(--control-radius); background: var(--status-error-bg); color: var(--status-error-fg); padding: 8px 16px; font-size: var(--type-small); line-height: 16px; }
 @keyframes discoveryTyping { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
