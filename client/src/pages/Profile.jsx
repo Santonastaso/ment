@@ -791,9 +791,9 @@ export default function Profile() {
               ))}
             </div>}
             {capacity && <div className="mt-4 flex justify-end"><Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>{availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}</Button></div>}
-            {/* Where notifications go. Blank means the address you sign in
-                with, which is what most people want. */}
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            {/* Keep communication settings separate from account controls. */}
+            <div className="profile-settings-layout">
+            <section className="profile-setting-contact">
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
@@ -818,7 +818,8 @@ export default function Profile() {
                 <p className="mt-2 text-xs text-muted-foreground">{t('profile.notifyEmail.usingLogin', { email: profile.email })}</p>
               )}
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            <div className="profile-settings-secondary">
+            <section>
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
@@ -827,7 +828,7 @@ export default function Profile() {
                 <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
               </Button>
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            <section>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-1">
                   <h3 className="text-section font-semibold">{t('profile.ai.title')}</h3>
@@ -850,7 +851,7 @@ export default function Profile() {
               </Button>
               {cvWithdrawalError && <p role="alert" className="mt-2 text-xs text-destructive">{t(cvWithdrawalError)}</p>}
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            <section>
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
@@ -859,6 +860,8 @@ export default function Profile() {
                 <Trash2 />{t('profile.delete.button')}
               </Button>
             </section>
+            </div>
+            </div>
           </SurfaceBody>
         </Surface>
       )}
