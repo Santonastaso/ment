@@ -106,7 +106,7 @@ export default function Profile() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'overview';
   const validTabs = isOwnProfile
-    ? ['overview', 'skills', 'availability', 'experience', 'reflections']
+    ? ['overview', 'skills', 'availability', 'data', 'experience', 'reflections']
     : ['overview', 'experience'];
   const tab = validTabs.includes(rawTab) ? rawTab : 'overview';
   // Arrived from a chat result: offer the way back to that conversation.
@@ -791,9 +791,7 @@ export default function Profile() {
               ))}
             </div>}
             {capacity && <div className="mt-4 flex justify-end"><Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>{availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}</Button></div>}
-            {/* Keep communication settings separate from account controls. */}
-            <div className="profile-settings-layout">
-            <section className="profile-setting-contact">
+            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
@@ -818,7 +816,14 @@ export default function Profile() {
                 <p className="mt-2 text-xs text-muted-foreground">{t('profile.notifyEmail.usingLogin', { email: profile.email })}</p>
               )}
             </section>
-            <div className="profile-settings-secondary">
+          </SurfaceBody>
+        </Surface>
+      )}
+
+      {isOwnProfile && tab === 'data' && (
+        <Surface className="profile-section overflow-visible">
+          <SurfaceBody className="px-0 pt-0 sm:px-0">
+            <div className="flex flex-col gap-6">
             <section>
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
@@ -860,7 +865,6 @@ export default function Profile() {
                 <Trash2 />{t('profile.delete.button')}
               </Button>
             </section>
-            </div>
             </div>
           </SurfaceBody>
         </Surface>
