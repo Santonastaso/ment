@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { ArrowLeft, Download, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Download, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { sessionPath } from '../lib/conversationLinks.mjs';
@@ -511,6 +511,13 @@ export default function Profile() {
   const teachEditorValue = teachSkills.map(s => ({ id: s.id, skill: s.skill, example_project: s.example_project || '' }));
 
   const firstName = profile.name?.split(' ')[0];
+  const profileMeta = [
+    profile.role && t(`profile.persona.${profile.role}`, profile.role),
+    profile.department,
+    profile.program,
+    profile.cohort_year && t('profile.fields.classOf', { year: profile.cohort_year }),
+    profile.location,
+  ].filter(Boolean).join(' · ');
   const skillTitle = isOwnProfile
     ? t('profile.skillLandscape.titleOwn')
     : t('profile.skillLandscape.titleOther', { name: firstName });
@@ -550,7 +557,7 @@ export default function Profile() {
       <Surface className="profile-section profile-overview-header">
         <SurfaceBody className="profile-overview-header-body space-y-3 px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-5">
           <div className="profile-identity-row flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="profile-identity-main flex min-w-0 items-center gap-3">
               <Avatar className="size-12">
                 <AvatarFallback className="text-base">
                   {profile.name?.charAt(0)}
@@ -558,19 +565,10 @@ export default function Profile() {
               </Avatar>
               <div className="min-w-0 flex-1">
                 <h2 className="text-title font-semibold tracking-[-0.02em]">{profile.name}</h2>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <div className="profile-identity-meta mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {editing ? null : (
                     <>
-                      {profile.role && <span>{t(`profile.persona.${profile.role}`, profile.role)}</span>}
-                      <span aria-hidden="true">·</span><span>{profile.department}</span>
-                      {profile.program && <><span aria-hidden="true">·</span><span>{profile.program}</span></>}
-                      {profile.cohort_year && <><span aria-hidden="true">·</span><span>{t('profile.fields.classOf', { year: profile.cohort_year })}</span></>}
-                      {profile.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3" />
-                          {profile.location}
-                        </span>
-                      )}
+                      {profileMeta && <span>{profileMeta}</span>}
                       {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
                     </>
                   )}
