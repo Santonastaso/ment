@@ -118,7 +118,7 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
           {['support_needed', 'managed_well'].map(key => (
             <div key={key} className="space-y-2">
               <label htmlFor={fieldId + key} className="block text-sm font-semibold leading-5">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
-              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={3} className="resize-y" disabled={busy}
+              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={2} className="min-h-24 resize-y" disabled={busy}
                 value={draft[key]} onChange={event => onDraftChange({ ...draft, [key]: event.target.value })}
                 placeholder="" />
             </div>
