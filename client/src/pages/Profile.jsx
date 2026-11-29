@@ -794,8 +794,10 @@ export default function Profile() {
             {/* Where notifications go. Blank means the address you sign in
                 with, which is what most people want. */}
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.notifyEmail.help')}</p>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Field
                   label={t('profile.notifyEmail.label')}
@@ -817,17 +819,19 @@ export default function Profile() {
               )}
             </section>
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.data.help')}</p>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <Button type="button" variant="outline" className="mt-3" data-testid="export-my-data" onClick={handleExportData} disabled={exporting}>
                 <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
               </Button>
             </section>
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="flex items-center gap-1">
                   <h3 className="text-section font-semibold">{t('profile.ai.title')}</h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}</p>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
                 </div>
                 <button
                   type="button"
@@ -840,7 +844,6 @@ export default function Profile() {
                   onClick={() => setAiOptOut(!profile.ai_opt_out)}
                 />
               </div>
-              <p className="mt-4 text-xs text-muted-foreground">{t('profile.ai.cvConsentHelp')}</p>
               <Button type="button" variant="outline" size="sm" className="mt-2" data-testid="withdraw-cv-consent"
                 onClick={withdrawCvConsent} disabled={cvWithdrawing}>
                 {t('profile.ai.cvWithdraw')}
@@ -848,8 +851,10 @@ export default function Profile() {
               {cvWithdrawalError && <p role="alert" className="mt-2 text-xs text-destructive">{t(cvWithdrawalError)}</p>}
             </section>
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.delete.help')}</p>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <Button type="button" variant="outline" className="mt-3 text-destructive hover:text-destructive" data-testid="delete-account" onClick={() => { setDeleteWord(''); setDeleteError(''); setDeleteOpen(true); }}>
                 <Trash2 />{t('profile.delete.button')}
               </Button>
@@ -970,8 +975,8 @@ export default function Profile() {
       <Dialog open={profileInfo !== null} onOpenChange={open => { if (!open) setProfileInfo(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profile.name}</DialogTitle>
-            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : (profile.bio || headlineSummary)}</DialogDescription>
+            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profileInfo === 'notifications' ? t('profile.notifyEmail.title') : profileInfo === 'data' ? t('profile.data.title') : profileInfo === 'ai' ? t('profile.ai.title') : profileInfo === 'delete' ? t('profile.delete.title') : profile.name}</DialogTitle>
+            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : profileInfo === 'notifications' ? t('profile.notifyEmail.help') : profileInfo === 'data' ? t('profile.data.help') : profileInfo === 'ai' ? `${t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} ${t('profile.ai.cvConsentHelp')}` : profileInfo === 'delete' ? t('profile.delete.help') : (profile.bio || headlineSummary)}</DialogDescription>
           </DialogHeader>
         </DialogContent>
       </Dialog>
