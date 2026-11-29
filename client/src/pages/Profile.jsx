@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { ArrowLeft, Download, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Download, Info, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { sessionPath } from '../lib/conversationLinks.mjs';
@@ -129,6 +129,7 @@ export default function Profile() {
   const [toast, setToast] = useState('');
   const [reflectionDraft, setReflectionDraft] = useState({ support_needed: '', managed_well: '' });
   const [reflectionOpen, setReflectionOpen] = useState(false);
+  const [profileInfo, setProfileInfo] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   // Arriving from a finished meeting opens the check-in straight away.
   useEffect(() => {
@@ -511,13 +512,13 @@ export default function Profile() {
   const teachEditorValue = teachSkills.map(s => ({ id: s.id, skill: s.skill, example_project: s.example_project || '' }));
 
   const firstName = profile.name?.split(' ')[0];
-  const profileMeta = [
+  const profileFacts = [
     profile.role && t(`profile.persona.${profile.role}`, profile.role),
     profile.department,
     profile.program,
     profile.cohort_year && t('profile.fields.classOf', { year: profile.cohort_year }),
     profile.location,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean);
   const skillTitle = isOwnProfile
     ? t('profile.skillLandscape.titleOwn')
     : t('profile.skillLandscape.titleOther', { name: firstName });
@@ -568,7 +569,7 @@ export default function Profile() {
                 <div className="profile-identity-meta mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {editing ? null : (
                     <>
-                      {profileMeta && <span>{profileMeta}</span>}
+                  {profileFacts.length > 0 && <span className="profile-identity-facts">{profileFacts.map(fact => <span key={fact}>{fact}</span>)}</span>}
                       {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
                     </>
                   )}
@@ -596,6 +597,7 @@ export default function Profile() {
               ) : (
                 <Button data-testid="request-session" onClick={() => setShowModal(true)}>{t('profile.btn.requestSession')}</Button>
               )}
+              {!editing && (headlineSummary || profile.bio) && <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('about')} aria-label={profile.name} title={profile.name}><Info aria-hidden="true" /></Button>}
             </div>
           </div>
           {!isOwnProfile && profile.mentorship_available === false && (
@@ -655,7 +657,7 @@ export default function Profile() {
               />
               <div className="sm:col-span-2 lg:col-span-3"><CvImport profile={profile} onApplied={cvApplied} /></div>
             </div>
-          ) : <div className="space-y-1">{headlineSummary && <p className="text-sm text-muted-foreground">{headlineSummary}</p>}{profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}</div>}
+          ) : null}
         </SurfaceBody>
       </Surface>
 
@@ -697,9 +699,9 @@ export default function Profile() {
       {isOwnProfile && (
         <details className="profile-section">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-1">
-            <span className="min-w-0">
+              <span className="flex min-w-0 items-center gap-1">
               <span className="block text-section font-semibold">{t('profile.reflection.quickTitle')}</span>
-              <span className="mt-1 block text-sm text-muted-foreground">{t('profile.reflection.quickDesc')}</span>
+              <Button type="button" variant="ghost" size="icon-sm" onClick={(event) => { event.preventDefault(); setProfileInfo('reflection'); }} aria-label={t('profile.reflection.quickDesc')} title={t('profile.reflection.quickDesc')}><Info aria-hidden="true" /></Button>
             </span>
             <span className="flex shrink-0 flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={(event) => { event.preventDefault(); setTab('reflections'); }}>
@@ -965,6 +967,14 @@ export default function Profile() {
       </div>
 
       {confirmDialog}
+      <Dialog open={profileInfo !== null} onOpenChange={open => { if (!open) setProfileInfo(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profile.name}</DialogTitle>
+            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : (profile.bio || headlineSummary)}</DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
         <DialogContent>
           <DialogHeader>
