@@ -5,7 +5,7 @@ import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Textarea } from './ui/textarea.jsx';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.jsx';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Info, X } from 'lucide-react';
 import { useModalA11y } from '../lib/useModalA11y.js';
 import Portal from './ui/portal.jsx';
@@ -110,11 +110,11 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
       {!history && !controlled && <Button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('components.reflection.startCheckIn')}</Button>}
       {(!history || controlled) && (
         <Dialog open={open} onOpenChange={next => { if (!busy) { setOpen(next); setError(''); } }}>
-          <DialogContent className="w-full gap-5 p-6 sm:max-w-[560px]" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
+          <DialogContent className="w-full sm:max-w-[560px]" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
             <DialogHeader>
               <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
             </DialogHeader>
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="space-y-4">
           {['support_needed', 'managed_well'].map(key => (
             <div key={key} className="space-y-2">
               <label htmlFor={fieldId + key} className="block text-sm font-semibold leading-5">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
@@ -124,12 +124,12 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
             </div>
           ))}
           {/* AI Act Art. 50: said where the answers are written, not only in the page intro. */}
-          <p className="border-t border-[var(--border-subtle)] pt-3 text-xs leading-5 text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
+          <p className="text-xs leading-5 text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] pt-4">
+          <DialogFooter>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>{t('components.reflection.cancel')}</Button>
             <Button type="submit" disabled={busy}>{t(busy ? 'components.reflection.saving' : 'components.reflection.save')}</Button>
-          </div>
+          </DialogFooter>
         </form>
           </DialogContent>
         </Dialog>

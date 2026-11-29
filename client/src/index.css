@@ -863,7 +863,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-overview-footer { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 8px 0 0; border: 0; padding: 0; }
 .conversation-overview-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--border-subtle); padding-top: 16px; }
 .conversation-overview-actions > [data-slot="button"] { width: 100%; min-width: 0; }
-.conversation-overview-actions .conversation-overview-delete { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+.conversation-overview-actions .conversation-overview-delete { justify-self: stretch; width: 100%; }
 /* Its own row across the whole meeting block, so the field is not squeezed
    into the column the actions occupy. */
 .conversation-scheduler { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
