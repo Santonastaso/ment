@@ -256,10 +256,7 @@ export default function Groups() {
 
                   <span className="person-row-identity">
                     <span className="person-row-name">{group.name}</span>
-                    <span className="person-row-role">
-                      {[group.description, t('groups.members', { count: group.member_count || 0 })]
-                        .filter(Boolean).join(' · ')}
-                    </span>
+                    <span className="person-row-role">{t('groups.members', { count: group.member_count || 0 })}</span>
                   </span>
 
                   <span className="person-row-actions">

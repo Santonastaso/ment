@@ -546,7 +546,7 @@ export default function Profile() {
 
       <div key={tab} id={`profile-panel-${tab}`} role="tabpanel" aria-labelledby={`profile-tab-${tab}`} tabIndex={0} className="profile-tab-content page-frame page-frame-body">
       {tab === 'overview' && (
-      <>
+      <div className={`profile-overview-layout${editing ? ' is-editing' : ''}`}>
       <Surface className="profile-section profile-overview-header">
         <SurfaceBody className="profile-overview-header-body space-y-3 px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-5">
           <div className="profile-identity-row flex items-start justify-between gap-3">
@@ -726,7 +726,7 @@ export default function Profile() {
         </details>
       )}
       </div>
-      </>
+      </div>
       )}
 
       {isOwnProfile && tab === 'skills' && (

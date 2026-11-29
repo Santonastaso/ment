@@ -576,10 +576,10 @@ export default function DiscoveryFlow() {
     ? pickWord(progressWords.filler, progressTick.line * 3 + progressTick.filler)
     : progressLines[Math.min(progressTick.line, progressLines.length - 1)];
 
-  function composer() {
+  function composer({ showAiNote = false } = {}) {
     return <><form className="discovery-composer" onSubmit={submit}><textarea data-control-radius-exempt ref={composerInputRef} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={2000} rows={1} placeholder={copy.placeholder} aria-label={copy.placeholder} disabled={stage === 'matching' || stage === 'drafting' || sending} /><Button size="icon" type="submit" className="send-spark" disabled={!query.trim() || stage === 'matching' || stage === 'drafting' || sending} aria-label={t('conversations.send')}><ArrowUp /></Button></form>
       {/* AI Act Art. 50: people are told they are talking to an AI. */}
-      <p className="discovery-ai-note" data-testid="discovery-ai-note">{copy.aiNote}</p></>;
+      {showAiNote && <p className="discovery-ai-note" data-testid="discovery-ai-note">{copy.aiNote}</p>}</>;
   }
 
   const firstName = user?.name?.split(' ')[0] || '';
@@ -691,6 +691,7 @@ export default function DiscoveryFlow() {
           </div>
         )}
         </div>
+        <p className="discovery-ai-footer" data-testid="discovery-ai-note">{copy.aiNote}</p>
         {historyError && <p role="alert">{historyError}</p>}
         {error && <p className="discovery-error" role="alert">{error}</p>}
       </div>
@@ -816,7 +817,7 @@ export default function DiscoveryFlow() {
       </div>
     )}
     <div ref={threadEndRef} /></div>}
-  </div>{isConversation && <div className="discovery-composer-dock">{composer()}</div>}
+  </div>{isConversation && <div className="discovery-composer-dock">{composer({ showAiNote: true })}</div>}
   <Dialog open={deleteTargetId !== null} onOpenChange={(open) => { if (!open && !deleting) setDeleteTargetId(null); }}>
     <DialogContent>
       <DialogHeader><DialogTitle>{copy.deleteSearch}</DialogTitle><DialogDescription>{copy.confirmDeleteSearch}</DialogDescription></DialogHeader>
