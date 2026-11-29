@@ -164,7 +164,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
               <Button type="button" variant="ghost" size="icon-sm" disabled={submitting} aria-label={copy.close} title={copy.close} onClick={onClose}><X aria-hidden="true" /></Button>
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
+          <div className="mt-3 flex items-center gap-3 border-t border-[var(--border-subtle)] pt-3">
             <Avatar className="size-9"><AvatarFallback>{mentorInitials}</AvatarFallback></Avatar>
             <div className="min-w-0">
               <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('components.sessionRequest.recipient')}</span>
@@ -174,7 +174,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
           </div>
         </div>
 
-        <div key={step} ref={bodyRef} className="session-modal-scroll session-step-content min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div key={step} ref={bodyRef} className="session-modal-scroll session-step-content max-h-[calc(100dvh-15rem)] space-y-4 overflow-y-auto px-6 py-4">
           {/* STEP 1 — Topics */}
           {step === 1 && (
             <div>

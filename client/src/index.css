@@ -459,13 +459,14 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .discovery-thread-title strong { color: var(--foreground); font-weight: var(--font-weight-semibold); }
 .discovery-conversation-toolbar svg { width: 16px; height: 16px; stroke-width: 2.1; }
 .discovery-header-fade { position: sticky; top: 49px; z-index: 2; height: 18px; margin-bottom: -18px; background: linear-gradient(var(--background), transparent); pointer-events: none; }
-.discovery-ask-block { max-width: 760px; padding-top: clamp(8rem, 22vh, 14rem); }
-/* Under the search bar: example prompts on the left, history and the connection counts on the right. */
-.discovery-home-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-top: 1rem; border-top: 1px solid var(--border-subtle); padding-top: .85rem; }
-.discovery-examples { display: grid; justify-items: start; gap: .35rem; }
+.discovery-ask-block { display: grid; min-height: calc(100vh - var(--workspace-top-row) - var(--page-top-pad)); grid-template-rows: minmax(0, 1fr) auto auto; max-width: 760px; padding-bottom: 1.25rem; }
+/* The ask surface is a calm dock: greeting first, then input, then light context.
+   It keeps the actual action at the bottom instead of leaving it adrift halfway up. */
+.discovery-home-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; margin-top: .65rem; border-top: 1px solid var(--border-subtle); padding-top: .65rem; }
+.discovery-examples { display: flex; flex: 1 1 20rem; flex-wrap: wrap; align-content: flex-start; justify-items: start; gap: .35rem; }
 .discovery-examples .discovery-suggestion { padding: .28rem .7rem; font-size: var(--type-small); line-height: 18px; }
 .discovery-examples .discovery-suggestion { text-align: left; }
-.discovery-meta-row { --connection-control-size: 34px; display: flex; flex: 1 1 14rem; align-items: flex-start; gap: 1rem; }
+.discovery-meta-row { --connection-control-size: 30px; display: flex; flex: 1 1 14rem; align-items: flex-start; gap: .65rem; }
 .discovery-home-skeleton { min-height: 34px; }
 .discovery-home-skeleton [data-slot="skeleton"] { flex: 0 0 var(--connection-control-size); }
 .discovery-recent-row { position: relative; display: flex; flex: 0 0 auto; order: 2; min-height: var(--connection-control-size); align-items: flex-start; margin: 0 4px 0 8px; }
@@ -492,8 +493,8 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .discovery-history-delete:hover { background: var(--card); color: var(--destructive); }
 .discovery-history-arrow svg, .discovery-history-delete svg { width: 16px; height: 16px; }
 .discovery-history-row button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.discovery-ask-block h1 { margin: 0 0 1.65rem; text-align: center; font-size: clamp(1.5rem, 2.2vw, 1.75rem); line-height: 1.25; font-weight: var(--font-weight-semibold); letter-spacing: -.02em; }
-.discovery-greeting-scene { display: grid; min-height: 88px; place-items: center; padding: 8px 18px; }
+.discovery-ask-block h1 { margin: 0; text-align: center; font-size: clamp(1.5rem, 2.2vw, 1.75rem); line-height: 1.25; font-weight: var(--font-weight-semibold); letter-spacing: -.02em; }
+.discovery-greeting-scene { display: grid; min-height: 88px; place-items: end center; padding: 8px 18px 1.35rem; }
 .discovery-composer, .discovery-draft { border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--field); box-shadow: none; }
 .discovery-composer { display: flex; min-height: 58px; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; }
 .discovery-composer textarea, .discovery-draft textarea { width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--type-body-large); line-height: 24px; }
@@ -903,8 +904,8 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 @media (max-width: 700px) {
   .discovery-flow { padding-inline: 1rem; }
   .discovery-page-title { margin-inline: -1rem; padding-left: 68px; }
-  .discovery-ask-block { padding-top: 18vh; }
-  .discovery-ask-block h1 { margin-bottom: 1.15rem; font-size: 1.55rem; }
+  .discovery-ask-block { min-height: calc(100dvh - var(--workspace-top-row) - var(--page-top-pad)); padding-bottom: .9rem; }
+  .discovery-ask-block h1 { font-size: 1.55rem; }
   .discovery-home-row { display: grid; gap: .85rem; }
   .discovery-examples { width: 100%; }
   .discovery-examples .discovery-suggestion { width: 100%; }

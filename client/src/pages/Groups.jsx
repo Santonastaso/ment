@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import PageTabs from '../components/PageTabs.jsx';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, Users } from 'lucide-react';
+import { Info, Plus, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { supabase } from '../lib/supabase.js';
 import { useConfirm } from '../components/ui/confirm.jsx';
@@ -37,6 +37,7 @@ export default function Groups() {
   const [reviewTarget, setReviewTarget] = useState(null);
   const [requests, setRequests] = useState([]);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [groupActionsTarget, setGroupActionsTarget] = useState(null);
   const [manageTarget, setManageTarget] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [roster, setRoster] = useState({ members: [], candidates: [] });
@@ -262,8 +263,6 @@ export default function Groups() {
                   </span>
 
                   <span className="person-row-actions">
-                    {isManager(group) && group.pending_count > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => openReview(group)}>{t('groups.requests', { count: group.pending_count })}</Button>}
-                    {isManager(group) && <Button type="button" variant="ghost" size="sm" onClick={() => { setManageTarget(group); setMemberSearch(''); setManageError(''); }}>{t('groups.manageMembers')}</Button>}
                     {group.joined && (
                       <Button variant="ghost" size="sm"
                         type="button"
@@ -272,13 +271,7 @@ export default function Groups() {
                         {t('groups.chat')}
                       </Button>
                     )}
-                    {!group.is_owner && <Button variant="ghost" size="sm"
-                      type="button"
-                      disabled={saving}
-                      onClick={() => toggleMembership(group)}
-                    >
-                      {group.joined ? t('groups.leave') : group.join_status === 'pending' ? t('groups.withdraw') : t('groups.requestJoin')}
-                    </Button>}
+                    {(isManager(group) || !group.is_owner) && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('groups.info')} title={t('groups.info')} onClick={() => setGroupActionsTarget(group)}><Info aria-hidden="true" /></Button>}
                   </span>
                   {!group.joined && group.join_status && <span className="person-row-detail text-sm text-muted-foreground">{t(`groups.joinStatus.${group.join_status}`)}</span>}
                 </article>
@@ -307,6 +300,19 @@ export default function Groups() {
               <Button type="submit" disabled={saving || name.trim().length < 2}>{saving ? t('groups.saving') : t('groups.create.submit')}</Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!groupActionsTarget} onOpenChange={open => { if (!open && !saving) setGroupActionsTarget(null); }}>
+        <DialogContent className="w-full max-w-md">
+          <DialogHeader>
+            <DialogTitle>{groupActionsTarget?.name}</DialogTitle>
+            <DialogDescription>{groupActionsTarget?.description || t('groups.members', { count: groupActionsTarget?.member_count || 0 })}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {isManager(groupActionsTarget) && groupActionsTarget?.pending_count > 0 && <Button type="button" variant="outline" onClick={() => { setGroupActionsTarget(null); openReview(groupActionsTarget); }}>{t('groups.requests', { count: groupActionsTarget.pending_count })}</Button>}
+            {isManager(groupActionsTarget) && <Button type="button" variant="outline" onClick={() => { setGroupActionsTarget(null); setManageTarget(groupActionsTarget); setMemberSearch(''); setManageError(''); }}>{t('groups.manageMembers')}</Button>}
+            {!groupActionsTarget?.is_owner && <Button type="button" variant={groupActionsTarget?.joined ? 'danger' : 'outline'} disabled={saving} onClick={() => { const target = groupActionsTarget; setGroupActionsTarget(null); toggleMembership(target); }}>{groupActionsTarget?.joined ? t('groups.leave') : groupActionsTarget?.join_status === 'pending' ? t('groups.withdraw') : t('groups.requestJoin')}</Button>}
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={!!joinTarget} onOpenChange={open => { if (!open && !saving) setJoinTarget(null); }}>
