@@ -9,7 +9,7 @@ import PageTabs from '../components/PageTabs.jsx';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Info, Plus, Users } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { supabase } from '../lib/supabase.js';
 import { useConfirm } from '../components/ui/confirm.jsx';
 
@@ -293,9 +293,9 @@ export default function Groups() {
               <input id="group-description" className="input text-sm" maxLength={160} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t('groups.create.descriptionPlaceholder')} />
             </div>
             {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button type="submit" disabled={saving || name.trim().length < 2}>{saving ? t('groups.saving') : t('groups.create.submit')}</Button>
-            </div>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -319,7 +319,9 @@ export default function Groups() {
             <label htmlFor="group-reason" className="label">{t('groups.reason')}</label>
             <textarea id="group-reason" autoFocus className="input min-h-24" value={reason} maxLength={500} onChange={event => setReason(event.target.value)} required />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={saving || !reason.trim()}>{saving ? t('groups.saving') : t('groups.sendRequest')}</Button>
+            <DialogFooter>
+              <Button type="submit" disabled={saving || !reason.trim()}>{saving ? t('groups.saving') : t('groups.sendRequest')}</Button>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
