@@ -270,6 +270,8 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-section > [data-slot="card-content"] { padding-bottom: 0; }
 .profile-overview-header.profile-section > [data-slot="card-content"] { padding-top: 0; }
 .profile-overview-layout { display: grid; min-width: 0; gap: 32px; }
+.profile-identity-facts { display: flex; flex-wrap: wrap; gap: 4px; }
+.profile-identity-facts > span { border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--field); padding: 2px 6px; color: var(--secondary-foreground); font-size: var(--type-micro); line-height: 16px; }
 .profile-overview-sections { display: flex; flex-direction: column; }
 .profile-overview-sections > .profile-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
 .profile-skills-section + .profile-skills-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
