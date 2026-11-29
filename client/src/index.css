@@ -854,6 +854,9 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-request-overview { display: flex; width: min(520px, calc(100vw - 32px)); max-width: min(520px, calc(100vw - 32px)); height: auto; flex-direction: column; align-self: center; box-sizing: border-box; }
 .conversation-overview-body { display: grid; gap: 16px; padding-block: 2px; }
 .conversation-overview-body h2 { font-size: var(--font-size-section-title); font-weight: var(--font-weight-semibold); line-height: 24px; overflow-wrap: anywhere; }
+.conversation-overview-fact { display: grid; gap: 6px; }
+.conversation-overview-fact > p { margin: 0; }
+.conversation-overview-person > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .conversation-overview-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .conversation-overview-pills span { border-radius: var(--control-radius); background: var(--control-surface); padding: 6px 12px; font-size: var(--type-small); line-height: 16px; }
 .conversation-overview-question { margin: 0; color: var(--muted-foreground); font-size: var(--type-body); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
