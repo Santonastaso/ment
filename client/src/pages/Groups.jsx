@@ -300,7 +300,7 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!groupActionsTarget} onOpenChange={open => { if (!open && !saving) setGroupActionsTarget(null); }}>
-        <DialogContent className="w-full max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{groupActionsTarget?.name}</DialogTitle>
             <DialogDescription>{groupActionsTarget?.description || t('groups.members', { count: groupActionsTarget?.member_count || 0 })}</DialogDescription>

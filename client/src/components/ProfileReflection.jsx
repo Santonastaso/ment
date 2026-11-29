@@ -243,7 +243,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
       {open && (
         <Portal>
         <div className="app-modal-overlay bg-black/20" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
+          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
             <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
               <div>
                 <h2 id={`reflection-${entry.id}`} className="text-base font-medium">{t('components.reflection.weeklyCheckIn')}</h2>
