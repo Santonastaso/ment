@@ -50,6 +50,16 @@ export function messageFor(topic, payload, origin, routeToken) {
     ['You have a new message waiting in one of your MENT conversations.'],
     'Read the message', sessionLink, origin,
   );
+  if (topic === 'session_message_unread_reminder_24h') return email(
+    'Reminder: you have an unread message on MENT',
+    ['A message in one of your MENT conversations is still waiting for you.'],
+    'Read the message', sessionLink, origin,
+  );
+  if (topic === 'session_message_unread_reminder_48h') return email(
+    'Final reminder: you have an unread message on MENT',
+    ['A message in one of your MENT conversations is still waiting for you.'],
+    'Read the message', sessionLink, origin,
+  );
   if (topic === 'meeting_reminder') {
     const time = typeof payload.scheduled_at === 'string' ? new Date(payload.scheduled_at) : null;
     if (!time || Number.isNaN(time.getTime())) return null;
@@ -85,7 +95,8 @@ export function isDeliverable(
   message = /** @type {Record<string, any> | null} */ (null),
 ) {
   const payload = row.payload || {};
-  const maxAge = row.topic === 'reflection_reminder' ? 7 : 2;
+  const maxAge = row.topic === 'reflection_reminder' ? 7
+    : row.topic === 'session_message_unread_reminder_48h' ? 3 : 2;
   const createdAt = new Date(row.created_at).getTime();
   if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > maxAge * 86400000) return false;
   if (row.topic === 'reflection_reminder') return true;
@@ -99,7 +110,7 @@ export function isDeliverable(
   if (row.topic === 'session_request_accepted') {
     return session.status === 'scheduled' && session.mentee_id === row.user_id;
   }
-  if (row.topic === 'session_message_received') {
+  if (['session_message_received', 'session_message_unread_reminder_24h', 'session_message_unread_reminder_48h'].includes(row.topic)) {
     const messageId = Number(payload.message_id);
     return Number.isSafeInteger(messageId) && messageId > 0 &&
       session && message && message.id === messageId &&
