@@ -275,7 +275,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-overview-sections { display: flex; flex-direction: column; }
 .profile-overview-sections > .profile-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
 .profile-skills-section + .profile-skills-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
-@media (min-width: 900px) {
+@media (min-width: 760px) {
   .profile-overview-layout:not(.is-editing) { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 40px; }
   .profile-overview-layout:not(.is-editing) > .profile-overview-header { padding-right: 32px; border-right: 1px solid var(--border-subtle); }
   .profile-overview-layout:not(.is-editing) > .profile-overview-header .profile-identity-row { flex-direction: column; align-items: flex-start; }
