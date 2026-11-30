@@ -53,8 +53,8 @@ export default function AppLayout() {
           aria-label="Open navigation"
         ><Menu aria-hidden="true" /></Button>}
         <main className={cn('app-main min-h-0 flex-1 bg-[var(--background)] px-5 sm:px-8',
-          isConversation ? 'overflow-hidden px-0 py-0 sm:px-0' : isDiscovery ? 'overflow-auto px-0 py-0 sm:px-0' : 'overflow-auto pb-6 pt-4')}>
-          <div className={cn('mx-auto w-full max-w-[960px]', (isDiscovery || isConversation) && 'max-w-none', isWide && 'max-w-[1600px]')}>
+          isConversation || isDiscovery ? 'overflow-hidden px-0 py-0 sm:px-0' : 'overflow-auto pb-6 pt-4')}>
+          <div className={cn('mx-auto w-full max-w-[960px]', (isDiscovery || isConversation) && 'h-full max-w-none', isWide && 'max-w-[1600px]')}>
             <Outlet />
           </div>
         </main>
