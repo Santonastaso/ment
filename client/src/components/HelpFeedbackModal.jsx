@@ -62,7 +62,7 @@ export default function HelpFeedbackModal({ onClose }) {
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
           {sentAt ? (
-            <div className="rounded-lg border border-[var(--border)] bg-muted/40 p-4 text-sm text-foreground">
+            <div className="rounded-[var(--item-radius)] border border-[var(--border)] bg-muted/40 p-4 text-sm text-foreground">
               <p className="font-medium">{t('components.help.thanksTitle')}</p>
               <p className="mt-1">{t('components.help.thanksBody')}</p>
             </div>

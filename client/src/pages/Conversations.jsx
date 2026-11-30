@@ -746,7 +746,7 @@ export default function Conversations() {
           <div className="conversation-thread-skeleton" role="status" aria-label={t('common.loading')}>
             <Skeleton className="h-16 w-full rounded-[var(--panel-radius)]" />
             <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-[var(--panel-radius)]" /><Skeleton className="h-16 w-1/2 self-end rounded-[var(--panel-radius)]" /></div>
-            <Skeleton className="mt-auto h-12 w-full rounded-xl" />
+            <Skeleton className="mt-auto h-12 w-full rounded-[var(--panel-radius)]" />
           </div>
         ) : !selected && !selectedGroup ? (
           <div className="conversation-placeholder"><MessageCircle /><p>{t('conversations.select')}</p></div>

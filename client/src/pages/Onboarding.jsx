@@ -248,7 +248,7 @@ export default function Onboarding() {
         </div>
 
         <div key={step} className="onboarding-step-content card p-6 space-y-6">
-          {draftId && <p className="rounded-lg border border-[var(--border)] bg-[var(--status-waiting-bg)] text-[var(--status-waiting-fg)] px-3 py-2 text-sm" role="note">
+          {draftId && <p className="rounded-[var(--item-radius)] border border-[var(--border)] bg-[var(--status-waiting-bg)] text-[var(--status-waiting-fg)] px-3 py-2 text-sm" role="note">
             {t('onboarding.import.reviewNotice')}
           </p>}
           {step === 0 && (
@@ -348,7 +348,7 @@ export default function Onboarding() {
                 </div>
                 <div className="space-y-3">
                   {career.map((c, i) => (
-                    <div key={i} className="onboarding-career-entry rounded-lg p-3 space-y-2">
+                    <div key={i} className="onboarding-career-entry rounded-[var(--item-radius)] p-3 space-y-2">
                       <CareerEntryFields value={c} required={i === 0} descriptionLabel={t('onboarding.career.projects')} onChange={next => setCareer(current => current.map((entry, index) => index === i ? next : entry))} />
                       {career.length > 1 && (
                         <button type="button" onClick={() => removeCareer(i)} className="text-xs text-destructive hover:underline">{t('onboarding.career.remove')}</button>

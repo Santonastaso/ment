@@ -319,10 +319,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 [data-slot="dialog-overlay"][data-starting-style], [data-slot="dialog-overlay"][data-ending-style] { opacity: 0; }
 [data-slot="dialog-content"] { transition: opacity var(--motion-panel) var(--motion-ease), scale var(--motion-panel) var(--motion-ease); }
 [data-slot="dialog-content"][data-starting-style], [data-slot="dialog-content"][data-ending-style] { opacity: 0; scale: .97; }
-.app-modal-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; align-items: safe center; justify-content: center; overflow-y: auto; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overscroll-behavior: contain; }
-.app-modal-panel, .app-dialog-popup { min-height: 0; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overscroll-behavior: contain; }
-.app-modal-panel { flex-shrink: 1; border-radius: var(--dialog-radius); }
-.app-modal-panel > :is(.session-modal-scroll, .overflow-y-auto) { min-height: 0; }
+.app-dialog-popup { min-height: 0; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overscroll-behavior: contain; }
 
 /* Available / paused: the thumb slides with a little overshoot and squashes while pressed. */
 .availability-switch { position: relative; flex: 0 0 auto; width: 52px; height: 30px; border-radius: 999px; background: var(--control-surface-hover); cursor: pointer; transition: background-color 220ms var(--motion-ease); }
@@ -1101,7 +1098,6 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 
 /* The match you chose carries the coral spark. */
 .discovery-match-card .is-chosen { background: var(--coral); color: var(--ink); }
-.person-row.is-selected { background: var(--card); box-shadow: inset 0 0 0 2px var(--coral); }
 
 /* 5. Mint for good news: a request sent. */
 .discovery-draft.is-sent { opacity: 1; border-color: var(--mint); background: #effaf6; }

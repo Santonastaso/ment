@@ -499,8 +499,8 @@ export default function Profile() {
     return (
       <PageShell className="gap-0">
         <PageHeader title={pageTitle} />
-        <Skeleton className="mb-5 h-36 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="mb-5 h-36 w-full rounded-[var(--panel-radius)]" />
+        <Skeleton className="h-64 w-full rounded-[var(--panel-radius)]" />
       </PageShell>
     );
   }
@@ -537,7 +537,7 @@ export default function Profile() {
       />
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-primary bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground">
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-[var(--item-radius)] border border-primary bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground">
           {toast}
         </div>
       )}
