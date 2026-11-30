@@ -691,9 +691,9 @@ export default function DiscoveryFlow() {
           </div>
         )}
         </div>
-        <p className="discovery-ai-footer" data-testid="discovery-ai-note">{copy.aiNote}</p>
         {historyError && <p role="alert">{historyError}</p>}
         {error && <p className="discovery-error" role="alert">{error}</p>}
+        <p className="discovery-ai-footer" data-testid="discovery-ai-note">{copy.aiNote}</p>
       </div>
     )}
     {isConversation && <div className="discovery-conversation"><div className="discovery-conversation-toolbar"><span className="discovery-thread-title"><strong>{threadTitle}</strong></span><Button type="button" variant="ghost" size="sm" onClick={reset} disabled={sending}><Pencil />{copy.newChat}</Button></div><div className="discovery-header-fade" aria-hidden="true" /><div className="discovery-chat-transcript">{renderedTurns.map((turn, index) => {
