@@ -31,5 +31,5 @@ export default function CalendarCallback() {
       .catch(() => setError(t('components.calendarCallback.error')));
   }, [navigate, params, t]);
 
-  return <main className="flex min-h-screen items-center justify-center bg-background p-6"><div className="max-w-md rounded-2xl bg-card p-6 text-center"><h1 className="text-xl font-semibold">{t('components.calendarCallback.title')}</h1>{error ? <><p className="mt-3 text-sm text-destructive">{error}</p><Link className="mt-4 inline-block underline" to="/conversations">{t('components.calendarCallback.return')}</Link></> : <p className="mt-2 text-sm text-muted-foreground">{t('components.calendarCallback.progress')}</p>}</div></main>;
+  return <main className="flex min-h-screen items-center justify-center bg-background p-6"><div className="max-w-md rounded-[var(--panel-radius)] border border-[var(--border)] bg-card p-6 text-center"><h1 className="text-xl font-semibold">{t('components.calendarCallback.title')}</h1>{error ? <><p className="mt-3 text-sm text-destructive">{error}</p><Link className="mt-4 inline-block underline" to="/conversations">{t('components.calendarCallback.return')}</Link></> : <p className="mt-2 text-sm text-muted-foreground">{t('components.calendarCallback.progress')}</p>}</div></main>;
 }

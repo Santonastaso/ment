@@ -50,7 +50,7 @@ export default function RatingPicker({ value = null, onChange, disabled = false,
               disabled={disabled}
               aria-checked={value === n}
               role="radio"
-              className={`w-7 h-7 inline-flex items-center justify-center rounded transition-colors ${
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[var(--item-radius)] transition-colors ${
                 disabled ? 'cursor-default' : 'cursor-pointer hover:bg-[var(--control-surface)]'
               }`}
               title={t(HINT_KEYS[n])}

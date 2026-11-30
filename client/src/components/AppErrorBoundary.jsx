@@ -17,7 +17,7 @@ function RecoveryScreen({ errorName }) {
     }
   }
   return <main className="grid min-h-screen place-items-center bg-background p-6">
-    <div role="alert" className="max-w-md rounded-2xl bg-card p-8 text-center">
+    <div role="alert" className="max-w-md rounded-[var(--panel-radius)] border border-[var(--border)] bg-card p-8 text-center">
       <h1 className="text-xl font-semibold">{t('components.appError.title')}</h1>
       <p className="mt-3 text-sm text-muted-foreground">{t('components.appError.description')}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">

@@ -110,7 +110,7 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
       {!history && !controlled && <Button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('components.reflection.startCheckIn')}</Button>}
       {(!history || controlled) && (
         <Dialog open={open} onOpenChange={next => { if (!busy) { setOpen(next); setError(''); } }}>
-          <DialogContent className="sm:max-w-lg" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
+          <DialogContent size="standard" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
             <DialogHeader>
               <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
               <DialogDescription>{t('components.reflection.formPlaceholder')}</DialogDescription>
@@ -232,7 +232,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-full px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-[var(--item-radius)] px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
         <span className="w-24 shrink-0 text-xs text-muted-foreground">{dateLabel}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">{summary}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -244,7 +244,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
       {open && (
         <Portal>
         <div className="app-modal-overlay bg-black/20" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
+          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-[640px] flex-col overflow-hidden rounded-[var(--dialog-radius)] bg-card shadow-[var(--shadow-overlay)]">
             <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
               <div>
                 <h2 id={`reflection-${entry.id}`} className="text-base font-medium">{t('components.reflection.weeklyCheckIn')}</h2>

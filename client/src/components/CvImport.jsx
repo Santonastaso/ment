@@ -97,7 +97,7 @@ export default function CvImport({ profile, onApplied }) {
   return (<>
     <Button type="button" variant="outline" onClick={() => setOpen(true)}>{t('profile.cv.open')}</Button>
     <Dialog open={open} onOpenChange={next => { if (!next && !busy) close(); }}>
-    <DialogContent className={review ? 'sm:max-w-3xl' : 'sm:max-w-md'} showCloseButton={!busy}>
+    <DialogContent size={review ? 'wide' : 'standard'} showCloseButton={!busy}>
       <DialogHeader><DialogTitle>{review ? t('profile.cv.reviewTitle') : t('profile.cv.open')}</DialogTitle><DialogDescription>{review ? t('onboarding.import.reviewNotice') : t('onboarding.import.desc')}</DialogDescription></DialogHeader>
       {!review && <>
       <p className="-mt-2 text-xs text-muted-foreground">{t('profile.cv.retentionNotice')}</p>

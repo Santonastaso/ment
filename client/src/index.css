@@ -26,12 +26,14 @@
     --surface: #efeef8;
     --control-surface: #e7e5f5;
     --control-surface-hover: #dcd9ee;
-    --control-radius: 999px;
-    --interactive-radius: 24px;
+    /* Controls should read as controls, not capsules. Pills are reserved for
+       compact status and topic chips where the CSS opts in explicitly. */
+    --control-radius: 10px;
+    --interactive-radius: 16px;
     --navigation-row-height: 40px;
     --workspace-top-row: 68px;
-    --panel-radius: 24px;
-    --dialog-radius: 24px;
+    --panel-radius: 16px;
+    --dialog-radius: 16px;
     --item-radius: 8px;
     --card-foreground: #1e1b3a;
     --popover: #ffffff;
@@ -625,7 +627,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .discovery-connection-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .discovery-connection-panel-header h2 { font-size: var(--type-body); line-height: 20px; font-weight: var(--font-weight-semibold); }
 .discovery-connection-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
-.discovery-connection-card { display: flex; min-width: 0; align-items: center; gap: 10px; border-radius: var(--panel-radius); background: var(--control-surface); padding: 14px 12px; transition: background var(--motion-control) var(--motion-ease); }
+.discovery-connection-card { display: flex; min-width: 0; align-items: center; gap: 10px; border-radius: var(--item-radius); background: var(--control-surface); padding: 14px 12px; transition: background var(--motion-control) var(--motion-ease); }
 .discovery-connection-card:hover { background: var(--control-surface-hover); }
 .discovery-connection-card > span:nth-child(2) { min-width: 0; flex: 1; }
 .discovery-connection-card strong, .discovery-connection-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -790,7 +792,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-messages-skeleton { display: flex; min-height: 100%; flex-direction: column; justify-content: center; gap: 18px; padding: 24px 6%; }
 /* Row: avatar, then a two-line block. Top line is who / what state / the
    state's own timing; second line is what they actually asked about. */
-.conversation-list-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 10px; margin: 2px 0; border: 0; border-radius: var(--panel-radius); background: transparent; padding: 9px 16px; text-align: left; transition: background-color var(--motion-control) var(--motion-ease); }
+.conversation-list-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 10px; margin: 2px 0; border: 0; border-radius: var(--item-radius); background: transparent; padding: 9px 16px; text-align: left; transition: background-color var(--motion-control) var(--motion-ease); }
 .conversation-list-item:hover, .conversation-list-item.is-active { background: var(--sidebar-accent); }
 .conversation-list-top { display: flex; min-width: 0; align-items: baseline; gap: 7px; }
 .conversation-list-item strong, .conversation-list-item small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

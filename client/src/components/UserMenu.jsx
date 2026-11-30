@@ -57,7 +57,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
         aria-haspopup="menu"
         aria-label={compact ? user?.name || t('nav.myProfile') : undefined}
         className={cn(
-          'inline-flex h-12 items-center gap-2.5 rounded-full px-2 text-sm font-medium text-foreground',
+          'inline-flex h-12 items-center gap-2.5 rounded-[var(--item-radius)] px-2 text-sm font-medium text-foreground',
           compact ? 'w-11' : 'w-full',
           'justify-start',
           'outline-none hover:bg-[var(--sidebar-accent)] focus-visible:ring-2 focus-visible:ring-ring/50',
@@ -76,7 +76,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
         <div
           role="menu"
           className={cn(
-            'user-menu-panel absolute z-50 w-60 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)]',
+            'user-menu-panel absolute z-50 w-60 rounded-[var(--item-radius)] border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)]',
             placement === 'sidebar'
               ? compact ? 'bottom-0 left-full ml-2' : 'bottom-full left-0 mb-2'
               : 'right-0 top-full mt-1'
@@ -95,7 +95,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             type="button"
             role="menuitem"
             onClick={() => { setOpen(false); navigate('/profile'); }}
-            className="flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm hover:bg-[var(--control-surface)]"
+            className="flex h-10 w-full items-center gap-3 rounded-[var(--item-radius)] px-3 text-sm hover:bg-[var(--control-surface)]"
           >
             <User className="size-5" strokeWidth={2.2} />
             {t('nav.myProfile')}
@@ -105,7 +105,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             role="menuitem"
             data-testid="help-feedback-menu-item"
             onClick={() => { setOpen(false); setHelpOpen(true); }}
-            className="flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm hover:bg-[var(--control-surface)]"
+            className="flex h-10 w-full items-center gap-3 rounded-[var(--item-radius)] px-3 text-sm hover:bg-[var(--control-surface)]"
           >
             <LifeBuoy className="size-5" strokeWidth={2.2} />
             {t('common.helpFeedback')}
@@ -114,7 +114,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             type="button"
             role="menuitem"
             onClick={handleSignOut}
-            className="flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm hover:bg-[var(--control-surface)]"
+            className="flex h-10 w-full items-center gap-3 rounded-[var(--item-radius)] px-3 text-sm hover:bg-[var(--control-surface)]"
           >
             <LogOut className="size-5" strokeWidth={2.2} />
             {t('common.signOut')}

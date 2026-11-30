@@ -152,7 +152,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !submitting) onClose(); }}>
-      <DialogContent showCloseButton={false} className="app-modal-panel flex max-h-[min(760px,calc(100vh-2rem))] w-full max-w-[560px] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent size="standard" showCloseButton={false} className="app-modal-panel flex max-h-[min(760px,calc(100vh-2rem))] w-full flex-col gap-0 overflow-hidden p-0">
         <div className="flex-shrink-0 px-6 py-5">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -187,19 +187,16 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
                   {topicOptions.map(skill => {
                     const active = selectedTopics.includes(skill);
                     return (
-                      <button
+                      <Button
                         key={skill}
                         type="button"
+                        size="sm"
+                        variant={active ? 'default' : 'outline'}
                         aria-pressed={active}
                         onClick={() => toggleTopic(skill)}
-                        className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-card text-foreground border-border hover:bg-muted'
-                        }`}
                       >
                         {skill}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -297,7 +294,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
               <section className="space-y-1" aria-label={t('components.sessionRequest.reviewWhen')}>
                 <p className="block text-sm font-semibold">{t('components.sessionRequest.reviewWhen')}</p>
                 <div className="flex items-center gap-2">
-                  <p className="input flex min-h-10 flex-1 items-center rounded-full">{scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime')}</p>
+                  <p className="input flex min-h-10 flex-1 items-center">{scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime')}</p>
                   <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setStep(3)}>{t(scheduledAt ? 'conversations.reschedule' : 'components.sessionRequest.pickTime')}</Button>
                 </div>
               </section>

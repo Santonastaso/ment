@@ -735,8 +735,8 @@ export default function Conversations() {
       <div className="conversation-thread" aria-busy={loading || threadLoading}>
         {showThreadSkeleton && !selected && !selectedGroup ? (
           <div className="conversation-thread-skeleton" role="status" aria-label={t('common.loading')}>
-            <Skeleton className="h-16 w-full rounded-2xl" />
-            <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-2xl" /><Skeleton className="h-16 w-1/2 self-end rounded-2xl" /></div>
+            <Skeleton className="h-16 w-full rounded-[var(--panel-radius)]" />
+            <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-[var(--panel-radius)]" /><Skeleton className="h-16 w-1/2 self-end rounded-[var(--panel-radius)]" /></div>
             <Skeleton className="mt-auto h-12 w-full rounded-xl" />
           </div>
         ) : !selected && !selectedGroup ? (
@@ -758,9 +758,9 @@ export default function Conversations() {
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
-                <Skeleton className="h-28 w-2/3 rounded-2xl" />
-                <Skeleton className="h-20 w-1/2 self-end rounded-2xl" />
-                <Skeleton className="h-24 w-3/5 rounded-2xl" />
+                <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
+                <Skeleton className="h-20 w-1/2 self-end rounded-[var(--panel-radius)]" />
+                <Skeleton className="h-24 w-3/5 rounded-[var(--panel-radius)]" />
               </div> : <>
               {hasOlder && <Button type="button" variant="ghost" size="sm" className="mx-auto mb-4 flex" disabled={loadingOlder} onClick={loadOlderMessages}>{t('conversations.loadOlder')}</Button>}
               {timelineItems.map((message, index) => {
@@ -860,7 +860,7 @@ export default function Conversations() {
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
-        <DialogContent className="conversation-overview sm:max-w-md">
+        <DialogContent size="standard" className="conversation-overview">
           <DialogHeader>
             <DialogTitle>{selectedGroup.name}</DialogTitle>
             <DialogDescription>{selectedGroup.description || t('groups.chatSubtitle')}</DialogDescription>
@@ -874,7 +874,7 @@ export default function Conversations() {
                   : <div className="grid max-h-72 gap-2 overflow-y-auto">
                     {groupMembers.map(member => {
                       const isOwner = member.role === 'owner' || (selectedGroup.is_owner && member.user_id === user?.id);
-                      return <div key={member.user_id} className="flex items-center gap-3 rounded-[var(--panel-radius)] bg-[var(--control-surface)] p-3">
+                      return <div key={member.user_id} className="flex items-center gap-3 rounded-[var(--item-radius)] bg-[var(--control-surface)] p-3">
                       <Avatar className="size-9"><AvatarFallback>{initials(member.name)}</AvatarFallback></Avatar>
                       <span className="min-w-0 flex-1 truncate font-medium">{member.name}</span>
                       {isOwner && <span className="rounded-full bg-background px-2 py-1 text-xs font-medium text-foreground">{t('groups.ownerLabel')}</span>}

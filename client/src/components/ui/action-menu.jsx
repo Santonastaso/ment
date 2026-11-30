@@ -14,7 +14,7 @@ export function ActionMenu({ label, items, testId }) {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
-          <Menu.Popup className="min-w-48 rounded-2xl border border-[var(--border)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)] outline-none">
+          <Menu.Popup className="min-w-48 rounded-[var(--item-radius)] border border-[var(--border)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)] outline-none">
             {items.map(item => (
               <Menu.Item
                 key={item.label}

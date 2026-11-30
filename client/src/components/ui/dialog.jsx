@@ -5,6 +5,12 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
+const dialogWidths = {
+  compact: "sm:max-w-md",
+  standard: "sm:max-w-[640px]",
+  wide: "sm:max-w-3xl",
+};
+
 function Dialog({
   ...props
 }) {
@@ -48,6 +54,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  size = "standard",
   ...props
 }) {
   return (
@@ -56,7 +63,8 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "app-dialog-popup fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-popover p-5 text-sm text-popover-foreground [box-shadow:var(--shadow-overlay)] outline-none sm:max-w-sm",
+          "app-dialog-popup fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-popover p-5 text-sm text-popover-foreground [box-shadow:var(--shadow-overlay)] outline-none",
+          dialogWidths[size] || dialogWidths.standard,
           className
         )}
         {...props}>
