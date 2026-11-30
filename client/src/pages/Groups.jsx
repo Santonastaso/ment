@@ -268,7 +268,7 @@ export default function Groups() {
                         {t('groups.chat')}
                       </Button>
                     )}
-                    {(isManager(group) || !group.is_owner) && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('groups.info')} title={t('groups.info')} onClick={() => setGroupActionsTarget(group)}><Info aria-hidden="true" /></Button>}
+                    {(isManager(group) || !group.is_owner) && <Button type="button" variant="ghost" size="info" aria-label={t('groups.info')} title={t('groups.info')} onClick={() => setGroupActionsTarget(group)}><Info aria-hidden="true" /></Button>}
                   </span>
                   {!group.joined && group.join_status && <span className="person-row-detail text-sm text-muted-foreground">{t(`groups.joinStatus.${group.join_status}`)}</span>}
                 </article>

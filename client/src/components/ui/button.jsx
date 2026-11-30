@@ -36,6 +36,9 @@ const buttonVariants = cva(
         "icon-xs": "size-8",
         "icon-sm": "size-10",
         "icon-lg": "size-11",
+        // Inline disclosure controls are deliberately quiet: one 20px target
+        // and a 12px icon everywhere, rather than page-specific icon buttons.
+        info: "size-5 [&_svg:not([class*='size-'])]:size-3",
       },
     },
     defaultVariants: {

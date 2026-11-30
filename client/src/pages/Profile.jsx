@@ -597,7 +597,7 @@ export default function Profile() {
               ) : (
                 <Button data-testid="request-session" onClick={() => setShowModal(true)}>{t('profile.btn.requestSession')}</Button>
               )}
-              {!editing && (headlineSummary || profile.bio) && <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('about')} aria-label={profile.name} title={profile.name}><Info aria-hidden="true" /></Button>}
+              {!editing && (headlineSummary || profile.bio) && <Button type="button" variant="ghost" size="info" onClick={() => setProfileInfo('about')} aria-label={profile.name} title={profile.name}><Info aria-hidden="true" /></Button>}
             </div>
           </div>
           {!isOwnProfile && profile.mentorship_available === false && (
@@ -701,7 +701,7 @@ export default function Profile() {
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-1">
               <span className="flex min-w-0 items-center gap-1">
               <span className="block text-section font-semibold">{t('profile.reflection.quickTitle')}</span>
-              <Button type="button" variant="ghost" size="icon-sm" onClick={(event) => { event.preventDefault(); setProfileInfo('reflection'); }} aria-label={t('profile.reflection.quickDesc')} title={t('profile.reflection.quickDesc')}><Info aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="info" onClick={(event) => { event.preventDefault(); setProfileInfo('reflection'); }} aria-label={t('profile.reflection.quickDesc')} title={t('profile.reflection.quickDesc')}><Info aria-hidden="true" /></Button>
             </span>
             <span className="flex shrink-0 flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={(event) => { event.preventDefault(); setTab('reflections'); }}>
@@ -794,7 +794,7 @@ export default function Profile() {
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="info" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Field
@@ -827,7 +827,7 @@ export default function Profile() {
             <section>
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="info" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
               </div>
               <Button type="button" variant="outline" className="mt-3" data-testid="export-my-data" onClick={handleExportData} disabled={exporting}>
                 <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
@@ -837,7 +837,7 @@ export default function Profile() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-1">
                   <h3 className="text-section font-semibold">{t('profile.ai.title')}</h3>
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
+                  <Button type="button" variant="ghost" size="info" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
                 </div>
                 <button
                   type="button"
@@ -859,7 +859,7 @@ export default function Profile() {
             <section>
               <div className="flex items-center gap-1">
                 <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="info" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
               </div>
               <Button type="button" variant="outline" className="mt-3 text-destructive hover:text-destructive" data-testid="delete-account" onClick={() => { setDeleteWord(''); setDeleteError(''); setDeleteOpen(true); }}>
                 <Trash2 />{t('profile.delete.button')}
