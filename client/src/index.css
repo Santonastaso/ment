@@ -874,6 +874,11 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-reflection-copy small { color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; }
 .conversation-reflection-button { flex: 0 0 auto; border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 .conversation-reflection-button:hover { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); filter: brightness(.96); }
+.conversation-reflection-gate { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; gap: 12px; margin: 8px auto 18px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--field); padding: 8px 8px 8px 16px; }
+.conversation-reflection-gate-copy { min-width: 0; flex: 1; }
+.conversation-reflection-gate strong { display: block; color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
+.conversation-reflection-gate p { margin: 2px 0 0; overflow: hidden; color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-reflection-gate-action { flex: 0 0 auto; white-space: nowrap; }
 .conversation-event { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 7px; margin: 22px auto; border: 1px solid var(--border-subtle); border-radius: var(--control-radius); background: var(--card); padding: 7px 12px; color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; text-align: center; }
 .conversation-event svg { width: 16px; height: 16px; color: var(--primary-text); }
 .conversation-event strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
@@ -912,7 +917,8 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
   .conversation-header-actions { gap: 3px; }
   .conversation-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .conversation-messages { padding-inline: 16px; }
-  .conversation-composer { width: calc(100% - 32px); }
+  .conversation-composer, .conversation-reflection-gate { width: calc(100% - 32px); }
+  .conversation-reflection-gate { gap: 8px; }
   .conversations-shell.is-list-collapsed { grid-template-columns: 1fr; }
   .is-list-collapsed .conversation-list > header { justify-content: space-between; padding: 0 16px; }
   .is-list-collapsed .conversation-list-content { display: flex; position: static; width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 0; }

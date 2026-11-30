@@ -8,7 +8,7 @@ import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
 
-export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '' }) {
+export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionVariant }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [reflection, setReflection] = useState('');
@@ -17,7 +17,10 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const completed = session.viewer_completed || session.status === 'completed';
-  if (!completed && !canCompleteMeeting(session)) return null;
+  // The server can explicitly mark a reflection as due even when the local
+  // session timestamp is incomplete or in a different timezone. Honour that
+  // state so a reflection gate always contains its action.
+  if (!completed && !session.needs_my_completion && !canCompleteMeeting(session)) return null;
 
   function edit() {
     setReflection((session.isMentor ? session.mentor_reflection : session.reflection) || '');
@@ -46,7 +49,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
   const actionLabel = t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
 
   return <>
-    <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? actionLabel : undefined} title={compact ? actionLabel : undefined}>
+    <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : (actionVariant || 'outline')} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? actionLabel : undefined} title={compact ? actionLabel : undefined}>
       {compact && (completed ? <Pencil aria-hidden="true" /> : <Check aria-hidden="true" />)}
       {!compact && actionLabel}
     </Button>

@@ -251,10 +251,16 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await expect(peerThread.getByTestId('conversation-reflection-badge')).toHaveText('Reflect on meeting');
   await expect(page.getByTestId('meeting-completion-banner')).toHaveCount(0);
   await expect(page.locator('.conversation-header-actions').getByRole('button')).toHaveCount(1);
-  const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
-  await earlierRequest.getByRole('button', { name: 'Reflect on meeting', exact: true }).click();
+  // A due reflection owns the composer slot. It is not duplicated inside the
+  // historical request card, and messages resume as soon as it is saved.
+  await expect(page.locator('.conversation-reflection-gate')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0);
+  await page.locator('.conversation-reflection-gate').getByRole('button', { name: 'Reflect on meeting', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('What is one thing you will do differently based on this conversation?');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('I will prepare a clearer question next time.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.conversation-reflection-gate')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Request overview' }).click();
   const overview = page.getByRole('dialog');

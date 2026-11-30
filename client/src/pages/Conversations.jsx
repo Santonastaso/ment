@@ -107,6 +107,19 @@ function sessionPreview(session, t) {
   return session.latest_message;
 }
 
+function MeetingReflectionGate({ session, onSaved, t }) {
+  const prompt = t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee');
+  return (
+    <section className="conversation-reflection-gate" aria-label={t('components.meeting.yourReflectionPrivate')}>
+      <div className="conversation-reflection-gate-copy">
+        <strong>{t('components.meeting.yourReflectionPrivate')}</strong>
+        <p>{prompt}</p>
+      </div>
+      <MeetingFeedback session={session} onSaved={onSaved} actionVariant="outline" actionClassName="conversation-reflection-gate-action" />
+    </section>
+  );
+}
+
 export default function Conversations() {
   const { user, unreadCounts, refreshPendingAcceptances, refreshUnreadCounts } = useAuth();
   const { t, lang } = useT();
@@ -204,6 +217,17 @@ export default function Conversations() {
   const selected = sessions.find((session) => session.id === selectedId) || null;
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) || null;
   const person = selected ? otherPerson(selected, user?.id) : null;
+  // A meeting reflection takes the composer's place until it is saved. It is
+  // intentionally a single thread-level action, rather than a competing card
+  // in the message history and a still-active message box below it.
+  const reflectionGateSession = selectedGroup ? null : selectedConversationSessions.find(
+    (session) => session.needs_my_completion || canCompleteMeeting(session),
+  );
+
+  async function finishMeetingReflection() {
+    await loadSessions();
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }
 
   useEffect(() => {
     setGroupOverviewOpen(false);
@@ -770,9 +794,9 @@ export default function Conversations() {
                   </>}
                   {(itemSession.status === 'scheduled' || itemSession.status === 'completed') && !itemNeedsReflection && <MeetingFeedback key={`prominent-${itemSession.id}`} session={itemSession} onSaved={loadSessions} />}
                 </div>}
-                {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
+                {itemNeedsReflection && itemSession.id !== reflectionGateSession?.id && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
-                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={loadSessions} actionClassName="conversation-reflection-button" />
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
                 </div>}
                 {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
@@ -784,10 +808,14 @@ export default function Conversations() {
               </>}
             </div>
 
-            <form className="conversation-composer" onSubmit={sendMessage}>
-              <textarea ref={composerRef} rows={1} value={draft} onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
-              <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
-            </form>
+            {reflectionGateSession ? (
+              <MeetingReflectionGate session={reflectionGateSession} onSaved={finishMeetingReflection} t={t} />
+            ) : (
+              <form className="conversation-composer" onSubmit={sendMessage}>
+                <textarea ref={composerRef} rows={1} value={draft} onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
+                <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
+              </form>
+            )}
           </>
         )}
         {error && <p className="conversation-error" role="alert">{error}</p>}
