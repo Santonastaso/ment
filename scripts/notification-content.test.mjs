@@ -61,6 +61,24 @@ test('message notification contains no member-written content and expires once r
   assert.equal(isDeliverable(notification, session, now, { ...message, sender_id: mentor }), false);
 });
 
+test('unread-message reminders are generic and stop once the conversation is read', () => {
+  const payload = { session_id: 42, message_id: 9 };
+  const message = {
+    id: 9, session_id: 42, sender_id: mentee, kind: 'message',
+    created_at: '2026-09-27T12:00:00Z', last_read_at: null,
+  };
+  const first = row('session_message_unread_reminder_24h', mentor, payload, message.created_at);
+  const final = row('session_message_unread_reminder_48h', mentor, payload, message.created_at);
+  const firstContent = messageFor(first.topic, payload, 'https://ment-labs.com', 'abcdefghijklmnop');
+  const finalContent = messageFor(final.topic, payload, 'https://ment-labs.com', 'abcdefghijklmnop');
+  assert.match(firstContent.subject, /Reminder/);
+  assert.match(finalContent.subject, /Final reminder/);
+  assert.doesNotMatch(firstContent.text, /private words/i);
+  assert.equal(isDeliverable(first, session, now, message), true);
+  assert.equal(isDeliverable(final, session, now, message), true);
+  assert.equal(isDeliverable(final, session, now, { ...message, last_read_at: '2026-09-28T12:00:00Z' }), false);
+});
+
 test('group join notifications contain only a generic review link', () => {
   const payload = { group_id: 7, requester_id: 'requester', group_name: 'Finance Association' };
   const notification = row('group_join_request_received', mentor, payload);
