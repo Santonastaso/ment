@@ -263,7 +263,7 @@ export default function Onboarding() {
                 <input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} className="mt-0.5" />
                 <span>{t('onboarding.import.consent')}</span>
               </label>
-              <label className={`flex min-h-32 flex-col items-center justify-center rounded-xl border border-[var(--input)] bg-muted/40 p-6 text-center ${aiConsent ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed opacity-60'}`}>
+              <label className={`flex min-h-32 flex-col items-center justify-center rounded-[var(--item-radius)] border border-[var(--input)] bg-muted/40 p-6 text-center ${aiConsent ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed opacity-60'}`}>
                 <input
                   type="file"
                   accept=".docx,.pdf"

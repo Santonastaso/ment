@@ -1,10 +1,9 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import EscoSuggestInput from './EscoSuggestInput.jsx';
 import { Button } from './ui/button.jsx';
-import { useModalA11y } from '../lib/useModalA11y.js';
 import { useT } from '../i18n/index.jsx';
-import Portal from './ui/portal.jsx';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 
 const EXAMPLE_LIMIT = 80;
 
@@ -33,7 +32,6 @@ export default function TeachSkillsEditor({ value = [], onChange, placeholder, l
     catch { setError(t('profile.toast.skillSaveError')); return false; }
     finally { busyRef.current = false; setBusy(false); }
   }
-  const dialogRef = useModalA11y(editingIdx !== null);
   const effectivePlaceholder = placeholder || t('components.teachSkills.placeholder');
 
   async function addSkill(raw) {
@@ -54,14 +52,6 @@ export default function TeachSkillsEditor({ value = [], onChange, placeholder, l
   }
 
   const editing = editingIdx !== null ? value[editingIdx] : null;
-
-  // Close the popup on Escape.
-  useEffect(() => {
-    if (editingIdx === null) return undefined;
-    function onKey(e) { if (e.key === 'Escape' && !busyRef.current) setEditingIdx(null); }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [editingIdx]);
 
   return (
     <div>
@@ -106,37 +96,10 @@ export default function TeachSkillsEditor({ value = [], onChange, placeholder, l
       </div>
       </fieldset>
 
-      {/* Popup — edit the example project / remove the skill. */}
-      {editing && (
-        <Portal>
-        <div
-          className="app-modal-overlay bg-black/50"
-          onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setEditingIdx(null); }}
-        >
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={`teach-skill-title-${editingIdx}`}
-            className="app-modal-panel w-full max-w-[560px] overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-card [box-shadow:var(--shadow-overlay)]"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] p-5">
-              <h2 id={`teach-skill-title-${editingIdx}`} className="text-base font-medium leading-snug text-foreground">
-                {editing.skill}
-              </h2>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('components.session.close')}
-                disabled={busy}
-                onClick={() => setEditingIdx(null)}
-              >
-                <X />
-              </Button>
-            </div>
-
-            <div className="space-y-1 p-5">
+      <Dialog open={!!editing} onOpenChange={open => { if (!open && !busy) setEditingIdx(null); }}>
+        {editing && <DialogContent size="standard" showCloseButton={!busy}>
+          <DialogHeader><DialogTitle>{editing.skill}</DialogTitle></DialogHeader>
+          <div className="space-y-1">
               <label className="label-meta" htmlFor={`teach-example-${editingIdx}`}>
                 {t('components.teachSkills.exampleFor', { skill: editing.skill })}
               </label>
@@ -158,30 +121,14 @@ export default function TeachSkillsEditor({ value = [], onChange, placeholder, l
               <p className="text-right text-caption text-muted-foreground tabular-nums">
                 {draft.length}/{EXAMPLE_LIMIT}
               </p>
-            </div>
-
-            <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] p-4">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="shrink-0 text-destructive hover:text-destructive"
-                aria-label={t('components.teachSkills.remove', { skill: editing.skill })}
-                title={t('components.teachSkills.remove', { skill: editing.skill })}
-                disabled={busy}
-                onClick={() => removeSkill(editingIdx)}
-              >
-                {t('components.skillTag.removeShort')}
-              </Button>
-              <Button type="button" size="sm" className="ml-auto" disabled={busy} onClick={() => setEditingIdx(null)}>
-                {t('profile.btn.cancel')}
-              </Button>
-              <Button type="button" size="sm" disabled={busy || draft.length > EXAMPLE_LIMIT} onClick={saveExample}>{busy ? t('profile.btn.saving') : t('profile.btn.save')}</Button>
-            </div>
           </div>
-        </div>
-        </Portal>
-      )}
+          <DialogFooter>
+            <Button type="button" variant="danger" disabled={busy} onClick={() => removeSkill(editingIdx)}>{t('components.skillTag.removeShort')}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setEditingIdx(null)}>{t('profile.btn.cancel')}</Button>
+            <Button type="button" disabled={busy || draft.length > EXAMPLE_LIMIT} onClick={saveExample}>{busy ? t('profile.btn.saving') : t('profile.btn.save')}</Button>
+          </DialogFooter>
+        </DialogContent>}
+      </Dialog>
     </div>
   );
 }

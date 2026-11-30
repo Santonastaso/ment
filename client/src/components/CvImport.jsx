@@ -106,7 +106,7 @@ export default function CvImport({ profile, onApplied }) {
         <span>{t('onboarding.import.consent')}</span>
       </label>
       <input id={inputId} className="peer sr-only" aria-label={t('onboarding.import.browse')} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={busy || !consent} onChange={event => { upload(event.target.files?.[0]); event.target.value = ''; }} />
-      <label htmlFor={inputId} className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border border-[var(--input)] bg-muted/40 px-4 py-3 text-center peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${busy || !consent ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-muted'}`}>
+      <label htmlFor={inputId} className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-[var(--item-radius)] border border-[var(--input)] bg-muted/40 px-4 py-3 text-center peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${busy || !consent ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-muted'}`}>
         <span className="rounded-[var(--control-radius)] bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{busy && !review ? t('onboarding.import.reading') : t('onboarding.import.browse')}</span>
         {!busy && <span className="text-xs text-muted-foreground">{t('onboarding.import.hint')}</span>}
       </label>

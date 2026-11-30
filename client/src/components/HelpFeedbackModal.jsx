@@ -1,10 +1,9 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/errors.mjs';
 import api from '../api/index.js';
-import { useModalA11y } from '../lib/useModalA11y.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
-import Portal from './ui/portal.jsx';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 
 const CATEGORIES = [
   { value: 'general', labelKey: 'components.help.categoryGeneral' },
@@ -23,7 +22,6 @@ export default function HelpFeedbackModal({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sentAt, setSentAt] = useState(null);
-  const dialogRef = useModalA11y(true);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -55,39 +53,14 @@ export default function HelpFeedbackModal({ onClose }) {
   }
 
   return (
-    <Portal>
-    <div
-      className="app-modal-overlay bg-black/50"
-      onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose?.(); }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="help-modal-title"
-        className="app-modal-panel card flex w-full max-w-[560px] flex-col overflow-hidden [box-shadow:var(--shadow-overlay)]"
-      >
-        <div className="p-6 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="help-modal-title" className="text-xl font-semibold text-foreground">
-              {t('components.help.title')}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('components.help.close')}
-              disabled={busy}
-              className="text-muted-foreground hover:text-secondary-foreground text-2xl leading-none disabled:opacity-50"
-            >
-              &times;
-            </button>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            {t('components.help.subtitle')}
-          </p>
-        </div>
+    <Dialog open onOpenChange={open => { if (!open && !busy) onClose?.(); }}>
+      <DialogContent size="standard" showCloseButton={!busy} className="flex max-h-[min(680px,calc(100dvh-2rem))] flex-col overflow-hidden">
+        <DialogHeader>
+          <DialogTitle>{t('components.help.title')}</DialogTitle>
+          <DialogDescription>{t('components.help.subtitle')}</DialogDescription>
+        </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
           {sentAt ? (
             <div className="rounded-lg border border-[var(--border)] bg-muted/40 p-4 text-sm text-foreground">
               <p className="font-medium">{t('components.help.thanksTitle')}</p>
@@ -107,7 +80,7 @@ export default function HelpFeedbackModal({ onClose }) {
                   onClick={() => setCategory(c.value)}
                   disabled={busy}
                   className={[
-                    'rounded-xl border px-3 py-2 text-left text-sm transition-colors duration-150',
+                    'rounded-[var(--control-radius)] border px-3 py-2 text-left text-sm transition-colors duration-150',
                     category === c.value
                       ? 'border-foreground bg-muted text-foreground'
                       : 'border-[var(--border)] bg-card text-foreground hover:bg-muted/60',
@@ -140,7 +113,7 @@ export default function HelpFeedbackModal({ onClose }) {
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
 
-        <div className="p-5 border-t border-[var(--border-subtle)] flex justify-end gap-2">
+        <DialogFooter>
           <Button
             type="button"
             onClick={onClose}
@@ -159,9 +132,8 @@ export default function HelpFeedbackModal({ onClose }) {
           >
             {busy ? t('components.help.sending') : sentAt ? t('components.help.sendAnother') : t('components.help.send')}
           </Button>
-        </div>
-      </div>
-    </div>
-    </Portal>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

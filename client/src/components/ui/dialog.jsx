@@ -7,7 +7,7 @@ import { XIcon } from "lucide-react"
 
 const dialogWidths = {
   compact: "sm:max-w-md",
-  standard: "sm:max-w-[640px]",
+  standard: "sm:max-w-[560px]",
   wide: "sm:max-w-3xl",
 };
 
@@ -106,7 +106,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-[var(--dialog-radius)] border-t p-4 sm:flex-row sm:justify-end",
+        "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[var(--dialog-radius)] border-t p-5 sm:flex-row sm:justify-end",
         className
       )}
       {...props}>

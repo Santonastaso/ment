@@ -152,7 +152,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !submitting) onClose(); }}>
-      <DialogContent className="app-modal-panel flex max-h-[min(760px,calc(100vh-2rem))] w-full max-w-[560px] flex-col overflow-hidden">
+      <DialogContent size="standard" className="flex max-h-[min(760px,calc(100vh-2rem))] flex-col overflow-hidden">
         <DialogHeader className="relative pr-14">
           <DialogTitle id="session-request-title" className="flex items-center justify-between gap-3">
             {t('components.sessionRequest.title')}
