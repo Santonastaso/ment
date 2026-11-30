@@ -6,8 +6,8 @@ import { homeCopy } from './demo/homeCopy.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Avatar, AvatarFallback } from './ui/avatar.jsx';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog.jsx';
-import { ChevronDown, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
+import { ChevronDown } from 'lucide-react';
 import TimeSlotSelect from './TimeSlotSelect.jsx';
 import { errorMessage } from '../lib/errors.mjs';
 
@@ -152,19 +152,15 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !submitting) onClose(); }}>
-      <DialogContent showCloseButton={false} className="app-modal-panel flex max-h-[min(760px,calc(100vh-2rem))] w-full max-w-[560px] flex-col gap-0 overflow-hidden p-0">
-        <div className="flex-shrink-0 px-6 py-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <DialogTitle id="session-request-title" className="text-xl font-semibold tracking-[-0.02em] text-foreground">{t('components.sessionRequest.title')}</DialogTitle>
-              <DialogDescription className="mt-1 text-base">{stepTitle}</DialogDescription>
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <span className="text-sm font-medium tabular-nums text-muted-foreground" aria-label={t('components.sessionRequest.stepProgress', { step, total: TOTAL_STEPS })}>{step} / {TOTAL_STEPS}</span>
-              <Button type="button" variant="ghost" size="icon-sm" disabled={submitting} aria-label={copy.close} title={copy.close} onClick={onClose}><X aria-hidden="true" /></Button>
-            </div>
-          </div>
-          <div className="mt-4 flex items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
+      <DialogContent className="app-modal-panel flex max-h-[min(760px,calc(100vh-2rem))] w-full max-w-[560px] flex-col overflow-hidden">
+        <DialogHeader className="relative pr-14">
+          <DialogTitle id="session-request-title" className="flex items-center justify-between gap-3">
+            {t('components.sessionRequest.title')}
+            <span className="text-xs font-medium tabular-nums text-muted-foreground" aria-label={t('components.sessionRequest.stepProgress', { step, total: TOTAL_STEPS })}>{step} / {TOTAL_STEPS}</span>
+          </DialogTitle>
+          <DialogDescription>{stepTitle}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-shrink-0 items-center gap-3 border-y border-[var(--border-subtle)] py-3">
             <Avatar className="size-9"><AvatarFallback>{mentorInitials}</AvatarFallback></Avatar>
             <div className="min-w-0">
               <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('components.sessionRequest.recipient')}</span>
@@ -172,9 +168,8 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
               {mentorDetail && <span className="block truncate text-xs text-muted-foreground">{mentorDetail}</span>}
             </div>
           </div>
-        </div>
 
-        <div key={step} ref={bodyRef} className="session-modal-scroll session-step-content min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div key={step} ref={bodyRef} className="session-modal-scroll session-step-content max-h-[calc(100dvh-17rem)] space-y-4 overflow-y-auto py-1">
           {/* STEP 1 — Topics */}
           {step === 1 && (
             <div>
@@ -183,33 +178,24 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
                   {t('components.sessionRequest.step1NoSkills', { name: mentor.name.split(' ')[0] })}
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {topicOptions.map(skill => {
                     const active = selectedTopics.includes(skill);
                     return (
-                      <button
+                      <Button
                         key={skill}
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleTopic(skill)}
-                        className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-card text-foreground border-border hover:bg-muted'
-                        }`}
+                        className="h-auto min-h-10 justify-start whitespace-normal px-3 text-left"
+                        size="sm"
+                        variant={active ? 'default' : 'outline'}
                       >
                         {skill}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
-              )}
-              {selectedTopics.length > 0 && (
-                <p className="text-xs text-muted-foreground mt-3">
-                  {selectedTopics.length === 1
-                    ? t('components.sessionRequest.step1SelectedOne', { count: selectedTopics.length })
-                    : t('components.sessionRequest.step1SelectedMany', { count: selectedTopics.length })}
-                </p>
               )}
             </div>
           )}
@@ -297,7 +283,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
               <section className="space-y-1" aria-label={t('components.sessionRequest.reviewWhen')}>
                 <p className="block text-sm font-semibold">{t('components.sessionRequest.reviewWhen')}</p>
                 <div className="flex items-center gap-2">
-                  <p className="input flex min-h-10 flex-1 items-center rounded-full">{scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime')}</p>
+                  <p className="input flex min-h-10 flex-1 items-center">{scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime')}</p>
                   <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setStep(3)}>{t(scheduledAt ? 'conversations.reschedule' : 'components.sessionRequest.pickTime')}</Button>
                 </div>
               </section>
@@ -314,7 +300,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
           {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
         </div>
 
-        <div className="flex flex-shrink-0 justify-end gap-2 px-6 py-4">
+        <DialogFooter className="mt-0 flex-shrink-0">
           {step === 1 && (
             <>
               <Button onClick={onClose} variant="outline">{t('components.sessionRequest.cancel')}</Button>
@@ -345,7 +331,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? t('components.sessionRequest.sending') : t('components.sessionRequest.confirm')}</Button>
             </>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

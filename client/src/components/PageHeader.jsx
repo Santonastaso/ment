@@ -9,7 +9,7 @@ export default function PageHeader({ title, description, action, hideTitle = fal
       )}
     >
       <div className="min-w-0">
-        <Heading className={cn(hideTitle ? 'sr-only' : 'text-title font-semibold tracking-[-0.02em]')}>
+        <Heading className={cn(hideTitle ? 'sr-only' : 'text-2xl leading-7 font-semibold tracking-[-0.02em]')}>
           {title}
         </Heading>
         {description && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>}

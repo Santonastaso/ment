@@ -5,7 +5,7 @@ import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Textarea } from './ui/textarea.jsx';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog.jsx';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
 import { Info, X } from 'lucide-react';
 import { useModalA11y } from '../lib/useModalA11y.js';
 import Portal from './ui/portal.jsx';
@@ -110,27 +110,26 @@ export default function ProfileReflection({ history = false, draft, onDraftChang
       {!history && !controlled && <Button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('components.reflection.startCheckIn')}</Button>}
       {(!history || controlled) && (
         <Dialog open={open} onOpenChange={next => { if (!busy) { setOpen(next); setError(''); } }}>
-          <DialogContent className="sm:max-w-lg" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
+          <DialogContent className="w-full sm:max-w-[560px]" showCloseButton={!busy} finalFocus={returnFocus || triggerRef}>
             <DialogHeader>
               <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
-              <DialogDescription>{t('components.reflection.formPlaceholder')}</DialogDescription>
             </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-4">
           {['support_needed', 'managed_well'].map(key => (
-            <div key={key}>
-              <label htmlFor={fieldId + key} className="mb-1 block text-sm font-medium">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
-              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={2} className="resize-y" disabled={busy}
+            <div key={key} className="space-y-2">
+              <label htmlFor={fieldId + key} className="block text-sm font-semibold leading-5">{t(key === 'support_needed' ? 'components.reflection.promptSupportNeeded' : 'components.reflection.promptManagedWell')}</label>
+              <Textarea id={fieldId + key} autoFocus={key === 'support_needed'} rows={2} className="min-h-24 resize-y" disabled={busy}
                 value={draft[key]} onChange={event => onDraftChange({ ...draft, [key]: event.target.value })}
-                placeholder={t('components.reflection.formPlaceholder')} />
+                placeholder="" />
             </div>
           ))}
           {/* AI Act Art. 50: said where the answers are written, not only in the page intro. */}
-          <p className="text-xs text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
+          <p className="text-xs leading-5 text-muted-foreground" data-testid="reflection-ai-note">{t(aiOff ? 'components.reflection.aiOff' : 'components.reflection.aiNote')}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogFooter>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>{t('components.reflection.cancel')}</Button>
             <Button type="submit" disabled={busy}>{t(busy ? 'components.reflection.saving' : 'components.reflection.save')}</Button>
-          </div>
+          </DialogFooter>
         </form>
           </DialogContent>
         </Dialog>
@@ -232,7 +231,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-full px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="flex w-full items-center gap-4 rounded-[var(--item-radius)] px-4 py-2.5 text-left hover:bg-[var(--control-surface)]">
         <span className="w-24 shrink-0 text-xs text-muted-foreground">{dateLabel}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">{summary}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -244,7 +243,7 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
       {open && (
         <Portal>
         <div className="app-modal-overlay bg-black/20" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
+          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
             <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
               <div>
                 <h2 id={`reflection-${entry.id}`} className="text-base font-medium">{t('components.reflection.weeklyCheckIn')}</h2>

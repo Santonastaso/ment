@@ -56,7 +56,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "app-dialog-popup fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-popover p-5 text-sm text-popover-foreground [box-shadow:var(--shadow-overlay)] outline-none sm:max-w-sm",
+          "app-dialog-popup fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-popover p-5 text-sm text-popover-foreground [box-shadow:var(--shadow-overlay)] outline-none sm:max-w-[560px]",
           className
         )}
         {...props}>
@@ -83,7 +83,7 @@ function DialogHeader({
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 pr-10", className)}
+      className={cn("flex flex-col gap-1.5 pr-10", className)}
       {...props} />
   );
 }
@@ -98,7 +98,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-2xl border-t p-4 sm:flex-row sm:justify-end",
+        "-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[var(--dialog-radius)] border-t p-5 sm:flex-row sm:justify-end",
         className
       )}
       {...props}>
@@ -119,7 +119,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-section font-semibold", className)}
+      className={cn("font-heading text-[18px] leading-6 font-semibold", className)}
       {...props} />
   );
 }
@@ -132,7 +132,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-xs leading-5 text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props} />

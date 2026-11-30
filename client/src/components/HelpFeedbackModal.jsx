@@ -65,7 +65,7 @@ export default function HelpFeedbackModal({ onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="help-modal-title"
-        className="app-modal-panel card flex w-full max-w-md flex-col overflow-hidden [box-shadow:var(--shadow-overlay)]"
+        className="app-modal-panel card flex w-full max-w-[560px] flex-col overflow-hidden [box-shadow:var(--shadow-overlay)]"
       >
         <div className="p-6 border-b border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-3">

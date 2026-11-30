@@ -63,7 +63,6 @@
   "components.reflection.dueBodyDays": "It's been {days} days. Two short answers, that's it.",
   "components.reflection.startCheckIn": "Start check-in",
   "components.reflection.weeklyCheckIn": "Weekly check-in",
-  "components.reflection.formPlaceholder": "A few sentences is plenty. Only you will see this.",
   "components.reflection.cancel": "Cancel",
   "components.reflection.saving": "Saving…",
   "components.reflection.save": "Save reflection",

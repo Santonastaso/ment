@@ -75,6 +75,15 @@ function localDateTime(value) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+function overviewDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date).replace(',', ', ');
+}
+
 function chatDayKey(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -785,7 +794,7 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-              <textarea ref={composerRef} rows={1} value={draft} onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
+              <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} spellCheck={false} autoCorrect="off" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
               <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
             </form>
           </>
@@ -797,24 +806,27 @@ export default function Conversations() {
         <DialogContent className="conversation-overview conversation-request-overview">
           <DialogHeader>
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
-            <DialogDescription>{person?.name}</DialogDescription>
           </DialogHeader>
           <div className="conversation-overview-body">
-            <h2>{requestText(selected.title, t('conversations.requestTitle'))}</h2>
-            <div className="conversation-overview-pills">
-              <span>{statusLabel(selected, t)}</span>
-              {selected.follow_up_intent && <span>{selected.follow_up_intent === 'ongoing' ? copy.ongoing : copy.oneOff}</span>}
+            <div className="conversation-overview-fact conversation-overview-person">
+              <p className="label-meta">{t('conversations.person')}</p>
+              <div>
+                <strong>{person?.name}</strong>
+                <ButtonLink variant="outline" size="sm" to={`/profile/${person?.id}`}><UserRound aria-hidden="true" />{t('conversations.profile')}</ButtonLink>
+              </div>
             </div>
-            {selected.pre_session_question && selected.pre_session_question.trim() !== selected.title?.trim() && <p className="conversation-overview-question">{requestText(selected.pre_session_question)}</p>}
-            {selected.topics?.length > 0 && <div>
+            <div className="conversation-overview-fact">
               <p className="label-meta">{t('components.sessionRequest.reviewTopics')}</p>
-              <div className="conversation-overview-pills">{selected.topics.map(topic => <span key={topic}>{topic}</span>)}</div>
-            </div>}
-            {selected.status === 'pending' && !isExpired(selected) && selected.request_expires_at && <p className="text-sm text-muted-foreground">{expiryLabel(expiryInDays(selected.request_expires_at), t)}</p>}
-            <div>
+              {selected.topics?.length ? <div className="conversation-overview-pills">{selected.topics.map(topic => <span key={topic}>{topic}</span>)}</div> : <p className="text-sm text-muted-foreground">—</p>}
+            </div>
+            <div className="conversation-overview-fact">
               <p className="label-meta">{t('components.sessionRequest.reviewWhen')}</p>
-              <p className="text-sm">{selected.scheduled_at ? formatDayTime(selected.scheduled_at, lang) : t('components.sessionRequest.reviewNoTime')}</p>
+              <p className="text-sm">{selected.scheduled_at ? overviewDateTime(selected.scheduled_at) : t('components.sessionRequest.reviewNoTime')}</p>
               {selected.status === 'scheduled' && !scheduleOpen && <Button size="sm" variant="ghost" className="mt-3" onClick={() => setScheduleOpen(true)}>{t(selected.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>}
+            </div>
+            <div className="conversation-overview-fact">
+              <p className="label-meta">{t('conversations.statusLabel')}</p>
+              <p className="text-sm">{statusLabel(selected, t)}</p>
             </div>
             {selected.status === 'scheduled' && scheduleOpen && <div className="conversation-scheduler">
               <Field label={t('conversations.newTime')} type="date" value={scheduledAt.slice(0, 10)} min={localDateTime(new Date(Date.now() + 3600000)).slice(0, 10)} onChange={event => setScheduledAt(`${event.target.value}T${scheduledAt.slice(11, 16) || '14:00'}`)} />
@@ -825,14 +837,13 @@ export default function Conversations() {
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
           <div className="conversation-overview-actions">
-            <ButtonLink variant="outline" size="sm" to={`/profile/${person?.id}`}><UserRound aria-hidden="true" />{t('conversations.profile')}</ButtonLink>
             {peerHistoryAvailable && <Button type="button" variant="outline" size="sm" disabled={archiving} onClick={toggleArchive}>{selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}{t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}</Button>}
             {peerHistoryAvailable && <Button type="button" variant="danger" size="sm" className="conversation-overview-delete" disabled={deleting} onClick={deleteConversation}><Trash2 aria-hidden="true" />{t('conversations.delete')}</Button>}
           </div>
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
-        <DialogContent className="conversation-overview sm:max-w-md">
+        <DialogContent className="conversation-overview">
           <DialogHeader>
             <DialogTitle>{selectedGroup.name}</DialogTitle>
             <DialogDescription>{selectedGroup.description || t('groups.chatSubtitle')}</DialogDescription>

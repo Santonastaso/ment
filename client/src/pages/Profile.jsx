@@ -22,8 +22,8 @@ import { Surface, SurfaceBody, SurfaceHeader } from '../components/Surface.jsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, Download, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { ArrowLeft, Download, Info, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { sessionPath } from '../lib/conversationLinks.mjs';
@@ -106,7 +106,7 @@ export default function Profile() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'overview';
   const validTabs = isOwnProfile
-    ? ['overview', 'skills', 'availability', 'experience', 'reflections']
+    ? ['overview', 'skills', 'availability', 'data', 'experience', 'reflections']
     : ['overview', 'experience'];
   const tab = validTabs.includes(rawTab) ? rawTab : 'overview';
   // Arrived from a chat result: offer the way back to that conversation.
@@ -129,6 +129,7 @@ export default function Profile() {
   const [toast, setToast] = useState('');
   const [reflectionDraft, setReflectionDraft] = useState({ support_needed: '', managed_well: '' });
   const [reflectionOpen, setReflectionOpen] = useState(false);
+  const [profileInfo, setProfileInfo] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   // Arriving from a finished meeting opens the check-in straight away.
   useEffect(() => {
@@ -511,6 +512,13 @@ export default function Profile() {
   const teachEditorValue = teachSkills.map(s => ({ id: s.id, skill: s.skill, example_project: s.example_project || '' }));
 
   const firstName = profile.name?.split(' ')[0];
+  const profileFacts = [
+    profile.role && t(`profile.persona.${profile.role}`, profile.role),
+    profile.department,
+    profile.program,
+    profile.cohort_year && t('profile.fields.classOf', { year: profile.cohort_year }),
+    profile.location,
+  ].filter(Boolean);
   const skillTitle = isOwnProfile
     ? t('profile.skillLandscape.titleOwn')
     : t('profile.skillLandscape.titleOther', { name: firstName });
@@ -546,11 +554,11 @@ export default function Profile() {
 
       <div key={tab} id={`profile-panel-${tab}`} role="tabpanel" aria-labelledby={`profile-tab-${tab}`} tabIndex={0} className="profile-tab-content page-frame page-frame-body">
       {tab === 'overview' && (
-      <>
+      <div className={`profile-overview-layout${editing ? ' is-editing' : ''}`}>
       <Surface className="profile-section profile-overview-header">
         <SurfaceBody className="profile-overview-header-body space-y-3 px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-5">
           <div className="profile-identity-row flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="profile-identity-main flex min-w-0 items-center gap-3">
               <Avatar className="size-12">
                 <AvatarFallback className="text-base">
                   {profile.name?.charAt(0)}
@@ -558,19 +566,10 @@ export default function Profile() {
               </Avatar>
               <div className="min-w-0 flex-1">
                 <h2 className="text-title font-semibold tracking-[-0.02em]">{profile.name}</h2>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <div className="profile-identity-meta mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {editing ? null : (
                     <>
-                      {profile.role && <span>{t(`profile.persona.${profile.role}`, profile.role)}</span>}
-                      <span aria-hidden="true">·</span><span>{profile.department}</span>
-                      {profile.program && <><span aria-hidden="true">·</span><span>{profile.program}</span></>}
-                      {profile.cohort_year && <><span aria-hidden="true">·</span><span>{t('profile.fields.classOf', { year: profile.cohort_year })}</span></>}
-                      {profile.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3" />
-                          {profile.location}
-                        </span>
-                      )}
+                  {profileFacts.length > 0 && <span className="profile-identity-facts">{profileFacts.map(fact => <span key={fact}>{fact}</span>)}</span>}
                       {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
                     </>
                   )}
@@ -588,9 +587,9 @@ export default function Profile() {
                   <Button variant="outline" onClick={() => setEditing(true)}>{t('profile.btn.editProfile')}</Button>
                 )
               ) : profile.session_id ? (
-                <Link to={sessionPath({ id: profile.session_id, route_token: profile.session_token })} className="inline-flex h-10 items-center rounded-full border border-[var(--border)] bg-[var(--control-surface)] px-4 text-sm font-semibold text-foreground hover:bg-[var(--control-surface-hover)]">
+                <ButtonLink variant="outline" to={sessionPath({ id: profile.session_id, route_token: profile.session_token })}>
                   {t('profile.btn.openChat')}
-                </Link>
+                </ButtonLink>
               ) : profile.mentorship_available === false ? (
                 <Button variant="outline" disabled>
                   {t('profile.btn.currentlyUnavailable')}
@@ -598,6 +597,7 @@ export default function Profile() {
               ) : (
                 <Button data-testid="request-session" onClick={() => setShowModal(true)}>{t('profile.btn.requestSession')}</Button>
               )}
+              {!editing && (headlineSummary || profile.bio) && <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('about')} aria-label={profile.name} title={profile.name}><Info aria-hidden="true" /></Button>}
             </div>
           </div>
           {!isOwnProfile && profile.mentorship_available === false && (
@@ -657,7 +657,7 @@ export default function Profile() {
               />
               <div className="sm:col-span-2 lg:col-span-3"><CvImport profile={profile} onApplied={cvApplied} /></div>
             </div>
-          ) : <div className="space-y-1">{headlineSummary && <p className="text-sm text-muted-foreground">{headlineSummary}</p>}{profile.bio && <p className="text-sm text-muted-foreground">{profile.bio}</p>}</div>}
+          ) : null}
         </SurfaceBody>
       </Surface>
 
@@ -699,9 +699,9 @@ export default function Profile() {
       {isOwnProfile && (
         <details className="profile-section">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-1">
-            <span className="min-w-0">
+              <span className="flex min-w-0 items-center gap-1">
               <span className="block text-section font-semibold">{t('profile.reflection.quickTitle')}</span>
-              <span className="mt-1 block text-sm text-muted-foreground">{t('profile.reflection.quickDesc')}</span>
+              <Button type="button" variant="ghost" size="icon-sm" onClick={(event) => { event.preventDefault(); setProfileInfo('reflection'); }} aria-label={t('profile.reflection.quickDesc')} title={t('profile.reflection.quickDesc')}><Info aria-hidden="true" /></Button>
             </span>
             <span className="flex shrink-0 flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={(event) => { event.preventDefault(); setTab('reflections'); }}>
@@ -726,7 +726,7 @@ export default function Profile() {
         </details>
       )}
       </div>
-      </>
+      </div>
       )}
 
       {isOwnProfile && tab === 'skills' && (
@@ -791,11 +791,11 @@ export default function Profile() {
               ))}
             </div>}
             {capacity && <div className="mt-4 flex justify-end"><Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>{availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}</Button></div>}
-            {/* Where notifications go. Blank means the address you sign in
-                with, which is what most people want. */}
             <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.notifyEmail.help')}</p>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Field
                   label={t('profile.notifyEmail.label')}
@@ -816,18 +816,28 @@ export default function Profile() {
                 <p className="mt-2 text-xs text-muted-foreground">{t('profile.notifyEmail.usingLogin', { email: profile.email })}</p>
               )}
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.data.help')}</p>
+          </SurfaceBody>
+        </Surface>
+      )}
+
+      {isOwnProfile && tab === 'data' && (
+        <Surface className="profile-section overflow-visible">
+          <SurfaceBody className="px-0 pt-0 sm:px-0">
+            <div className="flex flex-col gap-6">
+            <section>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <Button type="button" variant="outline" className="mt-3" data-testid="export-my-data" onClick={handleExportData} disabled={exporting}>
                 <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
               </Button>
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            <section>
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="flex items-center gap-1">
                   <h3 className="text-section font-semibold">{t('profile.ai.title')}</h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}</p>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
                 </div>
                 <button
                   type="button"
@@ -840,20 +850,22 @@ export default function Profile() {
                   onClick={() => setAiOptOut(!profile.ai_opt_out)}
                 />
               </div>
-              <p className="mt-4 text-xs text-muted-foreground">{t('profile.ai.cvConsentHelp')}</p>
               <Button type="button" variant="outline" size="sm" className="mt-2" data-testid="withdraw-cv-consent"
                 onClick={withdrawCvConsent} disabled={cvWithdrawing}>
                 {t('profile.ai.cvWithdraw')}
               </Button>
               {cvWithdrawalError && <p role="alert" className="mt-2 text-xs text-destructive">{t(cvWithdrawalError)}</p>}
             </section>
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('profile.delete.help')}</p>
+            <section>
+              <div className="flex items-center gap-1">
+                <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
+                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
+              </div>
               <Button type="button" variant="outline" className="mt-3 text-destructive hover:text-destructive" data-testid="delete-account" onClick={() => { setDeleteWord(''); setDeleteError(''); setDeleteOpen(true); }}>
                 <Trash2 />{t('profile.delete.button')}
               </Button>
             </section>
+            </div>
           </SurfaceBody>
         </Surface>
       )}
@@ -967,6 +979,14 @@ export default function Profile() {
       </div>
 
       {confirmDialog}
+      <Dialog open={profileInfo !== null} onOpenChange={open => { if (!open) setProfileInfo(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profileInfo === 'notifications' ? t('profile.notifyEmail.title') : profileInfo === 'data' ? t('profile.data.title') : profileInfo === 'ai' ? t('profile.ai.title') : profileInfo === 'delete' ? t('profile.delete.title') : profile.name}</DialogTitle>
+            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : profileInfo === 'notifications' ? t('profile.notifyEmail.help') : profileInfo === 'data' ? t('profile.data.help') : profileInfo === 'ai' ? `${t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} ${t('profile.ai.cvConsentHelp')}` : profileInfo === 'delete' ? t('profile.delete.help') : (profile.bio || headlineSummary)}</DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
         <DialogContent>
           <DialogHeader>
