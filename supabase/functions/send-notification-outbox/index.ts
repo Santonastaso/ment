@@ -10,6 +10,11 @@ const reflectionEmailsEnabled = Deno.env.get('REFLECTION_EMAILS_ENABLED') === 't
 const blockedDomains = (Deno.env.get('NOTIFICATION_BLOCKED_DOMAINS') || 'ment.invalid,dummy.ment.io,ment.io')
   .split(',').map(value => value.trim()).filter(Boolean);
 const sb = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const sessionMessageTopics = new Set([
+  'session_message_received',
+  'session_message_unread_reminder_24h',
+  'session_message_unread_reminder_48h',
+]);
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -106,7 +111,7 @@ Deno.serve(async (req) => {
       session = data;
     }
     let message = null;
-    if (row.topic === 'session_message_received') {
+    if (sessionMessageTopics.has(row.topic)) {
       const messageId = Number(payload.message_id);
       if (Number.isSafeInteger(messageId) && messageId > 0) {
         const { data } = await sb.from('session_messages')
