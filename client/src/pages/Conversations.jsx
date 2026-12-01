@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, Check, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Send, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Send, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -120,14 +120,23 @@ function sessionPreview(session, t) {
   return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
 }
 
-function MeetingReflectionGate({ session, onSaved, t }) {
+function SessionLifecycleCard({ session, reflectionSession, onAccept, onDecline, onWithdraw, onSchedule, onSaved, t, lang }) {
+  const dueReflection = reflectionSession?.id === session.id;
+  const scheduled = session.status === 'scheduled';
+  const scheduledLabel = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : t('conversations.state.confirmTime');
   return (
-    <section className="conversation-reflection-gate" aria-label={t('components.meeting.yourReflectionPrivate')}>
-      <div className="conversation-reflection-gate-copy">
-        <strong>{t('components.meeting.reflectionTitle')}</strong>
-        <p>{t('components.meeting.reflectionGateHint')}</p>
+    <section className="conversation-lifecycle-card" aria-label={t('conversations.statusLabel')}>
+      <div className="conversation-lifecycle-copy">
+        <strong>{dueReflection ? t('components.meeting.reflectionTitle') : scheduled ? scheduledLabel : statusLabel(session, t)}</strong>
+        <span>{dueReflection ? t('components.meeting.reflectionGateHint') : scheduled ? t('conversations.status.scheduled') : session.isMentee ? t('conversations.requestSent') : t('conversations.filter.needsYou')}</span>
       </div>
-      <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
+      <div className="conversation-lifecycle-actions">
+        {dueReflection ? <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
+          : session.status === 'pending' && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
+          : session.status === 'pending' && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
+          : scheduled ? <><Button type="button" variant="ghost" size="sm" onClick={onSchedule}>{t(session.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>{session.scheduled_at && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('conversations.sendInvite')} />}</>
+          : null}
+      </div>
     </section>
   );
 }
@@ -229,13 +238,11 @@ export default function Conversations() {
   const selected = sessions.find((session) => session.id === selectedId) || null;
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) || null;
   const person = selected ? otherPerson(selected, user?.id) : null;
-  // A meeting reflection takes the composer's place until it is saved. It is
-  // intentionally a single thread-level action, rather than a competing card
-  // in the message history and a still-active message box below it.
-  // `selected` is the actual record currently shown in the thread. A route can
-  // point at an older request while the thread itself resolves to the newest
-  // record for that person, so the reflection gate must follow `selected` too.
+  // One persistent lifecycle card owns the next step for this person. A
+  // reflection remains a private action, never a replacement for the composer.
   const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
+  const lifecycleSession = reflectionGateSession || selected;
+  const showLifecycle = !!lifecycleSession && (!!reflectionGateSession || ['pending', 'scheduled'].includes(lifecycleSession.status));
 
   async function finishMeetingReflection() {
     await loadSessions();
@@ -779,6 +786,14 @@ export default function Conversations() {
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
+              {!selectedGroup && showLifecycle && <SessionLifecycleCard
+                session={lifecycleSession} reflectionSession={reflectionGateSession}
+                onAccept={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}
+                onDecline={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}
+                onWithdraw={() => setWithdrawOpen(true)}
+                onSchedule={() => { setOverviewOpen(true); setScheduleOpen(true); }}
+                onSaved={finishMeetingReflection} t={t} lang={lang}
+              />}
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
                 <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
                 <Skeleton className="h-20 w-1/2 self-end rounded-[var(--panel-radius)]" />
@@ -804,18 +819,6 @@ export default function Conversations() {
                   {itemSession.follow_up_intent && <span>{itemSession.follow_up_intent === 'ongoing' ? copy.ongoing : copy.oneOff}</span>}
                   {(itemSession.topics || []).map(topic => <span key={topic}>{topic}</span>)}
                 </div>
-                {isCurrentRequest && (itemSession.status === 'pending' && !isExpired(itemSession) || itemSession.status === 'scheduled' || itemSession.status === 'completed') && <div className="conversation-request-actions">
-                  {itemSession.status === 'pending' && itemSession.isMentee && <Button type="button" variant="danger" size="sm" onClick={() => setWithdrawOpen(true)}>{t('conversations.withdraw')}</Button>}
-                  {itemSession.status === 'pending' && itemSession.isMentor && <>
-                    <Button type="button" variant="danger" size="sm" onClick={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}>{t('conversations.decline')}</Button>
-                    <Button type="button" size="sm" onClick={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}><Check aria-hidden="true" />{t('conversations.accept')}</Button>
-                  </>}
-                  {itemSession.status === 'scheduled' && <>
-                    {itemSession.scheduled_at && <IcsDownloadButton sessionId={itemSession.id} session={itemSession} meetingUrl={itemSession.meeting_url} label={t('conversations.sendInvite')} />}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setOverviewOpen(true); setScheduleOpen(true); }}>{t(itemSession.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>
-                  </>}
-                  {(itemSession.status === 'scheduled' || itemSession.status === 'completed') && !itemNeedsReflection && <MeetingFeedback key={`prominent-${itemSession.id}`} session={itemSession} onSaved={loadSessions} />}
-                </div>}
                 {itemNeedsReflection && itemSession.id !== reflectionGateSession?.id && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
                   <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
@@ -830,14 +833,10 @@ export default function Conversations() {
               </>}
             </div>
 
-            {reflectionGateSession ? (
-              <MeetingReflectionGate session={reflectionGateSession} onSaved={finishMeetingReflection} t={t} />
-            ) : (
-              <form className="conversation-composer" onSubmit={sendMessage}>
+            <form className="conversation-composer" onSubmit={sendMessage}>
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} spellCheck={false} autoCorrect="off" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
                 <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
-              </form>
-            )}
+            </form>
           </>
         )}
         {error && <p className="conversation-error" role="alert">{error}</p>}
