@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -232,9 +232,10 @@ export default function Conversations() {
   // A meeting reflection takes the composer's place until it is saved. It is
   // intentionally a single thread-level action, rather than a competing card
   // in the message history and a still-active message box below it.
-  const reflectionGateSession = selectedGroup ? null : selectedConversationSessions.find(
-    (session) => needsMeetingReflection(session),
-  );
+  // `selected` is the actual record currently shown in the thread. A route can
+  // point at an older request while the thread itself resolves to the newest
+  // record for that person, so the reflection gate must follow `selected` too.
+  const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
 
   async function finishMeetingReflection() {
     await loadSessions();
@@ -719,7 +720,7 @@ export default function Conversations() {
             const peer = otherPerson(session, user?.id);
             const threadSessions = peerConversationSessions(sessions, session, user?.id);
             const state = peerConversationState(sessions, session, user?.id);
-            const reflectionCount = threadSessions.filter(item => needsMeetingReflection(item)).length;
+            const reflectionSession = threadReflectionSession(sessions, session, user?.id);
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
@@ -728,7 +729,16 @@ export default function Conversations() {
                 {/* Who, what state, when — the scannable line. */}
                 <span className="conversation-list-top">
                   <strong>{peer?.name}</strong>
-                  <em className={`conversation-state is-${state}`} data-testid={reflectionCount ? 'conversation-reflection-badge' : undefined}>{reflectionCount ? t('conversations.state.markComplete') : stateLabel(session, state, t, lang)}</em>
+                  <em
+                    className={`conversation-state ${reflectionSession ? 'is-reflection' : `is-${state}`}`}
+                    data-testid={reflectionSession ? 'conversation-reflection-badge' : undefined}
+                  >
+                    {reflectionSession
+                      ? t('conversations.state.markComplete')
+                      : state === 'needs'
+                        ? t('conversations.filter.needsYou')
+                        : stateLabel(session, state, t, lang)}
+                  </em>
                 </span>
                 <small>{sessionPreview(session, t)}</small>
               </span>

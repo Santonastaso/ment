@@ -838,8 +838,9 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-unread-badge { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 999px; background: var(--coral); color: var(--ink); padding: 0 6px; font-size: var(--type-micro); line-height: 16px; font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 .conversation-state { flex-shrink: 0; margin-left: auto; border-radius: 999px; background: var(--control-surface); color: var(--muted-foreground); padding: 2px 8px; font-size: var(--type-micro); line-height: 16px; font-style: normal; font-weight: var(--font-weight-semibold); white-space: nowrap; }
 /* Only what the viewer can act on is coloured; everything else stays quiet. */
-.conversation-state.is-needs { background: var(--status-attention-bg); color: var(--status-attention-fg); }
+.conversation-state.is-needs { background: var(--control-surface-hover); color: var(--foreground); }
 .conversation-state.is-scheduled { background: var(--status-scheduled-bg); color: var(--status-scheduled-fg); }
+.conversation-state.is-reflection { background: var(--control-surface-hover); color: var(--foreground); }
 
 .conversation-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 6px 16px 12px; }
 .conversation-filters button { position: relative; min-height: 34px; width: 100%; justify-content: center; gap: 4px; padding-inline: 8px; font-size: var(--type-caption); line-height: 16px; text-align: center; }

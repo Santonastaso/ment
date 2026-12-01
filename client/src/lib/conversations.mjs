@@ -127,6 +127,13 @@ export function needsMeetingReflection(session, now = Date.now()) {
   return session.needs_my_completion === true || canCompleteMeeting(session, now);
 }
 
+// Keep the inbox badge and the thread action bound to exactly the same
+// session. This prevents a stale historical row from advertising a reflection
+// that the opened thread cannot actually perform.
+export function threadReflectionSession(sessions, session, viewerId, now = Date.now()) {
+  return peerConversationSessions(sessions, session, viewerId).find(item => needsMeetingReflection(item, now)) || null;
+}
+
 export function meetingFeedback(session, reflection, rating) {
   return {
     ...(!session.viewer_completed && session.status !== 'completed' ? { status: 'completed' } : {}),
