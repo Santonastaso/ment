@@ -35,7 +35,7 @@ test('a real month is kept, and empty dates stay empty', () => {
 });
 
 test('the directory limit is clamped to the sizes the server serves', () => {
-  assert.deepEqual(PAGE_SIZES, [25, 50, 100]);
+  assert.deepEqual(PAGE_SIZES, [10, 25, 50]);
   for (const size of PAGE_SIZES) {
     assert.equal(clampDirectoryLimit(String(size)), size);
     assert.equal(pageSizeFrom(String(size)), size);

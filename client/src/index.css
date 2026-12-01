@@ -309,6 +309,12 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-tab-content { display: flex; flex-direction: column; gap: 2rem; }
 .directory-results { position: relative; display: grid; gap: 1.5rem; min-height: 6rem; }
 .directory-results[data-loading="true"] { pointer-events: none; }
+.directory-filter-details { border-top: 1px solid var(--border-subtle); }
+.directory-filter-details > summary { display: flex; min-height: 36px; align-items: center; gap: 8px; cursor: pointer; color: var(--foreground); font-size: var(--type-label); font-weight: var(--font-weight-medium); list-style: none; }
+.directory-filter-details > summary::-webkit-details-marker { display: none; }
+.directory-filter-details > summary::before { content: '⌄'; color: var(--muted-foreground); font-size: 16px; transition: transform var(--motion-control) var(--motion-ease); }
+.directory-filter-details[open] > summary::before { transform: rotate(180deg); }
+.directory-filter-details > summary span { color: var(--muted-foreground); font-size: var(--type-caption); font-weight: var(--font-weight-normal); }
 
 .onboarding-step-content, .session-step-content { animation: contentEnter var(--motion-content) var(--motion-ease) both; }
 .profile-tab-content, .conversation-thread, .onboarding-step-content, .session-step-content { position: relative; }
@@ -472,6 +478,13 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
    to the bottom, so the useful controls do not float halfway down the page. */
 .discovery-home-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; margin-top: .65rem; border-top: 1px solid var(--border-subtle); padding-top: .65rem; }
 .discovery-examples { display: flex; flex: 1 1 20rem; flex-wrap: wrap; align-content: flex-start; justify-items: start; gap: .35rem; }
+.discovery-home-activity { flex: 0 0 auto; }
+.discovery-home-activity > summary { min-height: 28px; cursor: pointer; color: var(--muted-foreground); font-size: var(--type-small); line-height: 20px; list-style: none; }
+.discovery-home-activity > summary::-webkit-details-marker { display: none; }
+.discovery-home-activity > summary::before { content: '⌄'; display: inline-block; margin-right: 4px; transition: transform var(--motion-control) var(--motion-ease); }
+.discovery-home-activity[open] > summary::before { transform: rotate(180deg); }
+.discovery-home-activity[open] { flex-basis: 100%; }
+.discovery-home-activity[open] .discovery-meta-row { margin-top: .35rem; }
 .discovery-examples .discovery-suggestion { padding: .28rem .7rem; font-size: var(--type-small); line-height: 18px; }
 .discovery-examples .discovery-suggestion { text-align: left; }
 .discovery-meta-row { --connection-control-size: 30px; display: flex; flex: 1 1 14rem; align-items: flex-start; gap: .65rem; }
@@ -502,7 +515,8 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .discovery-history-arrow svg, .discovery-history-delete svg { width: 16px; height: 16px; }
 .discovery-history-row button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .discovery-ask-block h1 { margin: 0; text-align: center; font-size: clamp(1.5rem, 2.2vw, 1.75rem); line-height: 1.25; font-weight: var(--font-weight-semibold); letter-spacing: -.02em; }
-.discovery-greeting-scene { min-height: 0; padding: calc(var(--workspace-top-row) + 3rem) 18px 1.35rem; }
+.discovery-greeting-scene { min-height: 0; padding: calc(var(--workspace-top-row) + 1.75rem) 18px 1.1rem; text-align: center; }
+.discovery-greeting-scene p { max-width: 34rem; margin: .55rem auto 0; color: var(--muted-foreground); font-size: var(--type-body); line-height: 20px; }
 .discovery-composer, .discovery-draft { border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--field); box-shadow: none; }
 .discovery-composer { display: flex; min-height: 58px; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; }
 .discovery-composer textarea, .discovery-draft textarea { width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--type-body-large); line-height: 24px; }

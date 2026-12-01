@@ -125,6 +125,7 @@ export default function Explorer() {
   const updatingResults = dirLoading || Boolean(dirData && dirData.requestKey !== requestKey);
   const languageChoices = languageOptions(facets.languages, lang);
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
+  const activeFilterCount = [persona, program, cohort, location, ...language, sort !== 'relevance' ? sort : ''].filter(Boolean).length;
 
   return (
     <PageShell className="gap-2">
@@ -135,17 +136,18 @@ export default function Explorer() {
                     <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
                     <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
                   </form>
-                <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)_minmax(0,1fr)]">
+                <details className="directory-filter-details" open={hasActiveFilters}>
+                  <summary>{t('explorer.filters')} {activeFilterCount > 0 && <span>{t('explorer.filtersApplied', { count: activeFilterCount })}</span>}</summary>
+                  <div className="grid w-full min-w-0 grid-cols-2 gap-2 pt-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)_minmax(0,1fr)]">
                   <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
                   <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
                   <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
                   <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
                   <DirectoryFilter label={t('explorer.filterLanguage')} multiple value={language} onChange={setLanguages} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
                   <DirectoryFilter label={t('explorer.sortLabel')} value={sort} onChange={value => setParam('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
-                </div>
-                {hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
-                  <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
-                </div>}
+                  </div>
+                  {hasActiveFilters && <div className="pt-2"><Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button></div>}
+                </details>
                 {updatingResults && !dirData ? (
                   <div className="directory-pagination mt-6 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm" aria-hidden="true">
                     <Skeleton className="h-4 w-32" />
@@ -204,7 +206,7 @@ export default function Explorer() {
                 <>
                   <div className="directory-rail page-frame page-frame-list grid">
                     {dirData.people.map(person => (
-                      <PersonCard key={person.id} person={person} onRequest={() => setRequestingMentor(person)} />
+                      <PersonCard key={person.id} person={person} query={query} onRequest={() => setRequestingMentor(person)} />
                     ))}
                   </div>
                 </>
@@ -230,7 +232,7 @@ export default function Explorer() {
   );
 }
 
-function PersonCard({ person, onRequest }) {
+function PersonCard({ person, onRequest, query = '' }) {
   const { t } = useT();
   const initials = (person.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
   const isAlumnus = person.role === 'alumnus';
@@ -264,6 +266,8 @@ function PersonCard({ person, onRequest }) {
           <Button type="button" variant="default" size="sm" onClick={onRequest}>{t('explorer.requestSession')}</Button>
         )}
       </span>
+
+      {query && <p className="person-row-detail">{t('explorer.matchQuery', { query })}</p>}
 
       {(person.skills || []).length > 0 && (
         <span className="person-row-meta">

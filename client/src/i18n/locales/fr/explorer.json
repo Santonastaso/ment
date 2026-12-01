@@ -31,5 +31,8 @@
   "explorer.clearFilters": "Effacer les filtres",
   "explorer.directoryError": "Impossible de charger l'annuaire.",
   "explorer.retry": "Réessayer",
-  "explorer.searchLabel": "Rechercher dans l'annuaire"
+  "explorer.searchLabel": "Rechercher dans l'annuaire",
+  "explorer.filters": "Filtres",
+  "explorer.filtersApplied": "{count} actifs",
+  "explorer.matchQuery": "Correspond à votre recherche « {query} »"
 }

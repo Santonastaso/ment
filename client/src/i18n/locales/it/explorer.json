@@ -31,5 +31,8 @@
   "explorer.clearFilters": "Azzera filtri",
   "explorer.directoryError": "Impossibile caricare la directory.",
   "explorer.retry": "Riprova",
-  "explorer.searchLabel": "Cerca nella directory"
+  "explorer.searchLabel": "Cerca nella directory",
+  "explorer.filters": "Filtri",
+  "explorer.filtersApplied": "{count} attivi",
+  "explorer.matchQuery": "Corrisponde alla ricerca “{query}”"
 }

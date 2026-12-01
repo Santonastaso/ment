@@ -1,7 +1,7 @@
 // Explorer page sizes. The server accepts up to MAX_PAGE_SIZE; anything else
 // asked for is brought into range rather than rejected.
-export const PAGE_SIZES = [25, 50, 100];
-export const DEFAULT_PAGE_SIZE = 25;
+export const PAGE_SIZES = [10, 25, 50];
+export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 100;
 
 /** The page size a URL parameter stands for: one of the offered sizes. */
