@@ -604,11 +604,8 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 /* Row actions: one quiet text link, one filled control. */
 .quiet-link { border: 0; background: transparent; color: var(--muted-foreground); padding: .4rem .55rem; font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); white-space: nowrap; }
 .quiet-link:hover { color: var(--foreground); }
-/* One width for every row so the buttons line up: just enough for the longest pair of labels (wider in French). */
-.directory-results .person-row:not(.person-row-skeleton) .person-row-actions { display: grid; width: 272px; max-width: 100%; grid-template-columns: max-content minmax(0, 1fr); }
-@media (min-width: 701px) { :lang(fr) .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { width: 296px; } }
-.directory-results .person-row:not(.person-row-skeleton) .person-row-actions > :first-child { justify-self: end; }
-.directory-results .person-row:not(.person-row-skeleton) .person-row-actions > :last-child { width: 100%; min-width: 0; white-space: nowrap; }
+/* Directory rows have one primary action; profile details stay on the name. */
+.directory-results .person-row:not(.person-row-skeleton) .person-row-actions { width: auto; max-width: 100%; }
 /* A group has no avatar, so the mark keeps the row's left edge aligned. */
 .group-row-mark { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1px var(--border); color: var(--secondary-foreground); }
 
@@ -969,9 +966,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
   .surface-header { gap: .75rem; }
   .surface-header > :last-child { padding-left: 0; }
   .surface-header > :last-child > :is(button, select, [data-slot="button"]) { max-width: 100%; }
-  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { display: flex; width: 100%; flex-direction: row-reverse; justify-content: flex-end; }
-  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions > :first-child { justify-self: auto; }
-  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions > :last-child { width: auto; }
+  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { width: 100%; justify-content: flex-start; }
   .directory-filter { min-width: 0; }
 }
 @media (max-width: 700px) { .directory-search-panel { position: static; } }

@@ -242,9 +242,16 @@ function PersonCard({ person, onRequest, query = '' }) {
   const { t } = useT();
   const initials = (person.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
   const isAlumnus = person.role === 'alumnus';
+  const isSearchResult = Boolean(query);
+  const summary = [
+    person.current_role,
+    person.program,
+    isSearchResult && person.cohort_year ? t('explorer.classOf', { year: person.cohort_year }) : null,
+    isSearchResult ? person.location : null,
+  ].filter(Boolean).join(' · ');
 
   return (
-    <article className="person-row">
+    <article className={`person-row${isSearchResult ? ' is-search-result' : ''}`}>
       <Avatar className="person-row-avatar size-10">
         <AvatarFallback>{initials}</AvatarFallback>
       </Avatar>
@@ -254,16 +261,12 @@ function PersonCard({ person, onRequest, query = '' }) {
         <span className="person-row-role">
           {[
             isAlumnus ? t('explorer.personaAlumnusSingular') : t('explorer.personaStudentSingular'),
-            person.current_role,
-            person.program,
-            person.cohort_year ? t('explorer.classOf', { year: person.cohort_year }) : null,
-            person.location,
+            summary,
           ].filter(Boolean).join(' · ')}
         </span>
       </span>
 
       <span className="person-row-actions">
-        <ButtonLink size="sm" className="person-row-link" to={`/profile/${person.id}`}>{t('explorer.viewProfile')}</ButtonLink>
         {person.session_id ? (
           <ButtonLink size="sm" to={sessionPath({ id: person.session_id, route_token: person.session_token })}>
             {t('explorer.openChat')}
@@ -273,15 +276,15 @@ function PersonCard({ person, onRequest, query = '' }) {
         )}
       </span>
 
-      {query && <p className="person-row-detail">{t('explorer.matchQuery', { query })}</p>}
+      {isSearchResult && <p className="person-row-detail">{t('explorer.matchQuery', { query })}</p>}
 
       {(person.skills || []).length > 0 && (
         <span className="person-row-meta">
-          {person.skills.slice(0, 4).map(s => (
+          {person.skills.slice(0, isSearchResult ? 4 : 3).map(s => (
             <span key={s.skill} className="person-row-chip">{s.skill}</span>
           ))}
-          {person.skills.length > 4 && (
-            <span className="person-row-note">+{person.skills.length - 4}</span>
+          {person.skills.length > (isSearchResult ? 4 : 3) && (
+            <span className="person-row-note">+{person.skills.length - (isSearchResult ? 4 : 3)}</span>
           )}
         </span>
       )}

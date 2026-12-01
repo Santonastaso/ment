@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, canCompleteMeeting, conversationListItems, conversationState as rowState, peerConversationState, isExpired, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -111,9 +111,13 @@ function timelineEvent(message, t) {
 }
 
 function sessionPreview(session, t) {
-  if (!session.latest_message) return requestText(session.title, t('conversations.requestTitle'));
-  if (session.latest_message_kind === 'system') return timelineEvent({ body: session.latest_message }, t).title;
-  return session.latest_message;
+  const source = !session.latest_message
+    ? requestText(session.title, t('conversations.requestTitle'))
+    : session.latest_message_kind === 'system'
+      ? timelineEvent({ body: session.latest_message }, t).title
+      : session.latest_message;
+  const singleLine = String(source || '').replace(/\s+/g, ' ').trim();
+  return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
 }
 
 function MeetingReflectionGate({ session, onSaved, t }) {
@@ -229,7 +233,7 @@ export default function Conversations() {
   // intentionally a single thread-level action, rather than a competing card
   // in the message history and a still-active message box below it.
   const reflectionGateSession = selectedGroup ? null : selectedConversationSessions.find(
-    (session) => session.needs_my_completion || canCompleteMeeting(session),
+    (session) => needsMeetingReflection(session),
   );
 
   async function finishMeetingReflection() {
@@ -705,7 +709,7 @@ export default function Conversations() {
                   <Avatar className="size-9"><AvatarFallback className="text-secondary-foreground"><UsersRound className="size-4" /></AvatarFallback></Avatar>
                   <span className="min-w-0">
                     <span className="conversation-list-top"><strong>{group.name}</strong></span>
-                    <small>{group.latest_message || group.description || t('nav.groups')}</small>
+                    <small>{group.latest_message ? sessionPreview({ latest_message: group.latest_message }, t) : t('nav.groups')}</small>
                   </span>
                   {unreadCount > 0 && <span className="conversation-unread-badge" aria-label={t('conversations.unreadCount', { count: unreadCount })}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
                 </button>
@@ -715,7 +719,7 @@ export default function Conversations() {
             const peer = otherPerson(session, user?.id);
             const threadSessions = peerConversationSessions(sessions, session, user?.id);
             const state = peerConversationState(sessions, session, user?.id);
-            const reflectionCount = threadSessions.filter(item => item.needs_my_completion || canCompleteMeeting(item)).length;
+            const reflectionCount = threadSessions.filter(item => needsMeetingReflection(item)).length;
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
@@ -759,7 +763,7 @@ export default function Conversations() {
             </header> : <header className="conversation-header">
               <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
               <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
-              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
+              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession ? t('components.meeting.reflectionTitle') : selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
               </div>
@@ -778,7 +782,7 @@ export default function Conversations() {
                 const EventIcon = event?.icon;
                 const itemSession = message.kind === 'request-card' ? message.session : selectedConversationSessions.find(session => session.id === message.session_id) || selected;
                 const isCurrentRequest = itemSession?.id === selected?.id;
-                const itemNeedsReflection = itemSession && (itemSession.needs_my_completion || canCompleteMeeting(itemSession));
+                const itemNeedsReflection = itemSession && needsMeetingReflection(itemSession);
                 return <React.Fragment key={message.id}>
                   {showDay && <div className="conversation-day"><time dateTime={day}>{dayFormatter.format(new Date(message.created_at))}</time></div>}
                   {message.kind === 'request-card' ? <article className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
