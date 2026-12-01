@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../client/src/lib/conversations.mjs';
+import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../client/src/lib/conversations.mjs';
 
 const now = Date.parse('2026-10-01T12:00:00Z');
 test('Home and Messages use identical request and meeting states', () => {
@@ -43,6 +43,15 @@ test('meeting feedback is private to the participant and completion is not re-st
   assert.equal(canCompleteMeeting({ ...meeting, scheduled_at: '2026-10-02' }, now), false);
   assert.equal(canCompleteMeeting({ ...meeting, scheduled_at: null }, now), false);
   assert.equal(canCompleteMeeting({ ...meeting, status: 'pending' }, now), false);
+  assert.equal(needsMeetingReflection({ ...meeting, needs_my_completion: true }, now), true);
+  assert.equal(needsMeetingReflection({ ...meeting, status: 'cancelled', needs_my_completion: true }, now), false);
+  assert.equal(needsMeetingReflection({ ...meeting, status: 'declined', needs_my_completion: true }, now), false);
+  assert.equal(needsMeetingReflection({ ...meeting, viewer_completed: true, needs_my_completion: true }, now), false);
+  const thread = [
+    { id: 2, mentor_id: 'mentor', mentee_id: 'viewer', status: 'cancelled', needs_my_completion: true, created_at: '2026-10-02', conversation_archived: false },
+    { id: 1, mentor_id: 'mentor', mentee_id: 'viewer', status: 'scheduled', scheduled_at: '2026-09-30', needs_my_completion: true, created_at: '2026-09-01', conversation_archived: false },
+  ];
+  assert.equal(threadReflectionSession(thread, thread[0], 'viewer', now)?.id, 1);
   assert.deepEqual(meetingFeedback(meeting, ' Useful ', 4), { status: 'completed', mentor_reflection: 'Useful', mentor_rating: 4 });
   assert.deepEqual(meetingFeedback({ ...meeting, isMentor: false, viewer_completed: true }, '', null), { reflection: null, mentee_rating: null });
 });

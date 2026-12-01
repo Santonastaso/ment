@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, canCompleteMeeting, conversationListItems, conversationState as rowState, peerConversationState, isExpired, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -213,6 +213,12 @@ export default function Conversations() {
   const selected = sessions.find((session) => session.id === selectedId) || null;
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) || null;
   const person = selected ? otherPerson(selected, user?.id) : null;
+  const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
+
+  async function finishMeetingReflection() {
+    await loadSessions();
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }
 
   useEffect(() => {
     setGroupOverviewOpen(false);
@@ -692,7 +698,7 @@ export default function Conversations() {
             const peer = otherPerson(session, user?.id);
             const threadSessions = peerConversationSessions(sessions, session, user?.id);
             const state = peerConversationState(sessions, session, user?.id);
-            const reflectionCount = threadSessions.filter(item => item.needs_my_completion || canCompleteMeeting(item)).length;
+            const reflectionSession = threadReflectionSession(sessions, session, user?.id);
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
@@ -701,7 +707,16 @@ export default function Conversations() {
                 {/* Who, what state, when — the scannable line. */}
                 <span className="conversation-list-top">
                   <strong>{peer?.name}</strong>
-                  <em className={`conversation-state is-${state}`} data-testid={reflectionCount ? 'conversation-reflection-badge' : undefined}>{reflectionCount ? t('conversations.state.markComplete') : stateLabel(session, state, t, lang)}</em>
+                  <em
+                    className={`conversation-state ${reflectionSession ? 'is-reflection' : `is-${state}`}`}
+                    data-testid={reflectionSession ? 'conversation-reflection-badge' : undefined}
+                  >
+                    {reflectionSession
+                      ? t('conversations.state.markComplete')
+                      : state === 'needs'
+                        ? t('conversations.filter.needsYou')
+                        : stateLabel(session, state, t, lang)}
+                  </em>
                 </span>
                 <small>{sessionPreview(session, t)}</small>
               </span>
