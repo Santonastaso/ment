@@ -61,7 +61,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
             <span>{t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</span>
             <textarea className="input min-h-24" maxLength={4000} value={reflection} onChange={event => setReflection(event.target.value)} disabled={saving} aria-label={t('components.meeting.yourReflectionPrivate')} />
           </label>
-          <div className="grid gap-2"><span>{t('components.meeting.rating')} <span className="text-muted-foreground">({t('components.meeting.optional')})</span></span><RatingPicker value={rating} onChange={setRating} disabled={saving} showHint={false} /></div>
+          <div className="grid gap-2"><span>{t('components.meeting.rating')} <span className="text-muted-foreground">({t('components.meeting.optional')})</span></span><RatingPicker value={rating} onChange={setRating} disabled={saving} /></div>
           {!session.isMentor && (
             <fieldset className="grid gap-2" data-testid="meeting-benefit">
               <legend className="mb-1">{t('components.meeting.benefitQuestionShort')} <span className="text-muted-foreground">({t('components.meeting.optional')})</span></legend>

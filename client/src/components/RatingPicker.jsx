@@ -10,7 +10,6 @@ import { useT } from '../i18n/index.jsx';
 //   value       — current rating (1-5) or null
 //   onChange    — (newValue) => void
 //   disabled    — read-only display
-//   showHint    — optional small label below the row
 const HINT_KEYS = {
   1: 'components.rating.hint1',
   2: 'components.rating.hint2',
@@ -19,11 +18,10 @@ const HINT_KEYS = {
   5: 'components.rating.hint5',
 };
 
-export default function RatingPicker({ value = null, onChange, disabled = false, showHint = true }) {
+export default function RatingPicker({ value = null, onChange, disabled = false }) {
   const { t } = useT();
   const [hovered, setHovered] = useState(null);
   const display = hovered ?? value ?? 0;
-  const hintFor = hovered ?? value;
 
   function handleClick(n) {
     if (disabled) return;
@@ -32,8 +30,7 @@ export default function RatingPicker({ value = null, onChange, disabled = false,
   }
 
   return (
-    <div className="inline-flex flex-col gap-1">
-      <div
+    <div
         className="flex items-center gap-1"
         onMouseLeave={() => setHovered(null)}
         role="radiogroup"
@@ -64,12 +61,6 @@ export default function RatingPicker({ value = null, onChange, disabled = false,
             </button>
           );
         })}
-      </div>
-      {showHint && (
-        <p className="text-caption text-muted-foreground h-4">
-          {hintFor ? t(HINT_KEYS[hintFor]) : t('components.rating.tapToRate')}
-        </p>
-      )}
     </div>
   );
 }

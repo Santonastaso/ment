@@ -569,7 +569,7 @@ export default function Profile() {
                 <div className="profile-identity-meta mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {editing ? null : (
                     <>
-                  {profileFacts.length > 0 && <span className="profile-identity-facts">{profileFacts.map(fact => <span key={fact}>{fact}</span>)}</span>}
+                  {profileFacts.length > 0 && <span className="profile-identity-facts">{profileFacts.map((fact, index) => <span key={fact} className={index === 2 ? 'profile-identity-fact-wide' : ''}>{fact}</span>)}</span>}
                       {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
                     </>
                   )}
