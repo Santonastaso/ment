@@ -6,7 +6,7 @@ import { useT } from '../i18n/index.jsx';
 import { canCompleteMeeting, meetingFeedback } from '../lib/conversations.mjs';
 import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog.jsx';
 
 export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionVariant, actionLabel: actionLabelOverride }) {
   const { t } = useT();
@@ -56,16 +56,15 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value); }}>
       <DialogContent>
         <DialogTitle>{t(completed ? 'components.meeting.edit' : 'components.meeting.reflectionTitle')}</DialogTitle>
-        <DialogDescription>{t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</DialogDescription>
         <form onSubmit={save} className="space-y-4">
           <label className="grid gap-2">
-            <span>{t('components.meeting.yourReflectionPrivate')}</span>
-            <textarea className="input min-h-24" maxLength={4000} value={reflection} onChange={event => setReflection(event.target.value)} disabled={saving} placeholder={t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')} />
+            <span>{t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</span>
+            <textarea className="input min-h-24" maxLength={4000} value={reflection} onChange={event => setReflection(event.target.value)} disabled={saving} aria-label={t('components.meeting.yourReflectionPrivate')} />
           </label>
-          <div className="grid gap-2"><span>{t('components.meeting.yourRatingPrivate')}</span><RatingPicker value={rating} onChange={setRating} disabled={saving} /></div>
+          <div className="grid gap-2"><span>{t('components.meeting.rating')} <span className="text-muted-foreground">({t('components.meeting.optional')})</span></span><RatingPicker value={rating} onChange={setRating} disabled={saving} showHint={false} /></div>
           {!session.isMentor && (
             <fieldset className="grid gap-2" data-testid="meeting-benefit">
-              <legend className="mb-1">{t('components.meeting.benefitQuestion')}</legend>
+              <legend className="mb-1">{t('components.meeting.benefitQuestionShort')} <span className="text-muted-foreground">({t('components.meeting.optional')})</span></legend>
               <div className="flex flex-wrap gap-2">
                 {['yes', 'somewhat', 'no'].map(answer => (
                   <Button key={answer} type="button" size="sm" variant={benefit === answer ? 'default' : 'outline'} aria-pressed={benefit === answer}
@@ -74,7 +73,6 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
                   </Button>
                 ))}
               </div>
-              <span className="text-xs text-muted-foreground">{t('components.meeting.benefitHelp')}</span>
             </fieldset>
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}
