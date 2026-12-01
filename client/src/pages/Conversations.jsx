@@ -117,14 +117,13 @@ function sessionPreview(session, t) {
 }
 
 function MeetingReflectionGate({ session, onSaved, t }) {
-  const prompt = t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee');
   return (
     <section className="conversation-reflection-gate" aria-label={t('components.meeting.yourReflectionPrivate')}>
       <div className="conversation-reflection-gate-copy">
-        <strong>{t('components.meeting.yourReflectionPrivate')}</strong>
-        <p>{prompt}</p>
+        <strong>{t('components.meeting.reflectionTitle')}</strong>
+        <p>{t('components.meeting.reflectionGateHint')}</p>
       </div>
-      <MeetingFeedback session={session} onSaved={onSaved} actionVariant="outline" actionClassName="conversation-reflection-gate-action" />
+      <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
     </section>
   );
 }

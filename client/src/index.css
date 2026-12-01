@@ -923,6 +923,10 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-event strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
 .conversation-event time { border-left: 1px solid var(--border-subtle); padding-left: 8px; white-space: nowrap; }
 .conversation-composer { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; gap: 8px; margin: 8px auto 18px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--field); padding: 7px 8px 7px 16px; }
+.conversation-reflection-gate { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; justify-content: space-between; gap: 16px; margin: 8px auto 18px; border-top: 1px solid var(--border-subtle); padding: 12px 0 0; }
+.conversation-reflection-gate-copy { display: grid; min-width: 0; gap: 2px; }
+.conversation-reflection-gate-copy strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
+.conversation-reflection-gate-copy p { margin: 0; color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; }
 .conversation-placeholder { grid-row: 1 / -1; }
 .conversation-composer textarea { min-width: 0; max-height: 160px; flex: 1; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; resize: none; font: inherit; font-size: var(--type-body); line-height: 20px; }
 .conversation-composer textarea:focus { outline: 0; box-shadow: none; }
@@ -946,6 +950,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
   .discovery-connection-bubble span { font-size: 11px; }
   .discovery-connection-cards { grid-template-columns: 1fr; }
   .directory-pagination { align-items: flex-start; flex-direction: column; }
+  .conversation-reflection-gate { width: calc(100% - 32px); align-items: flex-start; flex-direction: column; gap: 10px; }
   .directory-pagination > div { width: 100%; justify-content: flex-start; }
   .person-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar identity" ". detail" ". meta" ". actions"; gap: .5rem .65rem; padding: 14px 10px; }
   .person-row-actions { justify-content: flex-start; padding-top: .15rem; }

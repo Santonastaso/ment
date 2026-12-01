@@ -8,7 +8,7 @@ import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
 
-export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionVariant }) {
+export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionVariant, actionLabel: actionLabelOverride }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [reflection, setReflection] = useState('');
@@ -46,7 +46,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     } finally { setSaving(false); }
   }
 
-  const actionLabel = t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
+  const actionLabel = actionLabelOverride || t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
 
   return <>
     <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : (actionVariant || 'outline')} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? actionLabel : undefined} title={compact ? actionLabel : undefined}>
@@ -55,12 +55,12 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     </Button>
     <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value); }}>
       <DialogContent>
-        <DialogTitle>{t(completed ? 'components.meeting.yourReflectionPrivate' : 'components.session.markCompleted')}</DialogTitle>
+        <DialogTitle>{t(completed ? 'components.meeting.edit' : 'components.meeting.reflectionTitle')}</DialogTitle>
         <DialogDescription>{t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</DialogDescription>
         <form onSubmit={save} className="space-y-4">
           <label className="grid gap-2">
             <span>{t('components.meeting.yourReflectionPrivate')}</span>
-            <textarea className="input min-h-24" maxLength={4000} value={reflection} onChange={event => setReflection(event.target.value)} disabled={saving} />
+            <textarea className="input min-h-24" maxLength={4000} value={reflection} onChange={event => setReflection(event.target.value)} disabled={saving} placeholder={t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')} />
           </label>
           <div className="grid gap-2"><span>{t('components.meeting.yourRatingPrivate')}</span><RatingPicker value={rating} onChange={setRating} disabled={saving} /></div>
           {!session.isMentor && (
