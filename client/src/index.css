@@ -309,12 +309,16 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-tab-content { display: flex; flex-direction: column; gap: 2rem; }
 .directory-results { position: relative; display: grid; gap: 1.5rem; min-height: 6rem; }
 .directory-results[data-loading="true"] { pointer-events: none; }
-.directory-filter-details { border-top: 1px solid var(--border-subtle); }
-.directory-filter-details > summary { display: flex; min-height: 36px; align-items: center; gap: 8px; cursor: pointer; color: var(--foreground); font-size: var(--type-label); font-weight: var(--font-weight-medium); list-style: none; }
+.directory-filter-details { width: fit-content; max-width: 100%; }
+.directory-filter-details[open] { width: 100%; }
+.directory-filter-details > summary { display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 10px; cursor: pointer; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--field); color: var(--foreground); font-size: var(--type-small); font-weight: var(--font-weight-medium); line-height: 1; list-style: none; transition: background-color var(--motion-control) var(--motion-ease), border-color var(--motion-control) var(--motion-ease); }
+.directory-filter-details > summary:hover { background: var(--control-surface); }
+.directory-filter-details > summary > svg { width: 14px; height: 14px; color: var(--muted-foreground); }
 .directory-filter-details > summary::-webkit-details-marker { display: none; }
-.directory-filter-details > summary::before { content: '⌄'; color: var(--muted-foreground); font-size: 16px; transition: transform var(--motion-control) var(--motion-ease); }
-.directory-filter-details[open] > summary::before { transform: rotate(180deg); }
-.directory-filter-details > summary span { color: var(--muted-foreground); font-size: var(--type-caption); font-weight: var(--font-weight-normal); }
+.directory-filter-count { color: var(--muted-foreground); font-size: var(--type-caption); font-weight: var(--font-weight-normal); }
+.directory-filter-chevron { transition: transform var(--motion-control) var(--motion-ease); }
+.directory-filter-details[open] .directory-filter-chevron { transform: rotate(180deg); }
+.directory-filter-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
 
 .onboarding-step-content, .session-step-content { animation: contentEnter var(--motion-content) var(--motion-ease) both; }
 .profile-tab-content, .conversation-thread, .onboarding-step-content, .session-step-content { position: relative; }

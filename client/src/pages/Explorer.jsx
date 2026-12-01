@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ChevronDown, ListFilter } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
 import { sessionPath } from '../lib/conversationLinks.mjs';
@@ -137,8 +138,13 @@ export default function Explorer() {
                     <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
                   </form>
                 <details className="directory-filter-details" open={hasActiveFilters}>
-                  <summary>{t('explorer.filters')} {activeFilterCount > 0 && <span>{t('explorer.filtersApplied', { count: activeFilterCount })}</span>}</summary>
-                  <div className="grid w-full min-w-0 grid-cols-2 gap-2 pt-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)_minmax(0,1fr)]">
+                  <summary>
+                    <ListFilter aria-hidden="true" />
+                    <span>{t('explorer.filters')}</span>
+                    {activeFilterCount > 0 && <span className="directory-filter-count">{t('explorer.filtersApplied', { count: activeFilterCount })}</span>}
+                    <ChevronDown className="directory-filter-chevron" aria-hidden="true" />
+                  </summary>
+                  <div className="directory-filter-panel grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)_minmax(0,1fr)]">
                   <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
                   <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
                   <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
