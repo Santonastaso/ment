@@ -842,8 +842,9 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-state.is-scheduled { background: var(--status-scheduled-bg); color: var(--status-scheduled-fg); }
 .conversation-state.is-reflection { background: var(--control-surface-hover); color: var(--foreground); }
 
-.conversation-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 6px 16px 12px; }
-.conversation-filters button { position: relative; min-height: 34px; width: 100%; justify-content: center; gap: 4px; padding-inline: 8px; font-size: var(--type-caption); line-height: 16px; text-align: center; }
+.conversation-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 5px; margin: 6px 16px 12px; }
+.conversation-filters button { position: relative; min-width: 0; min-height: 34px; width: 100%; justify-content: center; gap: 4px; overflow: hidden; padding-inline: 8px; font-size: var(--type-caption); line-height: 16px; text-align: center; white-space: nowrap; }
+.conversation-filters button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .conversation-filters button[aria-pressed="true"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
 .conversation-filter-count { position: static; min-width: 14px; opacity: .7; font-size: var(--type-micro); line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .conversation-list-empty { padding: 22px 12px; color: var(--muted-foreground); font-size: var(--type-small); line-height: 16px; text-align: center; }
@@ -891,7 +892,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
    apart by which side they sit on and which corner is squared off. Only the
    sender's own messages used to be bubbles, which left a group thread — where
    nearly every message is someone else's — looking unstyled. */
-.conversation-message { display: block; width: fit-content; max-width: min(78%, 560px); margin: 10px 0; box-sizing: border-box; background: var(--control-surface); padding: .6rem .85rem; overflow-wrap: anywhere; text-align: left; }
+.conversation-message { display: block; width: fit-content; max-width: min(78%, 560px); min-width: 0; margin: 10px 0; box-sizing: border-box; background: var(--control-surface); padding: .6rem .85rem; overflow-wrap: anywhere; text-align: left; }
 .conversation-message.is-mine { margin-left: auto; margin-right: 0; border-radius: 16px 16px 4px 16px; }
 .conversation-message.is-theirs { margin-left: 0; margin-right: auto; border-radius: 16px 16px 16px 4px; }
 /* Group threads name the sender; one-to-one threads already know who it is. */
@@ -972,6 +973,33 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
   .directory-filter { min-width: 0; }
 }
 @media (max-width: 700px) { .directory-search-panel { position: static; } }
+
+/* Constrained desktop windows and high browser zoom need the same protection
+   as small screens: no desktop column or fixed three-control assumption. */
+@media (max-width: 1000px) {
+  .profile-overview-layout:not(.is-editing) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .profile-overview-layout:not(.is-editing) > .profile-overview-header { padding-right: 0; border-right: 0; }
+  .profile-overview-layout:not(.is-editing) > .profile-overview-header .profile-identity-row { flex-direction: row; align-items: flex-start; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main { display: flex; width: auto; grid-template-columns: none; align-items: center; gap: 12px; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main > .min-w-0 { display: block; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main h2,
+  .profile-overview-layout:not(.is-editing) .profile-identity-main .profile-identity-meta { grid-column: auto; }
+}
+@media (max-width: 700px) {
+  .page-tabs { overflow-x: auto; scrollbar-width: none; }
+  .page-tabs::-webkit-scrollbar { display: none; }
+  .page-tab { flex: 0 0 auto; }
+  .conversation-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); margin-inline: 8px; }
+  .conversation-list { overflow-x: hidden; }
+  .conversation-message { max-width: calc(100% - 8px); }
+}
+@media (max-width: 460px) {
+  .profile-identity-facts { grid-template-columns: minmax(0, 1fr); }
+  .profile-identity-fact-wide { grid-column: auto; }
+  .profile-identity-row { align-items: flex-start; }
+  .profile-identity-main { width: 100%; }
+  .conversation-filters { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 1001px) and (max-width: 1200px) { .conversations-shell { grid-template-columns: 296px minmax(0, 1fr); } }
 @media (max-width: 1000px) {
   .conversations-shell { grid-template-columns: 1fr; }
@@ -1236,3 +1264,12 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 /* Department pairs are long: a wider, wrapping label column. */
 .kg-card.is-pairs .kg-ranked-row { grid-template-columns: minmax(0, 1.8fr) minmax(56px, .7fr) auto; }
 .kg-card.is-pairs .kg-ranked-label { white-space: normal; }
+
+/* Keep these last: they intentionally win over the legacy conversation rail
+   breakpoint above when a browser is zoomed or the window is narrow. */
+@media (max-width: 700px) {
+  .conversation-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); margin-inline: 8px; }
+}
+@media (max-width: 460px) {
+  .conversation-filters { grid-template-columns: minmax(0, 1fr); }
+}
