@@ -109,6 +109,7 @@ function authGatePath(user) {
 
 function homePath(user) {
   if (user.is_admin) return '/admin';
+  if (['29ca4fa4-fa60-4693-b100-1910efd45f09', '04c047eb-aa6c-43f4-bc54-c18e84e2f88e'].includes(user.id)) return '/';
   return user.role === 'alumnus' ? '/conversations' : '/';
 }
 
