@@ -21,8 +21,8 @@ const copy = {
     invitationBlocked: 'Finish the active meeting before sending another invitation to each other.',
     chat: 'Open shared chat',
     cleanup: 'Test Archive and Delete last. Delete removes this chat from your inbox.',
-    groups: 'Create and manage a group',    loadFailed: "Test flows could not be loaded. Open Messages to continue.",
-
+    groups: 'Create and manage a group',
+    loadFailed: "Test flows could not be loaded. Open Messages to continue.",
   },
   it: {
     title: 'Test dello Sprint 8',
@@ -33,8 +33,8 @@ const copy = {
     invitationBlocked: 'Concludete l’incontro in corso prima di inviarvi un altro invito.',
     chat: 'Apri la conversazione',
     cleanup: 'Prova Archivia ed Elimina alla fine. Elimina rimuove la conversazione dalla tua casella.',
-    groups: 'Crea e gestisci un gruppo',    loadFailed: "Impossibile caricare i percorsi di test. Apri i messaggi per continuare.",
-
+    groups: 'Crea e gestisci un gruppo',
+    loadFailed: "Impossibile caricare i percorsi di test. Apri i messaggi per continuare.",
   },
   fr: {
     title: 'Parcours de test du sprint 8',
@@ -45,8 +45,8 @@ const copy = {
     invitationBlocked: 'Terminez la rencontre en cours avant de vous envoyer une autre invitation.',
     chat: 'Ouvrir la conversation',
     cleanup: 'Testez Archiver et Supprimer en dernier. Supprimer retire cette conversation de votre boîte.',
-    groups: 'Créer et gérer un groupe',    loadFailed: "Impossible de charger les parcours de test. Ouvrez les messages pour continuer.",
-
+    groups: 'Créer et gérer un groupe',
+    loadFailed: "Impossible de charger les parcours de test. Ouvrez les messages pour continuer.",
   },
 };
 
