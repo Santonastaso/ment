@@ -783,6 +783,7 @@ export default function Conversations() {
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession ? t('components.meeting.reflectionTitle') : selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
+                {peerHistoryAvailable && <Button type="button" variant="ghost" size="info" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
