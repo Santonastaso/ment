@@ -8,7 +8,7 @@ import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
 
-export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '' }) {
+export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionLabel }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [reflection, setReflection] = useState('');
@@ -43,12 +43,12 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     } finally { setSaving(false); }
   }
 
-  const actionLabel = t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
+  const buttonLabel = actionLabel || t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
 
   return <>
-    <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? actionLabel : undefined} title={compact ? actionLabel : undefined}>
+    <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? buttonLabel : undefined} title={compact ? buttonLabel : undefined}>
       {compact && (completed ? <Pencil aria-hidden="true" /> : <Check aria-hidden="true" />)}
-      {!compact && actionLabel}
+      {!compact && buttonLabel}
     </Button>
     <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value); }}>
       <DialogContent>
