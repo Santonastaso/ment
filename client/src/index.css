@@ -923,7 +923,7 @@ a.person-row-name:hover { color: var(--primary-text); text-decoration: underline
 .conversation-event strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
 .conversation-event time { border-left: 1px solid var(--border-subtle); padding-left: 8px; white-space: nowrap; }
 .conversation-composer { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; gap: 8px; margin: 8px auto 18px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--field); padding: 7px 8px 7px 16px; }
-.conversation-lifecycle-card { display: flex; width: min(calc(100% - 48px), 720px); align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto 12px; border-bottom: 1px solid var(--border-subtle); padding: 12px 0; }
+.conversation-lifecycle-card { position: sticky; top: 0; z-index: 1; display: flex; width: min(calc(100% - 48px), 720px); align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto 12px; border-bottom: 1px solid var(--border-subtle); background: var(--background); padding: 12px 0; }
 .conversation-lifecycle-copy { display: grid; min-width: 0; gap: 2px; }
 .conversation-lifecycle-copy strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
 .conversation-lifecycle-copy span { color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; }
