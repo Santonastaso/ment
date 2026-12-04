@@ -824,6 +824,7 @@ export default function Conversations() {
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
                   <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
                 </div>}
+                {itemSession.viewer_completed && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
                 {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
                     : <div className={cn('conversation-message', message.sender_id === user?.id ? 'is-mine' : 'is-theirs')}>
