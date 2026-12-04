@@ -132,8 +132,8 @@ function SessionLifecycleCard({ session, reflectionSession, onAccept, onDecline,
       </div>
       <div className="conversation-lifecycle-actions">
         {dueReflection ? <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
-          : session.status === 'pending' && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
-          : session.status === 'pending' && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
+          : session.status === 'pending' && !isExpired(session) && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
+          : session.status === 'pending' && !isExpired(session) && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
           : scheduled ? <><Button type="button" variant="ghost" size="sm" onClick={onSchedule}>{t(session.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>{session.scheduled_at && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('conversations.sendInvite')} />}</>
           : null}
       </div>
