@@ -12,6 +12,9 @@
   "components.ics.ownerOnly": "The person who created this calendar event must update its time. You can still download the .ics file.",
   "components.match.unknown": "Unknown",
 
+  "components.meeting.reflectNow": "Reflect now",
+  "components.meeting.reflectionGateHint": "Your reflection is private and takes just a moment.",
+  "components.meeting.reflectionTitle": "Reflect on meeting",
   "components.session.markCompleted": "Reflect on meeting",
   "components.session.close": "Close",
   "components.popup.done": "Done",
