@@ -119,6 +119,21 @@ export function canCompleteMeeting(session, now = Date.now()) {
     && !!session.scheduled_at && new Date(session.scheduled_at).getTime() <= now;
 }
 
+// A stale `needs_my_completion` flag must never turn a cancelled, declined or
+// expired request into a reflection task. Reflections belong only to meetings
+// that happened (or whose completion has been explicitly recorded).
+export function needsMeetingReflection(session, now = Date.now()) {
+  if (!session || session.viewer_completed || !['scheduled', 'completed'].includes(session.status)) return false;
+  return session.needs_my_completion === true || canCompleteMeeting(session, now);
+}
+
+// Keep the inbox badge and the thread action bound to exactly the same
+// session. This prevents a stale historical row from advertising a reflection
+// that the opened thread cannot actually perform.
+export function threadReflectionSession(sessions, session, viewerId, now = Date.now()) {
+  return peerConversationSessions(sessions, session, viewerId).find(item => needsMeetingReflection(item, now)) || null;
+}
+
 export function meetingFeedback(session, reflection, rating) {
   return {
     ...(!session.viewer_completed && session.status !== 'completed' ? { status: 'completed' } : {}),

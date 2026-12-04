@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, Check, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Send, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Send, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, canCompleteMeeting, conversationListItems, conversationState as rowState, peerConversationState, isExpired, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -111,9 +111,34 @@ function timelineEvent(message, t) {
 }
 
 function sessionPreview(session, t) {
-  if (!session.latest_message) return requestText(session.title, t('conversations.requestTitle'));
-  if (session.latest_message_kind === 'system') return timelineEvent({ body: session.latest_message }, t).title;
-  return session.latest_message;
+  const source = !session.latest_message
+    ? requestText(session.title, t('conversations.requestTitle'))
+    : session.latest_message_kind === 'system'
+      ? timelineEvent({ body: session.latest_message }, t).title
+      : session.latest_message;
+  const singleLine = String(source || '').replace(/\s+/g, ' ').trim();
+  return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
+}
+
+function SessionLifecycleCard({ session, reflectionSession, onAccept, onDecline, onWithdraw, onSchedule, onSaved, t, lang }) {
+  const dueReflection = reflectionSession?.id === session.id;
+  const scheduled = session.status === 'scheduled';
+  const scheduledLabel = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : t('conversations.state.confirmTime');
+  return (
+    <section className="conversation-lifecycle-card" aria-label={t('conversations.statusLabel')}>
+      <div className="conversation-lifecycle-copy">
+        <strong>{dueReflection ? t('components.meeting.reflectionTitle') : scheduled ? scheduledLabel : statusLabel(session, t)}</strong>
+        <span>{dueReflection ? t('components.meeting.reflectionGateHint') : scheduled ? t('conversations.status.scheduled') : session.isMentee ? t('conversations.requestSent') : t('conversations.filter.needsYou')}</span>
+      </div>
+      <div className="conversation-lifecycle-actions">
+        {dueReflection ? <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
+          : session.status === 'pending' && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
+          : session.status === 'pending' && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
+          : scheduled ? <><Button type="button" variant="ghost" size="sm" onClick={onSchedule}>{t(session.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>{session.scheduled_at && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('conversations.sendInvite')} />}</>
+          : null}
+      </div>
+    </section>
+  );
 }
 
 export default function Conversations() {
@@ -213,6 +238,16 @@ export default function Conversations() {
   const selected = sessions.find((session) => session.id === selectedId) || null;
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) || null;
   const person = selected ? otherPerson(selected, user?.id) : null;
+  // One persistent lifecycle card owns the next step for this person. A
+  // reflection remains a private action, never a replacement for the composer.
+  const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
+  const lifecycleSession = reflectionGateSession || selected;
+  const showLifecycle = !!lifecycleSession && (!!reflectionGateSession || ['pending', 'scheduled'].includes(lifecycleSession.status));
+
+  async function finishMeetingReflection() {
+    await loadSessions();
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }
 
   useEffect(() => {
     setGroupOverviewOpen(false);
@@ -682,7 +717,7 @@ export default function Conversations() {
                   <Avatar className="size-9"><AvatarFallback className="text-secondary-foreground"><UsersRound className="size-4" /></AvatarFallback></Avatar>
                   <span className="min-w-0">
                     <span className="conversation-list-top"><strong>{group.name}</strong></span>
-                    <small>{group.latest_message || group.description || t('nav.groups')}</small>
+                    <small>{group.latest_message ? sessionPreview({ latest_message: group.latest_message }, t) : t('nav.groups')}</small>
                   </span>
                   {unreadCount > 0 && <span className="conversation-unread-badge" aria-label={t('conversations.unreadCount', { count: unreadCount })}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
                 </button>
@@ -692,7 +727,7 @@ export default function Conversations() {
             const peer = otherPerson(session, user?.id);
             const threadSessions = peerConversationSessions(sessions, session, user?.id);
             const state = peerConversationState(sessions, session, user?.id);
-            const reflectionCount = threadSessions.filter(item => item.needs_my_completion || canCompleteMeeting(item)).length;
+            const reflectionSession = threadReflectionSession(sessions, session, user?.id);
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
@@ -701,7 +736,16 @@ export default function Conversations() {
                 {/* Who, what state, when — the scannable line. */}
                 <span className="conversation-list-top">
                   <strong>{peer?.name}</strong>
-                  <em className={`conversation-state is-${state}`} data-testid={reflectionCount ? 'conversation-reflection-badge' : undefined}>{reflectionCount ? t('conversations.state.markComplete') : stateLabel(session, state, t, lang)}</em>
+                  <em
+                    className={`conversation-state ${reflectionSession ? 'is-reflection' : `is-${state}`}`}
+                    data-testid={reflectionSession ? 'conversation-reflection-badge' : undefined}
+                  >
+                    {reflectionSession
+                      ? t('conversations.state.markComplete')
+                      : state === 'needs'
+                        ? t('conversations.filter.needsYou')
+                        : stateLabel(session, state, t, lang)}
+                  </em>
                 </span>
                 <small>{sessionPreview(session, t)}</small>
               </span>
@@ -720,9 +764,9 @@ export default function Conversations() {
       <div className="conversation-thread" aria-busy={loading || threadLoading}>
         {showThreadSkeleton && !selected && !selectedGroup ? (
           <div className="conversation-thread-skeleton" role="status" aria-label={t('common.loading')}>
-            <Skeleton className="h-16 w-full rounded-2xl" />
-            <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-2xl" /><Skeleton className="h-16 w-1/2 self-end rounded-2xl" /></div>
-            <Skeleton className="mt-auto h-12 w-full rounded-xl" />
+            <Skeleton className="h-16 w-full rounded-[var(--panel-radius)]" />
+            <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-[var(--panel-radius)]" /><Skeleton className="h-16 w-1/2 self-end rounded-[var(--panel-radius)]" /></div>
+            <Skeleton className="mt-auto h-12 w-full rounded-[var(--panel-radius)]" />
           </div>
         ) : !selected && !selectedGroup ? (
           <div className="conversation-placeholder"><MessageCircle /><p>{t('conversations.select')}</p></div>
@@ -732,20 +776,28 @@ export default function Conversations() {
               <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
               <Avatar className="size-9"><AvatarFallback className="text-secondary-foreground"><UsersRound className="size-4" /></AvatarFallback></Avatar>
               <div className="conversation-header-person"><strong>{selectedGroup.name}</strong><span>{selectedGroup.description || t('nav.groups')}</span></div>
-              <div className="conversation-header-actions"><Button type="button" variant="ghost" size="icon" onClick={openGroupOverview} aria-label={t('groups.info')} title={t('groups.info')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button></div>
+              <div className="conversation-header-actions"><Button type="button" variant="ghost" size="info" onClick={openGroupOverview} aria-label={t('groups.info')} title={t('groups.info')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button></div>
             </header> : <header className="conversation-header">
               <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
               <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
-              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
+              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession ? t('components.meeting.reflectionTitle') : selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
               <div className="conversation-header-actions">
-                <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
+              {!selectedGroup && showLifecycle && <SessionLifecycleCard
+                session={lifecycleSession} reflectionSession={reflectionGateSession}
+                onAccept={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}
+                onDecline={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}
+                onWithdraw={() => setWithdrawOpen(true)}
+                onSchedule={() => { setOverviewOpen(true); setScheduleOpen(true); }}
+                onSaved={finishMeetingReflection} t={t} lang={lang}
+              />}
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
-                <Skeleton className="h-28 w-2/3 rounded-2xl" />
-                <Skeleton className="h-20 w-1/2 self-end rounded-2xl" />
-                <Skeleton className="h-24 w-3/5 rounded-2xl" />
+                <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
+                <Skeleton className="h-20 w-1/2 self-end rounded-[var(--panel-radius)]" />
+                <Skeleton className="h-24 w-3/5 rounded-[var(--panel-radius)]" />
               </div> : <>
               {hasOlder && <Button type="button" variant="ghost" size="sm" className="mx-auto mb-4 flex" disabled={loadingOlder} onClick={loadOlderMessages}>{t('conversations.loadOlder')}</Button>}
               {timelineItems.map((message, index) => {
@@ -755,7 +807,7 @@ export default function Conversations() {
                 const EventIcon = event?.icon;
                 const itemSession = message.kind === 'request-card' ? message.session : selectedConversationSessions.find(session => session.id === message.session_id) || selected;
                 const isCurrentRequest = itemSession?.id === selected?.id;
-                const itemNeedsReflection = itemSession && (itemSession.needs_my_completion || canCompleteMeeting(itemSession));
+                const itemNeedsReflection = itemSession && needsMeetingReflection(itemSession);
                 return <React.Fragment key={message.id}>
                   {showDay && <div className="conversation-day"><time dateTime={day}>{dayFormatter.format(new Date(message.created_at))}</time></div>}
                   {message.kind === 'request-card' ? <article className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
@@ -767,21 +819,9 @@ export default function Conversations() {
                   {itemSession.follow_up_intent && <span>{itemSession.follow_up_intent === 'ongoing' ? copy.ongoing : copy.oneOff}</span>}
                   {(itemSession.topics || []).map(topic => <span key={topic}>{topic}</span>)}
                 </div>
-                {isCurrentRequest && (itemSession.status === 'pending' && !isExpired(itemSession) || itemSession.status === 'scheduled' || itemSession.status === 'completed') && <div className="conversation-request-actions">
-                  {itemSession.status === 'pending' && itemSession.isMentee && <Button type="button" variant="danger" size="sm" onClick={() => setWithdrawOpen(true)}>{t('conversations.withdraw')}</Button>}
-                  {itemSession.status === 'pending' && itemSession.isMentor && <>
-                    <Button type="button" variant="danger" size="sm" onClick={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}>{t('conversations.decline')}</Button>
-                    <Button type="button" size="sm" onClick={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}><Check aria-hidden="true" />{t('conversations.accept')}</Button>
-                  </>}
-                  {itemSession.status === 'scheduled' && <>
-                    {itemSession.scheduled_at && <IcsDownloadButton sessionId={itemSession.id} session={itemSession} meetingUrl={itemSession.meeting_url} label={t('conversations.sendInvite')} />}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setOverviewOpen(true); setScheduleOpen(true); }}>{t(itemSession.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>
-                  </>}
-                  {(itemSession.status === 'scheduled' || itemSession.status === 'completed') && !itemNeedsReflection && <MeetingFeedback key={`prominent-${itemSession.id}`} session={itemSession} onSaved={loadSessions} />}
-                </div>}
-                {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
+                {itemNeedsReflection && itemSession.id !== reflectionGateSession?.id && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
-                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={loadSessions} actionClassName="conversation-reflection-button" />
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
                 </div>}
                 {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
@@ -794,8 +834,8 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-              <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} spellCheck={false} autoCorrect="off" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
-              <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
+                <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} spellCheck={false} autoCorrect="off" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
+                <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
             </form>
           </>
         )}
@@ -843,7 +883,7 @@ export default function Conversations() {
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
-        <DialogContent className="conversation-overview">
+        <DialogContent size="standard" className="conversation-overview">
           <DialogHeader>
             <DialogTitle>{selectedGroup.name}</DialogTitle>
             <DialogDescription>{selectedGroup.description || t('groups.chatSubtitle')}</DialogDescription>
@@ -857,7 +897,7 @@ export default function Conversations() {
                   : <div className="grid max-h-72 gap-2 overflow-y-auto">
                     {groupMembers.map(member => {
                       const isOwner = member.role === 'owner' || (selectedGroup.is_owner && member.user_id === user?.id);
-                      return <div key={member.user_id} className="flex items-center gap-3 rounded-[var(--panel-radius)] bg-[var(--control-surface)] p-3">
+                      return <div key={member.user_id} className="flex items-center gap-3 rounded-[var(--item-radius)] bg-[var(--control-surface)] p-3">
                       <Avatar className="size-9"><AvatarFallback>{initials(member.name)}</AvatarFallback></Avatar>
                       <span className="min-w-0 flex-1 truncate font-medium">{member.name}</span>
                       {isOwner && <span className="rounded-full bg-background px-2 py-1 text-xs font-medium text-foreground">{t('groups.ownerLabel')}</span>}
