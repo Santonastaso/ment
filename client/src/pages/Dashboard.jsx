@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
-import { needsMeetingReflection } from '../lib/conversations.mjs';
+import { isExpired, needsMeetingReflection } from '../lib/conversations.mjs';
 import DiscoveryFlow from '../components/discovery/DiscoveryFlow.jsx';
 
 const testers = new Map([
@@ -21,7 +21,8 @@ const copy = {
     invitationBlocked: 'Finish the active meeting before sending another invitation to each other.',
     chat: 'Open shared chat',
     cleanup: 'Test Archive and Delete last. Delete removes this chat from your inbox.',
-    groups: 'Create and manage a group',
+    groups: 'Create and manage a group',    loadFailed: "Test flows could not be loaded. Open Messages to continue.",
+
   },
   it: {
     title: 'Test dello Sprint 8',
@@ -32,7 +33,8 @@ const copy = {
     invitationBlocked: 'Concludete l’incontro in corso prima di inviarvi un altro invito.',
     chat: 'Apri la conversazione',
     cleanup: 'Prova Archivia ed Elimina alla fine. Elimina rimuove la conversazione dalla tua casella.',
-    groups: 'Crea e gestisci un gruppo',
+    groups: 'Crea e gestisci un gruppo',    loadFailed: "Impossibile caricare i percorsi di test. Apri i messaggi per continuare.",
+
   },
   fr: {
     title: 'Parcours de test du sprint 8',
@@ -43,12 +45,14 @@ const copy = {
     invitationBlocked: 'Terminez la rencontre en cours avant de vous envoyer une autre invitation.',
     chat: 'Ouvrir la conversation',
     cleanup: 'Testez Archiver et Supprimer en dernier. Supprimer retire cette conversation de votre boîte.',
-    groups: 'Créer et gérer un groupe',
+    groups: 'Créer et gérer un groupe',    loadFailed: "Impossible de charger les parcours de test. Ouvrez les messages pour continuer.",
+
   },
 };
 
 function SprintEightTestPanel({ userId, lang }) {
   const [sessions, setSessions] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const peerId = testers.get(userId);
   const labels = copy[lang] || copy.en;
 
@@ -57,7 +61,7 @@ function SprintEightTestPanel({ userId, lang }) {
     api.get('/sessions').then(({ data }) => {
       if (active) setSessions(data || []);
     }).catch(() => {
-      if (active) setSessions([]);
+      if (active) setLoadFailed(true);
     });
     return () => { active = false; };
   }, [userId]);
@@ -66,7 +70,7 @@ function SprintEightTestPanel({ userId, lang }) {
     (session.mentor_id === userId && session.mentee_id === peerId)
     || (session.mentee_id === userId && session.mentor_id === peerId));
   const due = shared.find(session => needsMeetingReflection(session));
-  const activeMeeting = shared.some(session => ['pending', 'scheduled'].includes(session.status));
+  const activeMeeting = shared.some(session => session.status === 'scheduled' || (session.status === 'pending' && !isExpired(session)));
   const chat = shared[0];
   const chatUrl = chat ? `/conversations?session=${chat.id}` : '/conversations';
 
@@ -79,6 +83,7 @@ function SprintEightTestPanel({ userId, lang }) {
       {chat && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to={chatUrl}>{labels.chat}</Link>}
       <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/groups">{labels.groups}</Link>
     </div>
+    {loadFailed && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{labels.loadFailed}</p>}
     {activeMeeting && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{due ? labels.invitationBlocked : labels.waiting}</p>}
     {chat && <p className="mt-1 text-sm text-[var(--muted-foreground)]">{labels.cleanup}</p>}
   </section>;
