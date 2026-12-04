@@ -18,7 +18,7 @@ export default function Dashboard() {
       <p className="mt-1 text-sm text-[var(--muted-foreground)]">Use your normal account to check each flow. Changes you make here are real.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/explorer">Send a new invitation</Link>
-        <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/conversations?session=119">Meeting needing reflection</Link>
+        {user.id === '04c047eb-aa6c-43f4-bc54-c18e84e2f88e' && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/conversations?session=119">Meeting needing reflection</Link>}
         <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/conversations?session=110">Completed meeting and chat cleanup</Link>
         <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/groups">Create and manage a group</Link>
       </div>
