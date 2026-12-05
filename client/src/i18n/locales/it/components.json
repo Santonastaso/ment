@@ -143,6 +143,7 @@
 
   "components.skillCloud.filterLabel": "Filtra le competenze",
   "components.skillCloud.cloudLabel": "Nuvola di competenze",
+  "components.skillCloud.listTitle": "Mostra le competenze in elenco",
   "components.skillCloud.filterAll": "Tutte",
   "components.skillCloud.filterStrengths": "Punti di forza",
   "components.skillCloud.filterGrowing": "Lacune",

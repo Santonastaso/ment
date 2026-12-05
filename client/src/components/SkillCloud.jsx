@@ -135,6 +135,21 @@ export default function SkillCloud({ skillProgress = [], isOwnProfile, onDeleteS
         </div>
       </div>
 
+      {visible.length > 0 && <details className="skill-list-disclosure">
+        <summary>{t('components.skillCloud.listTitle')} <span>{visible.length}</span></summary>
+        <ol className="skill-ranked-list">
+          {[...visible].sort((a, b) => b.session_count - a.session_count || a.skill.localeCompare(b.skill)).map(entry => {
+            const key = identity(entry);
+            return <li key={entry.id ?? key}>
+              <button type="button" aria-pressed={selectedKey === key} onClick={() => setSelectedKey(key)}>
+                <span className="skill-ranked-name">{entry.skill}</span>
+                <span className="skill-ranked-meta">{entry.type === 'can_teach' ? t('components.skillCloud.kindStrength') : t('components.skillCloud.kindGrowing')} · {countLabel(entry.session_count)}</span>
+              </button>
+            </li>;
+          })}
+        </ol>
+      </details>}
+
       {/* Detail sits on the same row shape the rest of the app uses: the skill
           and its actions on the top line, the evidence beneath it. */}
       {selected && (

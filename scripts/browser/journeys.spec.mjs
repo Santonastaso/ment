@@ -298,6 +298,9 @@ test('Eva sees the student tester flows for her existing alumni conversation', a
     window.fixture.setUser({ ...window.fixture.user, id: evaId, role: 'student' });
   });
   const flows = page.getByRole('region', { name: 'Sprint 8 test flows' });
+  await expect(flows.getByText('Sprint 8 test flows')).toBeVisible();
+  await expect(flows.getByRole('link', { name: 'Send a new invitation' })).toBeHidden();
+  await flows.locator('summary').click();
   await expect(flows.getByRole('link', { name: 'Send a new invitation' })).toBeVisible();
   await expect(flows.getByRole('link', { name: 'Open shared chat' })).toHaveAttribute('href', '/conversations?session=80');
   await expect(flows.getByRole('link', { name: 'Create and manage a group' })).toBeVisible();
@@ -350,7 +353,7 @@ test('profile overview shows saved skills before the first session and CV can up
     };
   });
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
-  await expect(page.getByText('Architecture', { exact: true })).toBeVisible();
+  await expect(page.locator('.skill-cloud-word').getByText('Architecture', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit profile' }).click();
   await page.getByRole('button', { name: 'Update from CV' }).click();
   await expect(page.getByText('Choose CV file', { exact: true })).toBeVisible();
@@ -403,10 +406,11 @@ test('Messages mixes active groups into recent conversations and keeps Italian f
   expect(names.slice(0, 3)).toEqual(['Test Group', 'Peer 1', 'Peer 2']);
   await page.locator('.app-sidebar').getByRole('button', { name: 'Viewer Student' }).click();
   await page.getByTestId('lang-it').click();
-  const widths = await page.locator('.conversation-filters button').evaluateAll(buttons =>
+  const widths = await page.locator('.conversation-filters button:not(.conversation-more-filter)').evaluateAll(buttons =>
     buttons.map(button => Math.round(button.getBoundingClientRect().width)));
   expect(new Set(widths).size).toBe(1);
   await expect(page.getByRole('button', { name: /Da gestire/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Altri filtri' }).click();
   await expect(page.getByRole('button', { name: /In programma/ })).toBeVisible();
 });
 
@@ -719,6 +723,7 @@ test('Explorer sticky panel controls share dimensions and use the interactive ra
   expect(clearBox.y - (filterBox.y + filterBox.height)).toBeLessThan(12);
   expect(messagesBox.y).toBeGreaterThan(explorerBox.y);
   expect(clearBox.height).toBeLessThan(explorerBox.height);
+  await page.getByRole('button', { name: 'More filters' }).click();
   const languageFilter = page.getByRole('combobox', { name: 'Languages' });
   await expect(languageFilter).toHaveText('Languages');
   await languageFilter.click();

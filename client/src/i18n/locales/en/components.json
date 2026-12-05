@@ -159,6 +159,7 @@
 
   "components.skillCloud.filterLabel": "Filter skills",
   "components.skillCloud.cloudLabel": "Skill cloud",
+  "components.skillCloud.listTitle": "View skills as a list",
   "components.skillCloud.filterAll": "All",
   "components.skillCloud.filterStrengths": "Strengths",
   "components.skillCloud.filterGrowing": "Gaps",

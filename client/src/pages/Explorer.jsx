@@ -33,6 +33,7 @@ export default function Explorer() {
   const pageSize = pageSizeFrom(searchParams.get('size'));
 
   const [inputValue, setInputValue] = useState(query);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [dirError, setDirError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [dirData, setDirData] = useState(null);
@@ -125,6 +126,7 @@ export default function Explorer() {
   const updatingResults = dirLoading || Boolean(dirData && dirData.requestKey !== requestKey);
   const languageChoices = languageOptions(facets.languages, lang);
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
+  const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
 
   return (
     <PageShell className="gap-2">
@@ -135,14 +137,19 @@ export default function Explorer() {
                     <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
                     <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
                   </form>
-                <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.35fr)_minmax(0,1fr)]">
+                <div className="directory-filter-primary">
                   <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
+                  <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
+                  <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls="directory-advanced-filters" onClick={() => setShowAdvancedFilters(current => !current)}>
+                    {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
+                  </Button>
+                </div>
+                {showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">
                   <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
                   <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
-                  <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
                   <DirectoryFilter label={t('explorer.filterLanguage')} multiple value={language} onChange={setLanguages} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
                   <DirectoryFilter label={t('explorer.sortLabel')} value={sort} onChange={value => setParam('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
-                </div>
+                </div>}
                 {hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
                   <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
                 </div>}
@@ -255,7 +262,7 @@ function PersonCard({ person, onRequest }) {
       </span>
 
       <span className="person-row-actions">
-        <ButtonLink size="sm" className="person-row-link" to={`/profile/${person.id}`}>{t('explorer.viewProfile')}</ButtonLink>
+        <ButtonLink size="sm" variant="ghost" className="person-row-link" to={`/profile/${person.id}`}>{t('explorer.viewProfile')}</ButtonLink>
         {person.session_id ? (
           <ButtonLink size="sm" to={sessionPath({ id: person.session_id, route_token: person.session_token })}>
             {t('explorer.openChat')}

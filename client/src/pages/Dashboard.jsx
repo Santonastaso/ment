@@ -75,19 +75,21 @@ function SprintEightTestPanel({ userId, lang }) {
   const chat = shared[0];
   const chatUrl = chat ? `/conversations?session=${chat.id}` : '/conversations';
 
-  return <section className="mx-auto mb-6 max-w-4xl rounded-[var(--panel-radius)] border border-[var(--border)] bg-[var(--card)] p-4" aria-label={labels.title}>
-    <h2 className="font-semibold">{labels.title}</h2>
-    <p className="mt-1 text-sm text-[var(--muted-foreground)]">{labels.intro}</p>
-    <div className="mt-3 flex flex-wrap gap-2">
-      {due && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to={chatUrl}>{labels.reflection}</Link>}
-      {!activeMeeting && sessions && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/explorer">{labels.invitation}</Link>}
-      {chat && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to={chatUrl}>{labels.chat}</Link>}
-      <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/groups">{labels.groups}</Link>
+  return <section className="mx-auto mb-6 max-w-4xl" aria-label={labels.title}><details className="tester-flows rounded-[var(--panel-radius)] border border-[var(--border)] bg-[var(--card)]">
+    <summary className="tester-flows-summary"><span className="font-semibold">{labels.title}</span><span className="tester-flows-hint">{due ? labels.reflection : labels.intro}</span></summary>
+    <div className="tester-flows-body">
+      <p className="text-sm text-[var(--muted-foreground)]">{labels.intro}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {due && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to={chatUrl}>{labels.reflection}</Link>}
+        {!activeMeeting && sessions && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/explorer">{labels.invitation}</Link>}
+        {chat && <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to={chatUrl}>{labels.chat}</Link>}
+        <Link className="inline-flex rounded-[var(--control-radius)] border border-[var(--border)] px-3 py-2 text-sm" to="/groups">{labels.groups}</Link>
+      </div>
+      {loadFailed && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{labels.loadFailed}</p>}
+      {activeMeeting && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{due ? labels.invitationBlocked : labels.waiting}</p>}
+      {chat && <p className="mt-1 text-sm text-[var(--muted-foreground)]">{labels.cleanup}</p>}
     </div>
-    {loadFailed && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{labels.loadFailed}</p>}
-    {activeMeeting && <p className="mt-3 text-sm text-[var(--muted-foreground)]">{due ? labels.invitationBlocked : labels.waiting}</p>}
-    {chat && <p className="mt-1 text-sm text-[var(--muted-foreground)]">{labels.cleanup}</p>}
-  </section>;
+  </details></section>;
 }
 
 export default function Dashboard() {
