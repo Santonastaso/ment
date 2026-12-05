@@ -132,8 +132,8 @@ function SessionLifecycleCard({ session, reflectionSession, onAccept, onDecline,
       </div>
       <div className="conversation-lifecycle-actions">
         {dueReflection ? <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
-          : session.status === 'pending' && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
-          : session.status === 'pending' && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
+          : session.status === 'pending' && !isExpired(session) && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
+          : session.status === 'pending' && !isExpired(session) && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
           : scheduled ? <><Button type="button" variant="ghost" size="sm" onClick={onSchedule}>{t(session.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>{session.scheduled_at && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('conversations.sendInvite')} />}</>
           : null}
       </div>
@@ -783,6 +783,7 @@ export default function Conversations() {
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession ? t('components.meeting.reflectionTitle') : selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
+                {peerHistoryAvailable && <Button type="button" variant="ghost" size="info" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
@@ -823,6 +824,7 @@ export default function Conversations() {
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
                   <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
                 </div>}
+                {itemSession.viewer_completed && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
                 {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
                     : <div className={cn('conversation-message', message.sender_id === user?.id ? 'is-mine' : 'is-theirs')}>
@@ -848,6 +850,10 @@ export default function Conversations() {
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
           </DialogHeader>
           <div className="conversation-overview-body">
+            <div className="conversation-overview-fact">
+              <p className="label-meta">{t('components.sessionRequest.requestTitle')}</p>
+              <p className="text-sm">{selected.title || '—'}</p>
+            </div>
             <div className="conversation-overview-fact conversation-overview-person">
               <p className="label-meta">{t('conversations.person')}</p>
               <div>

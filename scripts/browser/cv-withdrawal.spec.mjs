@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.mjs';
 
 test('CV withdrawal waits for cleanup and allows retry after a partial failure', async ({ page }) => {
-  await page.goto('/profile?tab=availability');
+  await page.goto('/profile?tab=data');
   await page.evaluate(async () => {
     const { default: api } = await import('/src/api/index.js');
     const { ApiError } = await import('/src/lib/apiError.mjs');
