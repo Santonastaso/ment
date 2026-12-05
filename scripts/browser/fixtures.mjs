@@ -287,7 +287,7 @@ export const test = base.extend({
           { user_id: 'another-peer', role: 'member' },
         ] },
         groupProfiles: { [peer.id]: peer, 'another-peer': { id: 'another-peer', name: 'Another Member' } },
-        sessions: [1, 2].map(id => ({ id, status: 'scheduled', scheduled_at: '2026-01-01T12:00:00Z', title: `Meeting ${id}`, mentor_id: `peer-${id}`, mentee_id: user.id, mentor: { id: `peer-${id}`, name: `Peer ${id}` }, mentee: user, conversation_archived: false })),
+        sessions: JSON.parse(sessionStorage.getItem('ment.fixture.sessions') || 'null') || [1, 2].map(id => ({ id, status: 'scheduled', scheduled_at: '2026-01-01T12:00:00Z', title: `Meeting ${id}`, mentor_id: `peer-${id}`, mentee_id: user.id, mentor: { id: `peer-${id}`, name: `Peer ${id}` }, mentee: user, conversation_archived: false })),
       };
     }, { user, peer });
     let reactImport;

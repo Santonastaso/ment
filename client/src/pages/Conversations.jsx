@@ -155,7 +155,7 @@ export default function Conversations() {
   const [groups, setGroups] = useState([]);
   const requestedSession = sessionToken ? sessions.find(session => session.route_token === sessionToken) : sessions.find(session => session.id === querySessionId);
   const selectedConversationSessions = peerConversationSessions(sessions, requestedSession, user?.id);
-  const selectedId = selectedConversationSessions[0]?.id || requestedSession?.id || querySessionId;
+  const selectedId = selectedConversationSessions[0]?.id || requestedSession?.id || null;
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [railMenu, setRailMenu] = useState(null);
@@ -376,7 +376,9 @@ export default function Conversations() {
           if (queryGroupId && currentGroup.route_token && !params.has('filter')) navigate(groupPath(currentGroup), { replace: true });
           return;
         }
-        if (params.has('filter') || sessionToken || groupToken) return;
+        // An explicit link may point to a conversation the viewer removed. Do
+        // not silently open a different person's thread in its place.
+        if (params.has('filter') || sessionToken || groupToken || params.has('session') || params.has('group')) return;
         if (nextSessions[0]) navigate(sessionPath(nextSessions[0]), { replace: true });
         else if (nextGroups[0]) navigate(groupPath(nextGroups[0]), { replace: true });
         else if (selectedId || selectedGroupId) setParams({}, { replace: true });
