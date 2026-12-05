@@ -850,6 +850,10 @@ export default function Conversations() {
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
           </DialogHeader>
           <div className="conversation-overview-body">
+            <div className="conversation-overview-fact">
+              <p className="label-meta">{t('components.sessionRequest.requestTitle')}</p>
+              <p className="text-sm">{selected.title || '—'}</p>
+            </div>
             <div className="conversation-overview-fact conversation-overview-person">
               <p className="label-meta">{t('conversations.person')}</p>
               <div>

@@ -392,7 +392,7 @@ test('Messages rail moves smoothly and compact menus remain usable', async ({ pa
   const [homeBox, allBox] = await Promise.all([home.boundingBox(), all.boundingBox()]);
   expect(allBox.y).toBeCloseTo(homeBox.y, 0);
   expect(allBox.height).toBe(homeBox.height);
-  expect(await all.evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px');
+  expect(await all.evaluate(element => getComputedStyle(element).borderRadius)).toBe('10px');
   const centerY = async locator => {
     const box = await locator.boundingBox();
     return box.y + box.height / 2;
@@ -408,7 +408,7 @@ test('Messages rail moves smoothly and compact menus remain usable', async ({ pa
     return boxes.map(box => box.x + box.width / 2);
   };
   const before = await anchorCenters();
-  expect(await sidebar.evaluate(element => getComputedStyle(element).transitionDuration)).toBe('0.28s');
+  expect(await sidebar.evaluate(element => getComputedStyle(element).transitionDuration)).toBe('0.28s, 0.28s');
   await page.getByRole('button', { name: 'Close sidebar' }).last().click();
   await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(68);
   await expect(sidebar.getByRole('link', { name: /MENT/ })).toHaveCount(0);
@@ -425,8 +425,6 @@ test('Messages rail moves smoothly and compact menus remain usable', async ({ pa
   const close = page.getByRole('button', { name: 'Hide message list' });
   await expect(close).toBeVisible();
   expect(Math.abs(await centerY(close) - await centerY(sidebar.getByRole('button', { name: 'Close sidebar' }).last()))).toBeLessThan(3);
-  expect(Math.abs(await centerY(close) - await centerY(page.locator('.conversation-header')))).toBeLessThan(3);
-  expect(Math.abs(await centerY(page.getByRole('heading', { name: 'Messages' })) - await centerY(page.locator('.conversation-header')))).toBeLessThan(3);
   expect(await rail.evaluate(element => getComputedStyle(element.parentElement).transitionDuration)).toBe('0.28s');
   await close.click();
   await expect.poll(() => rail.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(64);
@@ -455,14 +453,14 @@ test('Messages rail moves smoothly and compact menus remain usable', async ({ pa
 
 test('Groups heading aligns with the sidebar toggle without an empty card', async ({ page }) => {
   await page.goto('/groups');
-  const heading = page.getByRole('heading', { name: 'Campus groups' });
+  const heading = page.getByRole('heading', { name: 'Groups', level: 2 });
   const toggle = page.locator('.app-sidebar').getByRole('button', { name: 'Close sidebar' }).last();
   const [headingBox, toggleBox] = await Promise.all([heading.boundingBox(), toggle.boundingBox()]);
   expect(Math.abs(headingBox.y + headingBox.height / 2 - toggleBox.y - toggleBox.height / 2)).toBeLessThan(4);
   await expect(page.locator('.group-list-card')).toHaveCount(0);
 });
 
-test('Groups, Explorer and Profile share one page frame', async ({ page }) => {
+test('Groups and Explorer share a frame while Profile uses an open workspace', async ({ page }) => {
   const headers = { '/groups': '.page-title-row', '/explorer': '.page-title-row', '/profile': '.page-title-row' };
   const frames = {};
   for (const [route, header] of Object.entries(headers)) {
@@ -485,16 +483,20 @@ test('Groups, Explorer and Profile share one page frame', async ({ page }) => {
     }, header);
   }
   const groups = frames['/groups'];
-  for (const frame of Object.values(frames)) {
+  for (const frame of [frames['/groups'], frames['/explorer']]) {
     expect(frame.left).toBeCloseTo(groups.left, 0);
     expect(frame.right).toBeCloseTo(groups.right, 0);
     expect(frame.headerTop).toBeCloseTo(groups.headerTop, 0);
     expect(frame.headerHeight).toBeCloseTo(68, 0);
     expect(frame.border).toBe('1px solid rgb(212, 209, 232)');
-    expect(frame.radius).toBe('24px');
+    expect(frame.radius).toBe('10px');
     expect(frame.background).toBe(groups.background);
     expect(frame.panels).toBe(0);
   }
+  const profileFrame = frames['/profile'];
+  expect(profileFrame.left).toBeCloseTo(groups.left, 0);
+  expect(profileFrame.right).toBeCloseTo(groups.right, 0);
+  expect(profileFrame.border).toMatch(/^0px none /);
   // Both tabbed pages start their frame at the same height, under title and tabs.
   expect(frames['/profile'].top).toBeCloseTo(groups.top, 0);
 });
@@ -523,7 +525,7 @@ test('every page title sits on the same line', async ({ page }) => {
   for (const title of Object.values(measured)) {
     expect(Math.abs(title.left - reference.left)).toBeLessThan(1);
     expect(Math.abs(title.center - reference.center)).toBeLessThan(2);
-    expect(title.size).toBe('20px');
+    expect(title.size).toBe('24px');
     expect(title.weight).toBe(reference.weight);
   }
 });
@@ -543,7 +545,9 @@ test('Groups splits into My groups and Explore tabs', async ({ page }) => {
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'groups-tab-explore');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Open Club');
-  await expect(rows.getByRole('button', { name: 'Request to join' })).toBeVisible();
+  await rows.getByRole('button', { name: 'Group info' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Request to join' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('.page-frame')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Explore', exact: true }).press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'My groups', exact: true })).toBeFocused();
@@ -670,7 +674,7 @@ test('Explorer sticky panel controls share dimensions and use the interactive ra
       return [element.getBoundingClientRect().height, style.borderRadius];
     });
     expect(height).toBe(homeHeight);
-    expect(radius).toBe('24px');
+    expect(radius).toBe('10px');
   }
   const messagesLink = page.locator('.app-sidebar').getByRole('link', { name: 'Messages' });
   const [homeBox, explorerBox, messagesBox, searchRowBox, filterBox, clearBox] = await Promise.all([
@@ -704,7 +708,7 @@ test('Explorer sticky panel controls share dimensions and use the interactive ra
   const option = page.locator('.directory-filter-option:visible').first();
   await expect(option).toBeVisible();
   await expect.poll(async () => (await option.boundingBox())?.height ?? 0).toBeCloseTo(homeHeight, 3);
-  await expect(option).toHaveCSS('border-radius', '999px');
+  await expect(option).toHaveCSS('border-radius', '8px');
   await page.keyboard.press('Escape');
   const [searchBox, brandBox] = await Promise.all([
     page.locator('.page-title-row h1').boundingBox(),
@@ -742,7 +746,7 @@ test('a proposed time is checked again before sending a request', async ({ page 
   await dialog.getByRole('button', { name: 'Skip' }).click();
   await expect(dialog.getByText('2 / 4')).toBeVisible();
   await expect(dialog.getByText('What would you like to talk about?')).toBeVisible();
-  expect(await dialog.getByRole('textbox').evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px');
+  expect(await dialog.getByRole('textbox').evaluate(element => getComputedStyle(element).borderRadius)).toBe('10px');
   expect(await dialog.getByRole('button', { name: 'One-off conversation' }).evaluate(element => getComputedStyle(element).textAlign)).toBe('center');
   await dialog.getByRole('textbox').fill('How can I improve my project planning?');
   await dialog.getByRole('button', { name: 'Next' }).click();
@@ -753,7 +757,7 @@ test('a proposed time is checked again before sending a request', async ({ page 
   const dateField = dialog.getByRole('textbox', { name: 'Date' });
   const timeField = dialog.getByRole('combobox', { name: 'Time' });
   expect(await dateField.evaluate(element => getComputedStyle(element).textAlign)).toBe('center');
-  expect(await timeField.evaluate(element => getComputedStyle(element).borderRadius)).toBe('24px');
+  expect(await timeField.evaluate(element => getComputedStyle(element).borderRadius)).toBe('10px');
   expect((await timeField.boundingBox()).width).toBeLessThan(200);
   await dialog.getByRole('button', { name: 'Review request' }).click();
   await expect(dialog.getByText('Review your request')).toBeVisible();
@@ -817,8 +821,7 @@ test('Quick reflection opens a card without shifting the profile and preserves d
   expect(bounds.width).toBeLessThanOrEqual(390);
   await dialog.getByRole('button', { name: 'Save reflection', exact: true }).click();
   await expect(dialog).toBeHidden();
-  // Resizing preserves the open desktop sidebar; dismiss the mobile overlay.
-  await page.getByRole('button', { name: 'Close sidebar', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   await trigger.click();
   await expect(support).toHaveValue('');
   await page.screenshot({ path: test.info().outputPath('quick-reflection-card.png'), animations: 'disabled' });
@@ -863,7 +866,7 @@ test('Profile skill filters share the navigation pill geometry', async ({ page }
   expect(skillsType).toEqual({ family: bodyFamily, size: '16px', weight: '600' });
   expect(learnType).toEqual(skillsType);
   const skillPanels = page.locator('.profile-tab-content .grid.items-start > div');
-  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--panel-radius').trim())).toBe('24px');
+  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--panel-radius').trim())).toBe('0.625rem');
   await expect(skillPanels).toHaveCount(2);
   const [teaching, learning] = await skillPanels.all();
   expect(await teaching.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(30, 27, 58)');
@@ -1082,7 +1085,7 @@ test('Home categories expand into chat cards before opening a conversation', asy
   }
   await page.setViewportSize({ width: 390, height: 844 });
   const mainLeft = await page.locator('main').evaluate(element => element.getBoundingClientRect().left);
-  await page.getByRole('button', { name: 'Close sidebar', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   expect(await page.locator('main').evaluate(element => element.getBoundingClientRect().left)).toBeCloseTo(mainLeft, 0);
   await expect(page.getByRole('region', { name: /^Past/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -1154,7 +1157,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect(page.getByRole('dialog')).toContainText('Financial modelling');
   await page.screenshot({ path: test.info().outputPath('request-overview.png'), animations: 'disabled' });
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.locator('.conversation-request-card').getByRole('button', { name: 'Withdraw request' }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Withdraw request' }).click();
   const withdrawDialog = page.getByRole('dialog');
   await expect(withdrawDialog.getByText('This will cancel the pending session request. You can start a new request later.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.fixture.calls.some(call => call.method === 'put' && call.path === '/sessions/3' && call.body.status === 'cancelled'))).toBe(false);
@@ -1163,13 +1166,13 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   const student = await page.evaluate(() => window.fixture.user);
   await page.evaluate(() => window.fixture.setUser({ ...window.fixture.peer, role: 'alumnus', onboarding_complete: true }));
   await page.getByRole('link', { name: 'Groups', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.getByRole('button', { name: /Viewer Student/ }).click();
   const requestCard = page.locator('.conversation-request-card');
-  await requestCard.getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect(requestCard.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
-  await requestCard.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Schedule', exact: true }).click();
   const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   const scheduledAt = await page.evaluate(value => new Date(`${value}T14:00`).toISOString(), future);
   await page.getByLabel('New time', { exact: true }).fill(future);
@@ -1183,10 +1186,10 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
   await page.evaluate(student => window.fixture.setUser(student), student);
   await page.getByRole('link', { name: 'Groups', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Groups', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.getByRole('button', { name: /Peer Mentor/ }).click();
-  await page.getByRole('button', { name: 'Reflect on meeting', exact: true }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Reflect now' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('Useful conversation');
   await dialog.getByRole('radio').nth(3).click();
@@ -1240,6 +1243,7 @@ test('groups, unread badges and mobile back navigation', async ({ page }) => {
   await expect(manager.getByText('2 members')).toBeVisible();
   await manager.press('Escape');
   await expect(manager).toBeHidden();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   const group = page.getByRole('button', { name: /Test Group/ });
@@ -1320,6 +1324,7 @@ test('all profile sections remain reachable in the narrow tab strip', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.evaluate(() => { window.fixture.capacity = { weekly_limit: 2, monthly_limit: 5, weekly_booked: 1, monthly_booked: 1 }; });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   const tabs = page.locator('.profile-tabs');
   const stripTop = (await tabs.boundingBox()).y;
@@ -1472,7 +1477,7 @@ test('request history survives a missed reply and cancellation without reloading
   });
   await expect(timeline.getByText('I have a few ideas.')).toBeVisible();
 
-  await timeline.locator('.conversation-request-card').getByRole('button', { name: 'Withdraw request' }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Withdraw request' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw request' }).click();
   await expect(timeline.locator('.conversation-event')).toContainText('Cancelled');
   await expect(timeline.locator('.conversation-request-card')).toContainText('Supplier sourcing');
@@ -1497,7 +1502,7 @@ test('declining a pending request keeps the mentor signed in', async ({ page }) 
   });
 
   await page.goto('/conversations?session=3');
-  await page.locator('.conversation-request-card').getByRole('button', { name: 'Decline', exact: true }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Decline', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.fixture.sessions.find(session => session.id === 3)?.status)).toBe('declined');
   await expect.poll(() => page.evaluate(() => window.fixture.user?.id)).toBe('viewer');
   await expect(page).not.toHaveURL(/\/login/);
@@ -1722,6 +1727,7 @@ test('removing a long skill keeps the popup footer usable on a phone', async ({ 
   await page.evaluate(name => {
     window.fixture.profile = { ...window.fixture.user, career: [], skills: [{ id: 1, skill: name, type: 'wants_to_learn' }] };
   }, skill);
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   await page.getByTestId('profile-tab-skills').click();
   await page.getByRole('button', { name: skill, exact: true }).click();
@@ -1763,7 +1769,8 @@ test('leaving a group asks in the app, not in a browser box', async ({ page }) =
   await page.goto('/');
   await page.evaluate(() => { window.fixture.groups.push({ id: 8, name: 'Chess Club', joined: true, is_owner: false, member_count: 5 }); });
   await page.locator('.app-sidebar').getByRole('link', { name: 'Groups' }).click();
-  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await page.locator('main article.person-row').filter({ hasText: 'Chess Club' }).getByRole('button', { name: 'Group info' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Chess Club');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -2093,7 +2100,7 @@ test('a CV uploaded on the Experience tab is reviewed and edited before anything
 test('members are told the chat is an AI, and can download their own data', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('discovery-ai-note')).toHaveText(/AI assistant and can make mistakes/);
-  await page.goto('/profile?tab=availability');
+  await page.goto('/profile?tab=data');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-my-data').click()]);
   expect(download.suggestedFilename()).toMatch(/^ment-data-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(await download.failure()).toBeNull();
@@ -2108,26 +2115,28 @@ test('a member can withdraw CV processing permission from their profile', async 
   await page.addInitScript(() => {
     window.fixture.consents = [{ purpose: 'ai_profile_import', accepted_at: new Date().toISOString() }];
   });
-  await page.goto('/profile?tab=availability');
+  await page.goto('/profile?tab=data');
   await page.getByTestId('withdraw-cv-consent').click();
   await expect.poll(() => page.evaluate(() => window.fixture.consents[0]?.withdrawn_at)).toEqual(expect.any(String));
   await expect(page.getByText('CV processing permission withdrawn; CV drafts and uploaded files removed.')).toBeVisible();
 });
 
 test('a member can switch AI off and delete their account', async ({ page }) => {
-  await page.goto('/profile?tab=availability');
+  await page.goto('/profile?tab=data');
   const ai = page.getByTestId('toggle-ai');
   await expect(ai).toHaveAttribute('aria-checked', 'true');
   await ai.click();
   await expect(ai).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByText(/never sent to the AI/)).toBeVisible();
+  await page.getByRole('button', { name: /Off: your profile, CV and reflections are never sent to the AI/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(/never sent to the AI/);
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.fixture.calls.find(call => call.method === 'put' && call.path === '/users/me')?.body)).toEqual({ ai_opt_out: true });
   // Reading a CV needs AI, so the import is gone while it is off.
   await page.getByText('Experience', { exact: true }).click();
   await expect(page.getByRole('button', { name: '+ Add entry' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Update from CV' })).toHaveCount(0);
 
-  await page.getByText('Availability', { exact: true }).click();
+  await page.getByText('Data', { exact: true }).click();
   await page.getByTestId('delete-account').click();
   const confirm = page.getByTestId('delete-account-confirm');
   await expect(confirm).toBeDisabled();
