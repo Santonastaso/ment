@@ -613,16 +613,15 @@ test('buttons and fields on a page share one height', async ({ page }) => {
     expect(heights.length).toBeGreaterThan(0);
     expect([...new Set(heights)], route).toEqual([40]);
   }
-  // A link to someone's profile is a button shaped like the action beside it;
-  // the main action is the filled one.
+  // The name opens the profile; the row keeps only one prominent action.
   await page.goto('/explorer');
-  const profile = page.locator('.directory-results .person-row-link').first();
-  const action = page.locator('.directory-results .person-row-actions > :last-child').first();
-  const look = locator => locator.evaluate(element => { const style = getComputedStyle(element); return [style.fontSize, style.fontWeight, element.getBoundingClientRect().height]; });
-  expect(await look(profile)).toEqual(await look(action));
+  const profile = page.locator('.directory-results .person-row-name').first();
+  const action = page.locator('.directory-results .person-row-actions > :first-child').first();
+  await expect(profile).toHaveAttribute('href', /\/profile\//);
+  await expect(page.locator('.directory-results .person-row').first().locator('.person-row-actions > *')).toHaveCount(1);
   const fill = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
   expect(await fill(action)).toBe('rgb(30, 27, 58)');
-  expect(await fill(profile)).toBe('rgb(255, 255, 255)');
+  expect(await fill(profile)).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('Profile tabs are underline tabs in the header row', async ({ page }) => {
@@ -650,10 +649,9 @@ test('quiet controls keep a visible edge and avatars share one style', async ({ 
   await page.goto('/explorer');
   await expect(page.locator('.directory-pagination')).toBeVisible();
   for (const control of [
-    page.locator('.directory-results .person-row-link').first(),
     page.locator('.directory-filter').first(),
     page.locator('.directory-search-panel input').first(),
-  ]) expect(await edge(control)).toBe('1px solid rgb(212, 209, 232)');
+  ]) expect(await edge(control)).toBe('1px solid rgb(139, 134, 168)');
   expect(await edge(page.getByRole('button', { name: 'Search', exact: true }))).toContain('rgba(0, 0, 0, 0)');
   // Initials sit on one of four brand tints, always in Ink, and the same
   // person keeps the same tint wherever they appear.
@@ -981,6 +979,8 @@ test('Messages shows chat skeleton rows until sessions and groups load', async (
     await expect(skeleton).toBeVisible();
     await expect(skeleton.locator('.conversation-list-skeleton-row')).toHaveCount(7);
     await expect(page.locator('.conversation-list-item')).toHaveCount(0);
+    await expect(page.locator('.conversation-thread-skeleton')).toHaveCount(0);
+    await expect(page.locator('.conversation-thread-pending')).toBeVisible();
     expect(await page.evaluate(() => window.fixture.skeletonShownAt - Math.min(...window.fixture.heldLoadStartedAt))).toBeLessThan(900);
   } finally {
     await page.evaluate(() => {
@@ -1040,10 +1040,10 @@ test('Explorer keeps existing rows steady while another page loads', async ({ pa
   await expect(page.locator('.directory-pagination')).toContainText('2/3');
 });
 
-test('Explorer profile links stay anchored when the neighboring action shrinks', async ({ page }) => {
+test('Explorer profile names stay anchored when the action shrinks', async ({ page }) => {
   await page.goto('/explorer');
   const actions = page.locator('.directory-results .person-row:not(.person-row-skeleton) .person-row-actions').first();
-  const profileLink = actions.locator('.person-row-link');
+  const profileLink = page.locator('.directory-results .person-row-name').first();
   const rightAction = actions.locator(':scope > :last-child');
   await expect(profileLink).toBeVisible();
   const profileBefore = await profileLink.boundingBox();

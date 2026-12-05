@@ -214,7 +214,7 @@ export default function Conversations() {
   activeThreadRef.current = threadKey;
   const pageLoading = loading;
   const threadLoading = !!threadKey && loadedThreadKey !== threadKey;
-  const showThreadSkeleton = loading || (!!threadKey && !loadedThreadKey);
+  const showThreadSkeleton = !!threadKey && (loading || !loadedThreadKey);
   const draft = drafts[threadKey] || '';
   const sending = !!sendingThreads[threadKey];
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -770,7 +770,9 @@ export default function Conversations() {
       </aside>
 
       <div className="conversation-thread" aria-busy={loading || threadLoading}>
-        {showThreadSkeleton && !selected && !selectedGroup ? (
+        {loading && !threadKey ? (
+          <div className="conversation-thread-pending" role="status" aria-label={t('common.loading')} />
+        ) : showThreadSkeleton && !selected && !selectedGroup ? (
           <div className="conversation-thread-skeleton" role="status" aria-label={t('common.loading')}>
             <Skeleton className="h-16 w-full rounded-[var(--panel-radius)]" />
             <div className="conversation-thread-skeleton-message"><Skeleton className="h-24 w-2/3 rounded-[var(--panel-radius)]" /><Skeleton className="h-16 w-1/2 self-end rounded-[var(--panel-radius)]" /></div>
