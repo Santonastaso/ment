@@ -303,6 +303,21 @@ test('Eva sees the student tester flows for her existing alumni conversation', a
   await expect(flows.getByRole('link', { name: 'Create and manage a group' })).toBeVisible();
 });
 
+test('a removed conversation link never opens another person\'s thread', async ({ page }) => {
+  await page.goto('/groups');
+  await page.evaluate(() => {
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions.filter(session => session.id !== 1)));
+  });
+  await page.goto('/conversations?session=1');
+  await expect(page).toHaveURL(/\/conversations\?session=1$/);
+  await expect(page.getByText('Choose a conversation')).toBeVisible();
+  await expect(page.locator('.conversation-header')).toHaveCount(0);
+  await page.goto('/conversations?session=not-a-session');
+  await expect(page).toHaveURL(/\/conversations\?session=not-a-session$/);
+  await expect(page.getByText('Choose a conversation')).toBeVisible();
+  await expect(page.locator('.conversation-header')).toHaveCount(0);
+});
+
 test('Home lets a member start a search without choosing their own role', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('What best describes you?')).toHaveCount(0);
