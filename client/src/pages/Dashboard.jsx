@@ -9,6 +9,7 @@ import DiscoveryFlow from '../components/discovery/DiscoveryFlow.jsx';
 const testers = new Map([
   ['29ca4fa4-fa60-4693-b100-1910efd45f09', '04c047eb-aa6c-43f4-bc54-c18e84e2f88e'],
   ['04c047eb-aa6c-43f4-bc54-c18e84e2f88e', '29ca4fa4-fa60-4693-b100-1910efd45f09'],
+  ['26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3', '29ca4fa4-fa60-4693-b100-1910efd45f09'],
 ]);
 
 const copy = {
