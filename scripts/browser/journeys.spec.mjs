@@ -250,27 +250,33 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   const peerThread = page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' });
   await expect(peerThread.getByTestId('conversation-reflection-badge')).toHaveText('Reflect on meeting');
   await expect(page.getByTestId('meeting-completion-banner')).toHaveCount(0);
-  await expect(page.locator('.conversation-header-actions').getByRole('button')).toHaveCount(1);
+  const headerActions = page.locator('.conversation-header-actions');
+  await expect(headerActions.getByRole('button', { name: 'Request overview' })).toBeVisible();
+  await headerActions.getByRole('button', { name: 'Delete conversation' }).click();
+  const headerDeleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
+  await expect(headerDeleteDialog).toBeVisible();
+  await headerDeleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
-  await earlierRequest.getByRole('button', { name: 'Reflect on meeting', exact: true }).click();
+  await expect(earlierRequest).toBeVisible();
+  await page.getByRole('button', { name: 'Reflect now' }).click();
   await expect(page.getByRole('dialog')).toContainText('What is one thing you will do differently based on this conversation?');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Request overview' }).click();
   const overview = page.getByRole('dialog');
   await expect(overview.getByRole('link', { name: 'View profile' })).toBeVisible();
-  await expect(overview.getByRole('button', { name: 'Remove from inbox' })).toBeVisible();
-  await expect(overview.getByRole('button', { name: 'Delete from inbox' })).toBeVisible();
-  await overview.getByRole('button', { name: 'Delete from inbox' }).click();
+  await expect(overview.getByRole('button', { name: 'Archive' })).toBeVisible();
+  await expect(overview.getByRole('button', { name: 'Delete conversation' })).toBeVisible();
+  await overview.getByRole('button', { name: 'Delete conversation' }).click();
   const deleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await overview.getByRole('button', { name: 'Remove from inbox' }).click();
+  await overview.getByRole('button', { name: 'Archive' }).click();
   await expect(page).toHaveURL(/filter=archived/);
   await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' })).toBeVisible();
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
   await page.getByRole('button', { name: 'Request overview' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Return to inbox' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
 });
 
 test('Home greeting stays static', async ({ page }) => {
