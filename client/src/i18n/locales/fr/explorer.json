@@ -15,6 +15,8 @@
   "explorer.filterProgram": "Programme",
   "explorer.filterCohort": "Promotion",
   "explorer.filterLocation": "Lieu",
+  "explorer.moreFilters": "Plus de filtres",
+  "explorer.fewerFilters": "Moins de filtres",
   "explorer.filterLanguage": "Langues",
   "explorer.allPrograms": "Tous les programmes",
   "explorer.allCohorts": "Toutes les promotions",

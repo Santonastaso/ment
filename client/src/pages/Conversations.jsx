@@ -159,6 +159,7 @@ export default function Conversations() {
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [railMenu, setRailMenu] = useState(null);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const railRef = useRef(null);
   const filter = FILTERS.some(option => option.key === params.get('filter')) ? params.get('filter') : 'all';
   // A thread opened by its own link lives in the path, so leaving it means going
@@ -653,6 +654,8 @@ export default function Conversations() {
       ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || String(a.id).localeCompare(String(b.id)))
     : messages.filter(message => message.kind !== 'request');
   const dayFormatter = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const primaryFilters = ['all', 'needs'];
+  const visibleFilters = FILTERS.filter(option => primaryFilters.includes(option.key) || showMoreFilters || option.key === filter);
 
   return (
     <section className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection', railCollapsed && 'is-list-collapsed')}>
@@ -665,11 +668,11 @@ export default function Conversations() {
         <div className={cn('conversation-list-content', railMenu && `menu-${railMenu}`)}>
         {pageLoading ? (
           <div className="conversation-filters conversation-filters-skeleton" aria-hidden="true">
-            {FILTERS.map(option => <Skeleton key={option.key} className="h-10 rounded-full" />)}
+            {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-10 rounded-full" />)}
           </div>
         ) : (conversationList.length > 0 || groups.length > 0) && (
           <div id="conversation-list-filters" className="conversation-filters" role="group" aria-label={t('conversations.filter.label')}>
-            {FILTERS.map(option => {
+            {visibleFilters.map(option => {
               const count = option.key === 'all'
                 ? conversationList.filter(session => option.match(rowState(session), session)).length + groups.length
                 : option.key === 'groups'
@@ -689,6 +692,9 @@ export default function Conversations() {
                 </Button>
               );
             })}
+            <Button type="button" variant="ghost" size="sm" className="filter-control conversation-more-filter" aria-expanded={showMoreFilters} onClick={() => setShowMoreFilters(current => !current)}>
+              {t(showMoreFilters ? 'conversations.filter.less' : 'conversations.filter.more')}
+            </Button>
           </div>
         )}
         <div id="conversation-list-chats" className="conversation-list-scroll" aria-busy={pageLoading}>

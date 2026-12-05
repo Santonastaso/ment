@@ -38,6 +38,8 @@
   "conversations.status.cancelled": "Cancelled",
   "conversations.status.expired": "Expired",
   "conversations.filter.label": "Filter conversations",
+  "conversations.filter.more": "More filters",
+  "conversations.filter.less": "Fewer filters",
   "conversations.filter.all": "All",
   "conversations.filter.needsYou": "Needs you",
   "conversations.filter.waiting": "Waiting",

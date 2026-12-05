@@ -15,6 +15,8 @@
   "explorer.filterProgram": "Program",
   "explorer.filterCohort": "Class of",
   "explorer.filterLocation": "Location",
+  "explorer.moreFilters": "More filters",
+  "explorer.fewerFilters": "Fewer filters",
   "explorer.filterLanguage": "Languages",
   "explorer.allPrograms": "All programs",
   "explorer.allCohorts": "All years",
