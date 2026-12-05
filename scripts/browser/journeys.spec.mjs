@@ -289,6 +289,20 @@ test('Home greeting stays static', async ({ page }) => {
   await expect(greeting.locator('span')).toHaveCount(0);
 });
 
+test('Eva sees the student tester flows for her existing alumni conversation', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const evaId = '26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3';
+    const francescoId = '29ca4fa4-fa60-4693-b100-1910efd45f09';
+    window.fixture.sessions = [{ ...window.fixture.sessions[0], id: 80, mentor_id: francescoId, mentee_id: evaId, status: 'cancelled' }];
+    window.fixture.setUser({ ...window.fixture.user, id: evaId, role: 'student' });
+  });
+  const flows = page.getByRole('region', { name: 'Sprint 8 test flows' });
+  await expect(flows.getByRole('link', { name: 'Send a new invitation' })).toBeVisible();
+  await expect(flows.getByRole('link', { name: 'Open shared chat' })).toHaveAttribute('href', '/conversations?session=80');
+  await expect(flows.getByRole('link', { name: 'Create and manage a group' })).toBeVisible();
+});
+
 test('Home lets a member start a search without choosing their own role', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('What best describes you?')).toHaveCount(0);
