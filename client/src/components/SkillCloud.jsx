@@ -21,11 +21,6 @@ function sizeEm(count, max) {
   return (1 + 1.6 * (count / max) ** 0.6).toFixed(3);
 }
 
-// Untouched skills sit back rather than being flagged as missing.
-function opacityFor(count, max) {
-  return (0.62 + 0.38 * Math.sqrt(count / max)).toFixed(3);
-}
-
 // Alternating around the centre puts the biggest words in the middle of the
 // wrapped block, so it reads as a mass instead of a descending list.
 function centreOrder(items) {
@@ -116,7 +111,6 @@ export default function SkillCloud({ skillProgress = [], isOwnProfile, onDeleteS
                 className={`skill-cloud-word ${entry.type === 'wants_to_learn' ? 'is-growing' : ''}`}
                 style={{
                   fontSize: `${sizeEm(entry.session_count, max)}em`,
-                  opacity: opacityFor(entry.session_count, max),
                 }}
               >
                 {entry.skill}

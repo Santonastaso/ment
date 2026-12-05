@@ -262,7 +262,6 @@ function PersonCard({ person, onRequest }) {
       </span>
 
       <span className="person-row-actions">
-        <ButtonLink size="sm" variant="ghost" className="person-row-link" to={`/profile/${person.id}`}>{t('explorer.viewProfile')}</ButtonLink>
         {person.session_id ? (
           <ButtonLink size="sm" to={sessionPath({ id: person.session_id, route_token: person.session_token })}>
             {t('explorer.openChat')}
