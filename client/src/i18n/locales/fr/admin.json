@@ -34,7 +34,7 @@
   "admin.kpis.desc": "Indicateurs en temps réel des connexions entre pairs dans votre école.",
   "admin.directoryHealth.title": "Protection de l'annuaire",
   "admin.directoryHealth.description": "Activité agrégée de l'annuaire sur les dernières 24 heures. Aucun membre, terme de recherche ou profil consulté n'est affiché.",
-  "admin.directoryHealth.requests": "Demandes dans l'annuaire",
+  "admin.directoryHealth.requests": "Demandes de consultation des membres",
   "admin.directoryHealth.blocks": "Blocages par limite de débit",
   "admin.directoryHealth.restrictions": "Restrictions temporaires",
   "admin.directoryHealth.unavailable": "Les données de protection de l'annuaire ne sont pas encore disponibles. Appliquez la dernière migration de base de données puis actualisez.",

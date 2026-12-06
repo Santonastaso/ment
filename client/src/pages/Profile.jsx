@@ -217,8 +217,8 @@ export default function Profile() {
             setCapacityError(t('components.sessionRequest.errorGeneric'));
           }
         }
-      } catch {
-        setLoadError(true);
+      } catch (requestError) {
+        setLoadError(requestError?.response?.status === 429 ? 'rate_limited' : 'load');
       } finally {
         setLoading(false);
       }
@@ -537,7 +537,7 @@ export default function Profile() {
     );
   }
 
-  if (loadError || !profile) return <PageShell><p role="alert">{t('profile.error.load')}</p><Button onClick={() => setLoadAttempt(value => value + 1)}>{t('explorer.retry')}</Button></PageShell>;
+  if (loadError || !profile) return <PageShell><p role="alert">{t(loadError === 'rate_limited' ? 'profile.error.lookupLimit' : 'profile.error.load')}</p><Button onClick={() => setLoadAttempt(value => value + 1)}>{t('explorer.retry')}</Button></PageShell>;
 
   const skills = profile.skills || [];
   const teachSkills = skills.filter(s => s.type === 'can_teach');
@@ -597,7 +597,7 @@ export default function Profile() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <h2 className="text-title font-semibold tracking-[-0.02em]">{profile.name}</h2>
+                <h2 className="profile-identity-name">{profile.name}</h2>
                 <div className="profile-identity-meta mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {editing ? null : (
                     <>
@@ -629,9 +629,14 @@ export default function Profile() {
               ) : (
                 <Button data-testid="request-session" onClick={() => setShowModal(true)}>{t('profile.btn.requestSession')}</Button>
               )}
-              {!editing && (headlineSummary || profile.bio) && <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('about')} aria-label={profile.name} title={profile.name}><Info aria-hidden="true" /></Button>}
             </div>
           </div>
+          {!editing && (profile.bio || headlineSummary) && (
+            <section className="profile-about" aria-label={t('profile.about.title')}>
+              <h3>{t('profile.about.title')}</h3>
+              <p>{profile.bio || headlineSummary}</p>
+            </section>
+          )}
           {!isOwnProfile && profile.mentorship_available === false && (
             <p className="mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium border-[var(--border)] bg-[var(--status-waiting-bg)] text-[var(--status-waiting-fg)]">
               {profile.mentorship_unavailable_until && new Date(profile.mentorship_unavailable_until) > new Date()
@@ -1015,8 +1020,8 @@ export default function Profile() {
       <Dialog open={profileInfo !== null} onOpenChange={open => { if (!open) setProfileInfo(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profileInfo === 'notifications' ? t('profile.notifyEmail.title') : profileInfo === 'data' ? t('profile.data.title') : profileInfo === 'ai' ? t('profile.ai.title') : profileInfo === 'delete' ? t('profile.delete.title') : profile.name}</DialogTitle>
-            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : profileInfo === 'notifications' ? t('profile.notifyEmail.help') : profileInfo === 'data' ? t('profile.data.help') : profileInfo === 'ai' ? `${t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} ${t('profile.ai.cvConsentHelp')}` : profileInfo === 'delete' ? t('profile.delete.help') : (profile.bio || headlineSummary)}</DialogDescription>
+            <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profileInfo === 'notifications' ? t('profile.notifyEmail.title') : profileInfo === 'data' ? t('profile.data.title') : profileInfo === 'ai' ? t('profile.ai.title') : t('profile.delete.title')}</DialogTitle>
+            <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : profileInfo === 'notifications' ? t('profile.notifyEmail.help') : profileInfo === 'data' ? t('profile.data.help') : profileInfo === 'ai' ? `${t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} ${t('profile.ai.cvConsentHelp')}` : t('profile.delete.help')}</DialogDescription>
           </DialogHeader>
         </DialogContent>
       </Dialog>
