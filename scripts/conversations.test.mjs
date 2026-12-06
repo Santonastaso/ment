@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../client/src/lib/conversations.mjs';
+import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../client/src/lib/conversations.mjs';
 
 const now = Date.parse('2026-10-01T12:00:00Z');
 test('Home and Messages use identical request and meeting states', () => {
@@ -9,8 +9,29 @@ test('Home and Messages use identical request and meeting states', () => {
   assert.equal(conversationState({ status: 'pending', request_expires_at: '2026-09-30' }, now), 'closed');
   assert.equal(conversationState({ status: 'scheduled', scheduled_at: '2026-10-02' }, now), 'scheduled');
   assert.equal(conversationState({ status: 'scheduled', scheduled_at: '2026-09-30' }, now), 'needs');
-  assert.equal(conversationState({ status: 'scheduled', viewer_completed: true }, now), 'past');
+  assert.equal(conversationState({ status: 'scheduled', viewer_completed: true }, now), 'waiting');
   assert.ok(CONVERSATION_FILTERS.find(f => f.key === 'past').match('closed'));
+});
+
+test('one participant-facing journey determines the next step for both people', () => {
+  const pending = { status: 'pending', request_expires_at: '2026-10-04T00:00:00Z' };
+  const cases = [
+    [{ ...pending, isMentor: true }, 'request_received', 'needs', 1],
+    [{ ...pending, isMentor: false }, 'request_sent', 'waiting', 1],
+    [{ status: 'scheduled', scheduled_at: null }, 'agree_time', 'needs', 2],
+    [{ status: 'scheduled', scheduled_at: '2026-10-02' }, 'meeting_set', 'scheduled', 3],
+    [{ status: 'scheduled', scheduled_at: '2026-09-30' }, 'reflect', 'needs', 4],
+    [{ status: 'scheduled', scheduled_at: '2026-09-30', viewer_completed: true }, 'waiting_for_other_reflection', 'waiting', 4],
+    [{ status: 'completed', viewer_completed: true }, 'complete', 'past', 4],
+    [{ status: 'completed', viewer_completed: false }, 'reflect', 'needs', 4],
+    [{ status: 'cancelled' }, 'cancelled', 'closed', null],
+    [{ ...pending, request_expires_at: '2026-09-30' }, 'expired', 'closed', null],
+  ];
+  for (const [session, stage, bucket, step] of cases) {
+    assert.equal(sessionJourney(session, now), stage);
+    assert.equal(conversationState(session, now), bucket);
+    assert.equal(sessionJourneyStep(stage), step);
+  }
 });
 
 test('sending clears only the original thread draft and never newer typing', () => {
@@ -54,6 +75,7 @@ test('meeting feedback is private to the participant and completion is not re-st
   assert.equal(threadReflectionSession(thread, thread[0], 'viewer', now)?.id, 1);
   assert.deepEqual(meetingFeedback(meeting, ' Useful ', 4), { status: 'completed', mentor_reflection: 'Useful', mentor_rating: 4 });
   assert.deepEqual(meetingFeedback({ ...meeting, isMentor: false, viewer_completed: true }, '', null), { reflection: null, mentee_rating: null });
+  assert.deepEqual(meetingFeedback({ ...meeting, status: 'completed', isMentor: false, viewer_completed: false }, ' Next ', 5), { status: 'completed', reflection: 'Next', mentee_rating: 5 });
 });
 
 test('repeated mentoring sessions form one peer conversation', () => {

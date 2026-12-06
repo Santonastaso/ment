@@ -14,3 +14,9 @@ Source: [Feedback_After_Form_MVP, Sprint 9](https://docs.google.com/document/d/1
 | Delete chat reportedly fails; graph lacks shared-skill clusters | 3: Conversation lifecycle | Verify delete in the live inbox; provide opt-in synthetic graph data with at least five people per cluster, with cleanup. |
 
 Ship and merge the slices in order. Each PR must pass `npm run check`, relevant browser journeys, and GitHub CI before the next slice is based on `main`.
+
+## Delivery record
+
+- Slice 1 merged as [PR #112](https://github.com/Santonastaso/ment/pull/112). Guest routing, onboarding guidance, and the tester-only full-journey rehearsal passed browser and release checks.
+- Slice 2 merged as [PR #113](https://github.com/Santonastaso/ment/pull/113). Profile presentation, standard reflection dialog, and guarded member lookups passed database, browser, and release checks.
+- Slice 3 verifies actual inbox deletion, makes both participants' next meeting action explicit, rejects stale proposed times and conflicting no-show transitions, and adds reversible synthetic graph clusters. Its acceptance tests cover request, acceptance, scheduling, both reflections, cancellation, and cleanup.

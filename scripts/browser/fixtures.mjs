@@ -33,7 +33,12 @@ function fixtureApi(state, ApiError) {
   const dropped = () => new ApiError('TypeError: Failed to fetch', 500);
   const payload = session => {
     const latest = state.messages[`/sessions/${session.id}/messages`]?.at(-1);
+    const isMentor = session.mentor_id === state.user.id;
+    const isMentee = session.mentee_id === state.user.id;
     return { ...session, isMentor: session.mentor_id === state.user.id, isMentee: session.mentee_id === state.user.id,
+      viewer_completed: session.mentor_completed_at || session.mentee_completed_at
+        ? Boolean(isMentor ? session.mentor_completed_at : isMentee ? session.mentee_completed_at : false)
+        : session.viewer_completed,
       latest_message: latest?.body || null, latest_message_kind: latest?.kind || null };
   };
   const call = async (method, path, body, opts = {}) => {
@@ -53,7 +58,10 @@ function fixtureApi(state, ApiError) {
       if (path === '/users/me/capacity') return state.capacity || {};
       if (path === '/users/me/export') return { format: 'ment-export-1', profile: state.user, consents: state.consents || [] };
       if (path === '/reflections') return { entries: state.reflections || [], dueForCheckIn: !!state.reflectionDue, lastEntryDays: state.reflectionDue ? 4 : null };
-      if (path === '/sessions') return state.sessions.map(payload);
+      if (path === '/sessions') return state.sessions.filter(session => {
+        const peerId = session.mentor_id === state.user.id ? session.mentee_id : session.mentor_id;
+        return !(state.hiddenPeerIds?.[state.user.id] || []).includes(peerId);
+      }).map(payload);
       if (path === '/groups') return state.groups.map(group => ({ ...group, latest_message: state.messages[`/groups/${group.id}/messages`]?.at(-1)?.body || null }));
       if (path.startsWith('/directory?')) {
         // With a crowd configured, the fixture pages like the real directory.
@@ -203,7 +211,12 @@ function fixtureApi(state, ApiError) {
       if (path.startsWith('/discovery/threads')) return {};
       if (/^\/sessions\/\d+$/.test(path)) {
         const session = state.sessions.find(s => s.id === Number(path.split('/')[2]));
-        Object.assign(session, body, body.status === 'completed' ? { status: 'scheduled', viewer_completed: true } : {});
+        if (body.status === 'completed') {
+          const completedAt = new Date().toISOString();
+          Object.assign(session, body, { [session.mentor_id === state.user.id ? 'mentor_completed_at' : 'mentee_completed_at']: completedAt });
+          session.status = session.mentor_completed_at && session.mentee_completed_at ? 'completed' : 'scheduled';
+          delete session.viewer_completed;
+        } else Object.assign(session, body);
         if (body.status === 'cancelled' || body.status === 'declined') {
           const messagePath = `${path}/messages`;
           state.messages[messagePath] = [...(state.messages[messagePath] || []), {
@@ -213,6 +226,14 @@ function fixtureApi(state, ApiError) {
         }
         return payload(session);
       }
+    }
+    if (method === 'delete' && /^\/sessions\/\d+\/delete$/.test(path)) {
+      const session = state.sessions.find(item => item.id === Number(path.split('/')[2]));
+      if (!session || ![session.mentor_id, session.mentee_id].includes(state.user.id)) throw new ApiError('not_found', 404);
+      const peerId = session.mentor_id === state.user.id ? session.mentee_id : session.mentor_id;
+      state.hiddenPeerIds ||= {};
+      state.hiddenPeerIds[state.user.id] = [...new Set([...(state.hiddenPeerIds[state.user.id] || []), peerId])];
+      return { id: session.id, deleted: true };
     }
     // A small organisation for the admin screens, read only.
     if (method === 'get' && path.startsWith('/admin/')) {

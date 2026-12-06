@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -59,10 +59,15 @@ function statusLabel(session, t) {
 
 // Short enough to sit inline beside the name.
 function stateLabel(session, state, t, lang) {
+  const stage = sessionJourney(session);
+  if (stage === 'request_received') return t('conversations.journey.requestReceivedShort');
+  if (stage === 'request_sent') return t('conversations.journey.requestSentShort');
+  if (stage === 'agree_time') return t('conversations.journey.agreeTimeShort');
+  if (stage === 'reflect') return t('conversations.state.markComplete');
+  if (stage === 'waiting_for_other_reflection') return t('conversations.journey.waitingReflectionShort');
+  if (stage === 'complete') return t('conversations.journey.completeShort');
   if (state === 'needs') {
-    if (session.status === 'pending') return t('conversations.state.reply');
-    if (!session.scheduled_at) return t('conversations.state.confirmTime');
-    return t('conversations.state.markComplete');
+    return t('conversations.filter.needsYou');
   }
   if (state === 'waiting') return t('conversations.state.awaitingReply');
   if (state === 'scheduled') return formatDayTime(session.scheduled_at, lang);
@@ -73,15 +78,6 @@ function localDateTime(value) {
   if (!value) return '';
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
-function overviewDateTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(date).replace(',', ', ');
 }
 
 function chatDayKey(value) {
@@ -120,23 +116,60 @@ function sessionPreview(session, t) {
   return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
 }
 
-function SessionLifecycleCard({ session, reflectionSession, onAccept, onDecline, onWithdraw, onSchedule, onSaved, t, lang }) {
-  const dueReflection = reflectionSession?.id === session.id;
-  const scheduled = session.status === 'scheduled';
-  const scheduledLabel = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : t('conversations.state.confirmTime');
+function SessionLifecycleCard({ session, olderReflection, peerName, canRequestAgain, onAccept, onDecline, onWithdraw, onCancel, onSchedule, onNewRequest, onSaved, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
+  const stage = sessionJourney(session);
+  const step = sessionJourneyStep(stage);
+  const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
+  const proposedTimeIsFuture = !!session.scheduled_at && new Date(session.scheduled_at).getTime() > Date.now();
+  const titles = {
+    request_received: t('conversations.journey.requestReceivedTitle', { name: peerName }),
+    request_sent: t('conversations.journey.requestSentTitle', { name: peerName }),
+    agree_time: t('conversations.journey.agreeTimeTitle'),
+    meeting_set: t('conversations.journey.meetingSetTitle', { date: time }),
+    reflect: t(olderReflection ? 'conversations.journey.earlierReflectionTitle' : 'conversations.journey.reflectTitle'),
+    waiting_for_other_reflection: t('conversations.journey.waitingReflectionTitle'),
+    complete: t('conversations.journey.completeTitle'),
+  };
+  const descriptions = {
+    request_received: proposedTimeIsFuture
+      ? t('conversations.journey.requestReceivedWithTime', { date: time })
+      : t('conversations.journey.requestReceivedBody'),
+    request_sent: proposedTimeIsFuture
+      ? t('conversations.journey.requestSentWithTime', { date: time })
+      : t('conversations.journey.requestSentBody'),
+    agree_time: t('conversations.journey.agreeTimeBody'),
+    meeting_set: t('conversations.journey.meetingSetBody'),
+    reflect: t('conversations.journey.reflectBody'),
+    waiting_for_other_reflection: t('conversations.journey.waitingReflectionBody'),
+    complete: t('conversations.journey.completeBody'),
+    expired: t('conversations.journey.expiredBody'),
+    declined: t('conversations.journey.declinedBody'),
+    cancelled: t('conversations.journey.cancelledBody'),
+  };
   return (
-    <section className="conversation-lifecycle-card" aria-label={t('conversations.statusLabel')}>
+    <section className={`conversation-lifecycle-card is-${stage}`} aria-label={t('conversations.statusLabel')} aria-live="polite" data-testid="meeting-next-step">
       <div className="conversation-lifecycle-copy">
-        <strong>{dueReflection ? t('components.meeting.reflectionTitle') : scheduled ? scheduledLabel : statusLabel(session, t)}</strong>
-        <span>{dueReflection ? t('components.meeting.reflectionGateHint') : scheduled ? t('conversations.status.scheduled') : session.isMentee ? t('conversations.requestSent') : t('conversations.filter.needsYou')}</span>
+        {step && <span className="conversation-lifecycle-step">{t('conversations.journey.step', { step })}</span>}
+        <strong>{titles[stage] || statusLabel(session, t)}</strong>
+        <span>{descriptions[stage] || t('conversations.journey.closedBody')}</span>
       </div>
       <div className="conversation-lifecycle-actions">
-        {dueReflection ? <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} />
-          : session.status === 'pending' && !isExpired(session) && session.isMentor ? <><Button type="button" variant="ghost" size="sm" onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" onClick={onAccept}>{t('conversations.accept')}</Button></>
-          : session.status === 'pending' && !isExpired(session) && session.isMentee ? <Button type="button" variant="ghost" size="sm" onClick={onWithdraw}>{t('conversations.withdraw')}</Button>
-          : scheduled ? <><Button type="button" variant="ghost" size="sm" onClick={onSchedule}>{t(session.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>{session.scheduled_at && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('conversations.sendInvite')} />}</>
-          : null}
+        {stage === 'request_received' && <><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onDecline}>{t('conversations.decline')}</Button><Button type="button" size="sm" disabled={busy} onClick={onAccept}>{t(proposedTimeIsFuture ? 'conversations.journey.acceptTime' : 'conversations.accept')}</Button></>}
+        {stage === 'request_sent' && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onWithdraw}>{t('conversations.withdraw')}</Button>}
+        {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}
+        {stage === 'meeting_set' && <><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>{t('conversations.journey.cancelMeeting')}</Button><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.reschedule')}</Button><IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('components.ics.addToCalendar')} /></>}
+        {stage === 'reflect' && <>{!session.mentor_completed_at && !session.mentee_completed_at && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>{t('conversations.journey.didNotMeet')}</Button>}<MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" /></>}
+        {['waiting_for_other_reflection', 'complete'].includes(stage) && <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.edit')} />}
+        {['expired', 'declined', 'cancelled', 'complete'].includes(stage) && session.isMentee && canRequestAgain && <Button type="button" size="sm" onClick={onNewRequest}>{t('conversations.newRequest')}</Button>}
       </div>
+      {scheduleOpen && ['agree_time', 'meeting_set'].includes(stage) && <div className="conversation-lifecycle-scheduler" aria-label={t('conversations.journey.setTime')}>
+        <p>{t('conversations.journey.scheduleBody')}</p>
+        <div className="conversation-lifecycle-scheduler-fields">
+          <Field label={t('conversations.newTime')} type="date" value={scheduledAt.slice(0, 10)} min={localDateTime(new Date(Date.now() + 3600000)).slice(0, 10)} onChange={event => setScheduledAt(`${event.target.value}T${scheduledAt.slice(11, 16) || '14:00'}`)} />
+          <TimeSlotSelect label={t('components.sessionRequest.time')} value={scheduledAt} min={localDateTime(new Date(Date.now() + 3600000))} onChange={setScheduledAt} />
+        </div>
+        <div className="conversation-lifecycle-scheduler-actions"><Button type="button" size="sm" onClick={saveSchedule} disabled={!scheduledAt || savingSchedule}>{t(savingSchedule ? 'components.meeting.saving' : 'conversations.journey.confirmTime')}</Button><Button type="button" size="sm" variant="ghost" disabled={savingSchedule} onClick={cancelSchedule}>{t('common.cancel')}</Button></div>
+      </div>}
     </section>
   );
 }
@@ -230,6 +263,8 @@ export default function Conversations() {
   const [deleting, setDeleting] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const pendingTransition = useRef(false);
   const messagesRef = useRef(null);
   const composerRef = useRef(null);
   const preserveScrollRef = useRef(null);
@@ -243,7 +278,9 @@ export default function Conversations() {
   // reflection remains a private action, never a replacement for the composer.
   const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
   const lifecycleSession = reflectionGateSession || selected;
-  const showLifecycle = !!lifecycleSession && (!!reflectionGateSession || ['pending', 'scheduled'].includes(lifecycleSession.status));
+  const showLifecycle = !!lifecycleSession;
+  const canRequestAgain = lifecycleSession?.id === selected?.id && !selectedConversationSessions.some(session =>
+    (session.status === 'pending' && !isExpired(session)) || session.status === 'scheduled');
 
   async function finishMeetingReflection() {
     await loadSessions();
@@ -551,20 +588,35 @@ export default function Conversations() {
       .catch(() => {});
   }, [selected?.id, selected?.status, selected?.mentee_acknowledged_at]);
 
-  async function mutateSession(body) {
+  async function mutateSession(body, targetSessionId = selected?.id) {
+    if (pendingTransition.current || !targetSessionId) return;
+    pendingTransition.current = true;
+    setTransitioning(true);
     setError('');
-    const sessionId = selected.id;
-    const response = await api.put(`/sessions/${sessionId}`, body);
-    setSessions((items) => items.map((item) => item.id === sessionId ? response.data : item));
-    preserveScrollRef.current = null;
-    loadMessages(sessionId, null, false).catch(() => {});
-    loadSessions().catch(() => {});
-    if (['cancelled', 'declined'].includes(body.status) && !['all', 'past'].includes(filter)) {
-      const next = new URLSearchParams(params);
-      next.set('filter', 'past');
-      setParams(next, { replace: true });
+    try {
+      const sessionId = targetSessionId;
+      const response = await api.put(`/sessions/${sessionId}`, body);
+      setSessions((items) => items.map((item) => item.id === sessionId ? response.data : item));
+      preserveScrollRef.current = null;
+      loadMessages(sessionId, null, false).catch(() => {});
+      loadSessions().catch(() => {});
+      if (body.status === 'scheduled') Promise.resolve(refreshPendingAcceptances?.()).catch(() => {});
+      if (['cancelled', 'declined'].includes(body.status) && !['all', 'past'].includes(filter)) {
+        const next = new URLSearchParams(params);
+        next.set('filter', 'past');
+        setParams(next, { replace: true });
+      }
+      if (response.data.calendarSyncWarning) setError(t('conversations.calendarSyncWarning'));
+    } finally {
+      pendingTransition.current = false;
+      setTransitioning(false);
     }
-    if (response.data.calendarSyncWarning) setError(t('conversations.calendarSyncWarning'));
+  }
+
+  async function cancelUnheldMeeting(sessionId, future = false) {
+    if (!(await confirm(t(future ? 'conversations.journey.cancelMeetingConfirm' : 'conversations.journey.didNotMeetConfirm')))) return;
+    try { await mutateSession({ status: 'cancelled' }, sessionId); }
+    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
   }
 
   async function withdrawRequest() {
@@ -750,9 +802,7 @@ export default function Conversations() {
                   >
                     {reflectionSession
                       ? t('conversations.state.markComplete')
-                      : state === 'needs'
-                        ? t('conversations.filter.needsYou')
-                        : stateLabel(session, state, t, lang)}
+                      : stateLabel(session, state, t, lang)}
                   </em>
                 </span>
                 <small>{sessionPreview(session, t)}</small>
@@ -790,7 +840,7 @@ export default function Conversations() {
             </header> : <header className="conversation-header">
               <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
               <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
-              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession ? t('components.meeting.reflectionTitle') : selected.status === 'pending' && !isExpired(selected) && selected.isMentee ? t('conversations.requestSent') : stateLabel(selected, rowState(selected), t)}</span></div>
+              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession && reflectionGateSession.id !== selected.id ? t('conversations.journey.earlierReflectionTitle') : stateLabel(selected, rowState(selected), t, lang)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
                 {peerHistoryAvailable && <Button type="button" variant="ghost" size="info" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
@@ -798,12 +848,14 @@ export default function Conversations() {
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
               {!selectedGroup && showLifecycle && <SessionLifecycleCard
-                session={lifecycleSession} reflectionSession={reflectionGateSession}
+                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} peerName={person?.name || ''} canRequestAgain={canRequestAgain} busy={transitioning}
                 onAccept={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}
                 onDecline={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}
                 onWithdraw={() => setWithdrawOpen(true)}
-                onSchedule={() => { setOverviewOpen(true); setScheduleOpen(true); }}
-                onSaved={finishMeetingReflection} t={t} lang={lang}
+                onCancel={() => cancelUnheldMeeting(lifecycleSession.id, sessionJourney(lifecycleSession) === 'meeting_set')}
+                onSchedule={() => setScheduleOpen(true)}
+                onNewRequest={() => setNewRequestOpen(true)}
+                onSaved={finishMeetingReflection} scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
               />}
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
                 <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
@@ -834,8 +886,8 @@ export default function Conversations() {
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
                   <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
                 </div>}
-                {itemSession.viewer_completed && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
-                {isCurrentRequest && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
+                {itemSession.viewer_completed && itemSession.id !== lifecycleSession?.id && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
+                {isCurrentRequest && !showLifecycle && (['cancelled', 'declined', 'completed'].includes(itemSession.status) || isExpired(itemSession)) && itemSession.isMentee && <div className="conversation-request-actions"><Button type="button" size="sm" onClick={() => setNewRequestOpen(true)}>{t('conversations.newRequest')}</Button></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
                     : <div className={cn('conversation-message', message.sender_id === user?.id ? 'is-mine' : 'is-theirs')}>
                       {selectedGroup && message.sender_id !== user?.id && <strong>{message.sender_name}</strong>}<p>{message.body}</p><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time>
@@ -854,7 +906,7 @@ export default function Conversations() {
         {error && <p className="conversation-error" role="alert">{error}</p>}
       </div>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); await loadSessions(); selectThread('session', session.id); }} />}
-      {selected && <Dialog open={overviewOpen} onOpenChange={value => { setOverviewOpen(value); if (!value) setScheduleOpen(false); }}>
+      {selected && <Dialog open={overviewOpen} onOpenChange={setOverviewOpen}>
         <DialogContent className="conversation-overview conversation-request-overview">
           <DialogHeader>
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
@@ -877,19 +929,12 @@ export default function Conversations() {
             </div>
             <div className="conversation-overview-fact">
               <p className="label-meta">{t('components.sessionRequest.reviewWhen')}</p>
-              <p className="text-sm">{selected.scheduled_at ? overviewDateTime(selected.scheduled_at) : t('components.sessionRequest.reviewNoTime')}</p>
-              {selected.status === 'scheduled' && !scheduleOpen && <Button size="sm" variant="ghost" className="mt-3" onClick={() => setScheduleOpen(true)}>{t(selected.scheduled_at ? 'conversations.reschedule' : 'conversations.schedule')}</Button>}
+              <p className="text-sm">{selected.scheduled_at ? formatDayTime(selected.scheduled_at, lang) : t('components.sessionRequest.reviewNoTime')}</p>
             </div>
             <div className="conversation-overview-fact">
               <p className="label-meta">{t('conversations.statusLabel')}</p>
               <p className="text-sm">{statusLabel(selected, t)}</p>
             </div>
-            {selected.status === 'scheduled' && scheduleOpen && <div className="conversation-scheduler">
-              <Field label={t('conversations.newTime')} type="date" value={scheduledAt.slice(0, 10)} min={localDateTime(new Date(Date.now() + 3600000)).slice(0, 10)} onChange={event => setScheduledAt(`${event.target.value}T${scheduledAt.slice(11, 16) || '14:00'}`)} />
-              <TimeSlotSelect label={t('components.sessionRequest.time')} value={scheduledAt} min={localDateTime(new Date(Date.now() + 3600000))} onChange={setScheduledAt} />
-              <Button size="sm" onClick={saveSchedule} disabled={!scheduledAt || savingSchedule}>{t('common.save')}</Button>
-              <Button size="sm" variant="ghost" disabled={savingSchedule} onClick={() => setScheduleOpen(false)}>{t('common.cancel')}</Button>
-            </div>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
           <div className="conversation-overview-actions">
