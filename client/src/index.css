@@ -276,9 +276,13 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-section > [data-slot="card-content"] { padding-bottom: 0; }
 .profile-overview-header.profile-section > [data-slot="card-content"] { padding-top: 0; }
 .profile-overview-layout { display: grid; min-width: 0; gap: 32px; }
+.profile-identity-name { min-width: 0; color: var(--foreground); font-size: var(--font-size-section-title); font-weight: var(--font-weight-semibold); line-height: 24px; overflow-wrap: anywhere; }
 .profile-identity-facts { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.profile-identity-facts > span { display: flex; min-width: 0; align-items: center; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--field); padding: 5px 7px; color: var(--secondary-foreground); font-size: var(--type-micro); line-height: 16px; overflow-wrap: anywhere; }
+.profile-identity-facts > span { display: flex; min-width: 0; align-items: center; border-radius: var(--control-radius); background: var(--control-surface); padding: 6px 9px; color: var(--secondary-foreground); font-size: var(--type-small); line-height: 18px; overflow-wrap: anywhere; }
 .profile-identity-fact-wide { grid-column: 1 / -1; }
+.profile-about { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.profile-about h3 { margin: 0 0 6px; color: var(--foreground); font-size: var(--type-small); font-weight: var(--font-weight-semibold); line-height: 18px; }
+.profile-about p { margin: 0; color: var(--secondary-foreground); font-size: var(--type-small); line-height: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-overview-sections { display: flex; flex-direction: column; }
 .profile-overview-sections > .profile-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
 .profile-skills-section + .profile-skills-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }

@@ -34,7 +34,7 @@
   "admin.kpis.desc": "Metriche in tempo reale sulle connessioni tra pari nella tua scuola.",
   "admin.directoryHealth.title": "Protezione della directory",
   "admin.directoryHealth.description": "Attività aggregata della directory nelle ultime 24 ore. Non vengono mostrati membri, ricerche o profili visualizzati.",
-  "admin.directoryHealth.requests": "Richieste nella directory",
+  "admin.directoryHealth.requests": "Richieste di consultazione dei membri",
   "admin.directoryHealth.blocks": "Blocchi per limite di frequenza",
   "admin.directoryHealth.restrictions": "Restrizioni temporanee",
   "admin.directoryHealth.unavailable": "I dati sulla protezione della directory non sono ancora disponibili. Applica l'ultima migrazione del database e aggiorna.",

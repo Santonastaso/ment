@@ -34,7 +34,7 @@
   "admin.kpis.desc": "Live health metrics for peer connections across your school.",
   "admin.directoryHealth.title": "Directory safeguard",
   "admin.directoryHealth.description": "Aggregate directory activity from the last 24 hours. No member, search, or profile-view data is shown.",
-  "admin.directoryHealth.requests": "Directory requests",
+  "admin.directoryHealth.requests": "Member lookup requests",
   "admin.directoryHealth.blocks": "Rate-limit blocks",
   "admin.directoryHealth.restrictions": "Temporary restrictions",
   "admin.directoryHealth.unavailable": "Directory safeguard data is not available yet. Apply the latest database migration and refresh.",

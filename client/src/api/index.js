@@ -210,15 +210,15 @@ async function fetchAuthEmail(userId) {
 async function loadProfile(userId, viewerId) {
   const isSelf = userId === viewerId;
   if (!isSelf) {
-    const [{ data, error }, relationships, { data: linkedin }] = await Promise.all([
+    const [{ data, error }, relationships] = await Promise.all([
       supabase.rpc('peer_profile', { p_user_id: userId }),
       loadSessionRelationships(),
-      supabase.rpc('peer_linkedin', { p_user_id: userId }),
     ]);
     if (error) throw new ApiError(error.message, 404);
+    if (data?.error === 'rate_limited') throw new ApiError('rate_limited', 429);
     if (!data) throw new ApiError('User not found', 404);
     const relationship = relationships.get(userId);
-    return { ...data, ...linkedin, relationship_status: relationship?.status, session_id: relationship?.session_id, session_token: relationship?.session_token };
+    return { ...data, relationship_status: relationship?.status, session_id: relationship?.session_id, session_token: relationship?.session_token };
   }
 
   // After 0012 we no longer have direct SELECT on the full profiles row from

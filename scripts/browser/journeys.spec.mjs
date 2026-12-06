@@ -423,6 +423,33 @@ test('profile overview shows saved skills before the first session and CV can up
   expect(saved.career[0].role).toBe('Engineer');
 });
 
+test('profile biography is readable without a popup and its identity uses the app type scale', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => { window.fixture.profile = { ...window.fixture.user, bio: 'I help students connect their ideas to real work.', department: 'Engineering' }; });
+  await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
+  const about = page.getByRole('region', { name: 'About' });
+  await expect(about).toContainText('I help students connect their ideas to real work.');
+  await expect(page.locator('.profile-identity-row').getByRole('button', { name: 'Viewer Student' })).toHaveCount(0);
+  const factSize = await page.locator('.profile-identity-facts > span').first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  expect(factSize).toBeGreaterThanOrEqual(13);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(about).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('a discovered member can open a full profile before any conversation exists', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.fixture.sessions = [];
+    window.fixture.peer.bio = 'I can help with financial modelling.';
+  });
+  await page.locator('nav').getByRole('link', { name: 'Explorer' }).click();
+  await page.locator('.directory-results .person-row-name').first().click();
+  await expect(page).toHaveURL(/\/profile\/peer$/);
+  await expect(page.getByRole('region', { name: 'About' })).toContainText('I can help with financial modelling.');
+  await expect(page.getByTestId('request-session')).toBeVisible();
+});
+
 test('notification address changes only after confirmation', async ({ page }) => {
   await page.goto('/profile?tab=availability');
   const field = page.getByRole('textbox', { name: 'Email for notifications' });
@@ -1808,6 +1835,10 @@ test('older check-ins lead with two suggestions a side and keep the rest one tap
   await page.getByTestId('profile-tab-reflections').click();
   await page.getByRole('button', { name: /Legacy leadership entry/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Weekly check-in' });
+  const box = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(3);
+  expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(3);
   await dialog.getByRole('button', { name: 'Review suggestions' }).click();
   await expect(dialog.getByRole('checkbox')).toHaveCount(4);
   await expect(dialog.getByRole('checkbox', { name: 'strategic planning' })).toBeChecked();

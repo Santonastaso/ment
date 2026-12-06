@@ -6,9 +6,7 @@ import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Textarea } from './ui/textarea.jsx';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
-import { Info, X } from 'lucide-react';
-import { useModalA11y } from '../lib/useModalA11y.js';
-import Portal from './ui/portal.jsx';
+import { Info } from 'lucide-react';
 
 // Draft ownership stays in Profile so changing tabs does not discard an answer.
 // `open`/`onOpenChange` let Profile keep the dialog state across profile tabs.
@@ -211,7 +209,6 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
   const focusedStrengths = focusSuggestions(entry.extracted_strengths);
   const [expanded, setExpanded] = useState(false);
   const [dismissed, setDismissed] = useState(() => [...focusedGaps.more.map(skill => 'gap:' + skill), ...focusedStrengths.more.map(skill => 'strength:' + skill)]);
-  const dialogRef = useModalA11y(open);
   const heldBack = focusedGaps.more.length + focusedStrengths.more.length;
   const suggestedGaps = expanded ? [...focusedGaps.shown, ...focusedGaps.more] : focusedGaps.shown;
   const suggestedStrengths = expanded ? [...focusedStrengths.shown, ...focusedStrengths.more] : focusedStrengths.shown;
@@ -221,13 +218,6 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
   const count = gaps.length + strengths.length;
   const dateLabel = Number.isNaN(date.getTime()) ? t('components.reflection.timeAgoRecently') : formatDay(date, lang);
   const summary = entry.support_needed || entry.managed_well || t('components.reflection.noSignals');
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = event => { if (event.key === 'Escape') setOpen(false); };
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [open]);
 
   return (
     <>
@@ -240,18 +230,13 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
         </span>
       </button>
 
-      {open && (
-        <Portal>
-        <div className="app-modal-overlay bg-black/20" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <article ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`reflection-${entry.id}`} className="app-modal-panel flex w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-overlay)]">
-            <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
-              <div>
-                <h2 id={`reflection-${entry.id}`} className="text-base font-medium">{t('components.reflection.weeklyCheckIn')}</h2>
-                <p className="text-xs text-muted-foreground">{dateLabel}</p>
-              </div>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={t('components.session.close')} onClick={() => setOpen(false)}><X /></Button>
-            </header>
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}>
+        <DialogContent className="w-full max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>{t('components.reflection.weeklyCheckIn')}</DialogTitle>
+            <p className="text-xs text-muted-foreground">{dateLabel}</p>
+          </DialogHeader>
+          <div className="space-y-4">
               {entry.support_needed && <div><p className="label-meta">{t('components.reflection.neededSupport')}</p><p className="whitespace-pre-wrap text-sm">{entry.support_needed}</p></div>}
               {entry.managed_well && <div><p className="label-meta">{t('components.reflection.managedWellLabel')}</p><p className="whitespace-pre-wrap text-sm">{entry.managed_well}</p></div>}
               {entry.classifier_source?.startsWith('demo') && <p className="text-xs text-muted-foreground">{t('components.reflection.demoLabel')}</p>}
@@ -275,12 +260,10 @@ function ReflectionReview({ entry, busy, onApply, onReclassify, lang }) {
               ) : count > 0 ? (
                 <Button type="button" size="sm" variant="outline" onClick={() => setReview(true)}>{t('components.reflection.reviewSuggestions')}</Button>
               ) : <div className="flex items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{t('components.reflection.noSignals')}</p>{!entry.applied && (!entry.classifier_source || entry.classifier_source === 'unclassified') && <Button size="sm" variant="outline" disabled={busy} onClick={() => onReclassify(entry)}>{t(busy ? 'components.reflection.reclassifying' : 'components.reflection.reclassify')}</Button>}</div>}
-            </div>
-            <footer className="flex justify-end px-5 pb-5"><Button type="button" size="sm" onClick={() => setOpen(false)}>{t('components.popup.done')}</Button></footer>
-          </article>
-        </div>
-        </Portal>
-      )}
+          </div>
+          <DialogFooter><Button type="button" size="sm" onClick={() => setOpen(false)}>{t('components.popup.done')}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
