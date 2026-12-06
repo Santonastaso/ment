@@ -49,6 +49,8 @@ test('the model cannot veto an exact match', async () => {
   const result = await chat(fixture, 'help with Financial modelling');
   assert.equal(result.matches.length, 1);
   assert.equal(result.nearest, false);
+  assert.equal(fixture.queries.find(q => q.name === 'discovery_network_coverage_for_query')?.args.p_query,
+    'help with Financial modelling');
 });
 
 test('an absent subject goes to its nearest terms, and invented terms are discarded', async () => {
@@ -90,7 +92,7 @@ test('a department and a place alone are answered from the filters even if the m
   const rpc = fixture.sb.rpc;
   fixture.sb.rpc = async (name, args) => {
     const result = await rpc(name, args);
-    if (name === 'discovery_network_coverage') result.data.locations = ['Milan', 'Paris'];
+    if (name === 'discovery_network_coverage_for_query') result.data.locations = ['Milan', 'Paris'];
     return result;
   };
   const result = await chat(fixture, 'someone in finance in Milan');
@@ -280,6 +282,7 @@ test('"more options" excludes people already shown and keeps the scope', async (
   ] });
   const result = await say(fixture, 'show me more options', 'thread');
   assert.deepEqual(offered(fixture, 1), [second.id], 'shown people and HR are excluded');
+  assert.deepEqual(fixture.queries.findLast(query => query.name === 'discovery_candidates').args.p_exclude_ids, [finance.id]);
   assert.match(result.message, /more|another/i);
 });
 
@@ -387,7 +390,7 @@ const withLocations = (fixture, locations) => {
   const rpc = fixture.sb.rpc;
   fixture.sb.rpc = async (name, args) => {
     const result = await rpc(name, args);
-    if (name === 'discovery_network_coverage') result.data.locations = locations;
+    if (name === 'discovery_network_coverage_for_query') result.data.locations = locations;
     return result;
   };
   return fixture;

@@ -9,6 +9,7 @@ test('schema-constrained Mistral responses accept text chunks', async () => {
   globalThis.Deno = { env: { get: (key) => ({ AI_PROCESSING_ENABLED: 'true', MISTRAL_API: 'test-key' })[key] || '' } };
   try {
     globalThis.fetch = async (_url, request) => {
+      assert.ok(request.signal instanceof AbortSignal);
       const body = JSON.parse(request.body);
       assert.deepEqual(body.response_format, {
         type: 'json_schema', json_schema: { name: 'profile_ingest', schema, strict: true },

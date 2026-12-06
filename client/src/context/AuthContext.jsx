@@ -41,6 +41,13 @@ export function AuthProvider({ children }) {
       // Same user as last call: nothing to refetch. The original call still
       // owns the loading flag — never clear it from a dedupe path.
       if (uid === lastUserId && initialized) return;
+      if (uid !== lastUserId) {
+        // Never render the previous member's profile while a new identity is
+        // being loaded, including when that load fails.
+        setProfile(null);
+        setProfileError(false);
+        setLoading(true);
+      }
       lastUserId = uid;
       const currentRequest = ++requestId;
       try {
@@ -52,10 +59,11 @@ export function AuthProvider({ children }) {
       } catch {
         if (mounted && currentRequest === requestId) {
           lastUserId = null;
+          setProfile(null);
           setProfileError(true);
         }
       } finally {
-        if (mounted && currentRequest === requestId && !initialized) {
+        if (mounted && currentRequest === requestId) {
           initialized = true;
           setLoading(false);
         }
@@ -85,7 +93,7 @@ export function AuthProvider({ children }) {
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${session.user.id}` },
-        (payload) => setProfile((p) => (p ? { ...p, ...payload.new, current_role: payload.new.job_title ?? p.current_role } : p))
+        (payload) => setProfile((p) => (p?.id === session.user.id ? { ...p, ...payload.new, current_role: payload.new.job_title ?? p.current_role } : p))
       )
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -115,6 +123,7 @@ export function AuthProvider({ children }) {
       setProfile(await loadProfile(current.user.id));
       setProfileError(false);
     } catch {
+      setProfile(null);
       setProfileError(true);
     } finally {
       setLoading(false);

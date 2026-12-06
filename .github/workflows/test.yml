@@ -190,6 +190,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           MENT_EMP_EMAIL: ${{ secrets.MENT_EMP_EMAIL }}
@@ -198,7 +199,7 @@ jobs:
           MENT_ADMIN_PASSWORD: ${{ secrets.MENT_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD \
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_SERVICE_ROLE_KEY \
             SUPABASE_URL SUPABASE_ANON_KEY MENT_EMP_EMAIL MENT_EMP_PASSWORD \
             MENT_ADMIN_EMAIL MENT_ADMIN_PASSWORD; do
             if [ -z "${!name}" ]; then
@@ -227,6 +228,22 @@ jobs:
           supabase link --project-ref "$project_ref"
           supabase db push --linked --dry-run
           supabase db push --linked --yes
+
+      - name: Configure this project's notification scheduler
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          payload=$(python3 -c 'import json,os; print(json.dumps({"p_url":os.environ["SUPABASE_URL"]}))')
+          result=$(curl --silent --show-error --fail-with-body --max-time 30 \
+            --retry 5 --retry-delay 3 --retry-all-errors \
+            --request POST --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            --header 'Content-Type: application/json' --data "$payload" \
+            "$SUPABASE_URL/rest/v1/rpc/configure_notification_worker_url")
+          test "$result" = 'true'
 
       - name: Sync auth redirect configuration
         env:

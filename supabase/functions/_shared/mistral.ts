@@ -1,4 +1,5 @@
 const MISTRAL_URL = 'https://api.mistral.ai/v1/chat/completions';
+const PROVIDER_TIMEOUT_MS = 20_000;
 
 export class AiNotConfiguredError extends Error {
   constructor() { super('ai_not_configured'); }
@@ -110,6 +111,7 @@ export async function mistralJson<T>(options: {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: bodyFor(name),
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       });
     } catch (error) {
       console.error(JSON.stringify({

@@ -278,6 +278,7 @@ export const test = base.extend({
       window.fixture = {
         user: JSON.parse(sessionStorage.getItem('ment.fixture.auth') || 'null') || user,
         persistAuth: sessionStorage.getItem('ment.fixture.persistAuth') === '1',
+        pendingNotificationEmail: sessionStorage.getItem('ment.fixture.pendingNotificationEmail'),
         peer, calls: [], pending: [], pendingLoads: [], holdLoads: [], heldLoadStartedAt: [], nextMessageId: 10, profile: null, messages: JSON.parse(sessionStorage.getItem('ment.fixture.messages') || '{}'),
         unread: { sessions: 0, groups: 1, sessionMessages: {}, groupMessages: { 1: 2 } },
         groups: [{ id: 1, name: 'Test Group', description: 'A group for testing', joined: true, is_owner: true, member_count: 3 }],
@@ -336,6 +337,11 @@ export const test = base.extend({
         const listeners = [];
         window.fixture.emit = (table, row) => listeners.filter(l => l.filter.table === table).forEach(l => l.callback({new:row}));
         export const supabase = {functions:{invoke:async(name,{body})=>{
+          if(name==='request-notification-email-change') {
+            window.fixture.pendingNotificationEmail=body.email;
+            sessionStorage.setItem('ment.fixture.pendingNotificationEmail',body.email);
+            return {data:{verification_sent:true},error:null};
+          }
           if(name==='admin-create-user') {
             if(body.action==='capabilities') {
               if(window.fixture.adminCapabilitiesUnavailable) return {
@@ -367,6 +373,21 @@ export const test = base.extend({
         from:table=>({select:()=>({eq:async(_column,id)=>({data:table==='group_members'?(window.fixture.groupMembers[id]||[]):[],error:null})})}),
         rpc:async(name,args)=>{
           const state=window.fixture;
+          if(name==='confirm_notification_email') {
+            if(!state.pendingNotificationEmail||args.p_token!=='a'.repeat(64))return {data:false,error:null};
+            state.user.notification_email=state.pendingNotificationEmail;
+            if(state.profile)state.profile.notification_email=state.pendingNotificationEmail;
+            state.pendingNotificationEmail=null;
+            sessionStorage.removeItem('ment.fixture.pendingNotificationEmail');
+            return {data:true,error:null};
+          }
+          if(name==='clear_notification_email') {
+            state.user.notification_email=null;
+            if(state.profile)state.profile.notification_email=null;
+            state.pendingNotificationEmail=null;
+            sessionStorage.removeItem('ment.fixture.pendingNotificationEmail');
+            return {data:true,error:null};
+          }
           if(name==='group_member_directory') {
             const members=state.groupMembers[args.p_group_id]||[];
             const query=args.p_query?.toLowerCase();

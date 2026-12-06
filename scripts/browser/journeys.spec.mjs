@@ -368,6 +368,24 @@ test('profile overview shows saved skills before the first session and CV can up
   expect(saved.career[0].role).toBe('Engineer');
 });
 
+test('notification address changes only after confirmation', async ({ page }) => {
+  await page.goto('/profile?tab=availability');
+  const field = page.getByRole('textbox', { name: 'Email for notifications' });
+  await field.fill('new-address@example.org');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Check that inbox');
+  expect(await page.evaluate(() => window.fixture.user.notification_email || null)).toBe(null);
+
+  await page.goto(`/profile?tab=availability#verify-notification-email=${'a'.repeat(64)}`);
+  await expect(field).toHaveValue('new-address@example.org');
+  await expect.poll(() => page.evaluate(() => window.fixture.user.notification_email)).toBe('new-address@example.org');
+  await expect(page).toHaveURL(/\/profile\?tab=availability$/);
+
+  await field.fill('');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(await page.evaluate(() => window.fixture.user.notification_email)).toBe(null);
+});
+
 test('Experience descriptions grow with their content without a resize handle or inner scrollbar', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {

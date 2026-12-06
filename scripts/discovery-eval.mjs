@@ -42,7 +42,7 @@ for (const scenario of cases) {
   const locations = scenario.locations || scenario.cities;
   if (locations) {
     const rpc = fixture.sb.rpc;
-    fixture.sb.rpc = async (name, args) => { const result = await rpc(name, args); if (name === 'discovery_network_coverage') result.data.locations = locations; return result; };
+    fixture.sb.rpc = async (name, args) => { const result = await rpc(name, args); if (name === 'discovery_network_coverage_for_query') result.data.locations = locations; return result; };
   }
   try {
     const response = await run(fixture, { action: 'chat', ...scenario.body });
