@@ -83,8 +83,10 @@ export function discoveryFixture({ candidates = [finance], turns = [], responses
     sb: {
       rpc: async (name, args) => {
         context.queries.push({ name, args });
-        if (name === 'discovery_candidates') return { data: candidates };
-        if (name === 'discovery_network_coverage') return { data: {
+        if (name === 'discovery_candidates') return { data: candidates
+          .filter(person => !args.p_exclude_ids?.includes(person.id))
+          .slice(0, 32) };
+        if (name === 'discovery_network_coverage_for_query') return { data: {
           member_count: candidates.length,
           departments: candidates.map(c => c.department), programs: candidates.map(c => c.program),
           job_titles: candidates.map(c => c.job_title), skills: candidates.flatMap(c => c.skills),

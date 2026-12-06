@@ -25,13 +25,9 @@ function json(payload: unknown, status = 200) {
 
 function hasServiceRole(req: Request) {
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return false;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return payload.role === 'service_role';
-  } catch {
-    return false;
-  }
+  // This function disables gateway JWT verification so pg_cron can present its
+  // Vault token. Never trust a role claim parsed from an unverified bearer.
+  return Boolean(serviceKey && token && token === serviceKey);
 }
 
 // The database scheduler cannot hold a service-role JWT. It instead presents a

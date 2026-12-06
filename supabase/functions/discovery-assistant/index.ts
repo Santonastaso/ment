@@ -739,9 +739,9 @@ function publicCandidate(candidate: Candidate, ranked?: RankedMatch, redactIdent
 // the clarify call stays identity-free and small enough to send every turn.
 // Without it the clarify step cannot tell that nobody works in the field being
 // asked about, and spends questions narrowing a search that cannot succeed.
-async function networkCoverage(ctx: Awaited<ReturnType<typeof requireUser>>, organizationId: string) {
-  const { data, error } = await ctx.sb.rpc('discovery_network_coverage', {
-    p_organization_id: organizationId, p_viewer_id: ctx.user.id,
+async function networkCoverage(ctx: Awaited<ReturnType<typeof requireUser>>, organizationId: string, query: string) {
+  const { data, error } = await ctx.sb.rpc('discovery_network_coverage_for_query', {
+    p_organization_id: organizationId, p_viewer_id: ctx.user.id, p_query: query,
   });
   if (error || !data) throw new Error('candidate_load_failed');
   return data;
@@ -957,7 +957,7 @@ async function handle(req: Request): Promise<Response> {
     answeredClarification = hasClarified;
     const startedAt = Date.now();
     try {
-      const coverage = await networkCoverage(ctx, caller.organization_id);
+      const coverage = await networkCoverage(ctx, caller.organization_id, query);
       const vocabulary = vocabularyOf(coverage);
       // Latest message first, so an abandoned topic cannot leak in; the full
       // history only when the latest carries no subject ("either works").
@@ -1471,6 +1471,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
     p_viewer_id: ctx.user.id,
     p_query: [requestForMatch, ...relatedTerms].join(' '),
     p_selected_id: action === 'draft' ? body.person_id : null,
+    p_exclude_ids: action === 'chat' ? [...excludeIds] : [],
   });
   if (candidateError) return jsonError('candidate_load_failed', 500);
 

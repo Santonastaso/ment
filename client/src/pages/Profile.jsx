@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import SkillTagInput from '../components/SkillTagInput.jsx';
 import TeachSkillsEditor from '../components/TeachSkillsEditor.jsx';
@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { ArrowLeft, Download, Info, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
+import { supabase } from '../lib/supabase.js';
 import { useT } from '../i18n/index.jsx';
 import { sessionPath } from '../lib/conversationLinks.mjs';
 
@@ -96,6 +97,7 @@ export default function Profile() {
   const { id } = useParams();
   const { user: currentUser, updateUser, signOut } = useAuth();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { t, lang } = useT();
 
   const isOwnProfile = !id || (currentUser?.id != null && id === currentUser.id);
@@ -144,6 +146,8 @@ export default function Profile() {
   const [notifyEmail, setNotifyEmail] = useState('');
   const [notifySaving, setNotifySaving] = useState(false);
   const [notifyError, setNotifyError] = useState('');
+  const [notifyPending, setNotifyPending] = useState(false);
+  const notificationVerification = React.useRef(null);
   const [exporting, setExporting] = useState(false);
   const [aiSaving, setAiSaving] = useState(false);
   const [cvWithdrawing, setCvWithdrawing] = useState(false);
@@ -221,6 +225,26 @@ export default function Profile() {
     }
     load();
   }, [targetId, isOwnProfile, loadAttempt]);
+
+  useEffect(() => {
+    if (!isOwnProfile || loading) return;
+    const token = new URLSearchParams(hash.slice(1)).get('verify-notification-email');
+    if (!token || notificationVerification.current === token) return;
+    notificationVerification.current = token;
+    let active = true;
+    supabase.rpc('confirm_notification_email', { p_token: token }).then(async ({ data, error }) => {
+      if (!active) return;
+      if (error || !data) { setNotifyError(t('profile.notifyEmail.verificationInvalid')); return; }
+      const { data: updated } = await api.get('/users/me');
+      if (!active) return;
+      setProfile(previous => ({ ...previous, notification_email: updated.notification_email }));
+      setNotifyEmail(updated.notification_email || '');
+      setNotifyPending(false);
+      showToast(t('profile.notifyEmail.verified'));
+    }).catch(() => { if (active) setNotifyError(t('profile.notifyEmail.verificationInvalid')); })
+      .finally(() => { if (active) navigate(`${window.location.pathname}${window.location.search}`, { replace: true }); });
+    return () => { active = false; };
+  }, [hash, isOwnProfile, loading, navigate, t]);
 
   function showToast(msg) {
     setToast(msg);
@@ -307,10 +331,18 @@ export default function Profile() {
     setNotifySaving(true);
     setNotifyError('');
     try {
-      const res = await api.put('/users/me', { notification_email: value || null });
-      setProfile(prev => ({ ...prev, ...res.data }));
-      setNotifyEmail(res.data.notification_email || '');
-      showToast(t('profile.notifyEmail.saved'));
+      if (value) {
+        const { error } = await supabase.functions.invoke('request-notification-email-change', { body: { email: value } });
+        if (error) throw error;
+        setNotifyPending(true);
+        showToast(t('profile.notifyEmail.verificationSent'));
+      } else {
+        const { data, error } = await supabase.rpc('clear_notification_email');
+        if (error || !data) throw error || new Error('clear_failed');
+        setProfile(prev => ({ ...prev, notification_email: null }));
+        setNotifyPending(false);
+        showToast(t('profile.notifyEmail.saved'));
+      }
     } catch {
       setNotifyError(t('components.sessionRequest.errorGeneric'));
     } finally {
@@ -812,6 +844,7 @@ export default function Profile() {
                 </Button>
               </div>
               {notifyError && <p role="alert" className="mt-2 text-xs text-destructive">{notifyError}</p>}
+              {notifyPending && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('profile.notifyEmail.verificationSent')}</p>}
               {!notifyEmail && profile.email && (
                 <p className="mt-2 text-xs text-muted-foreground">{t('profile.notifyEmail.usingLogin', { email: profile.email })}</p>
               )}

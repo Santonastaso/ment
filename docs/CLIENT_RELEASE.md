@@ -11,8 +11,8 @@ member records.
   `NOTIFICATION_FROM_EMAIL` (a sender on a verified domain), and `APP_ORIGIN`
   (the HTTPS website origin, without a trailing slash). Email delivery fails
   closed if any are missing.
-- In GitHub Actions secrets, set `SUPABASE_URL` and the legacy JWT
-  `SUPABASE_SERVICE_ROLE_KEY` for the 15-minute notification dispatcher.
+- In GitHub Actions secrets, set `SUPABASE_URL` and
+  `SUPABASE_SERVICE_ROLE_KEY` for release configuration and the notification worker.
   Set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` for migrations and
   function deployment. Keep service-role credentials out of the client build.
 - Populate real `profiles.notification_email` values for pilot identities using
@@ -21,9 +21,14 @@ member records.
   Vercel's production Deployment Check must require the GitHub
   `release-supabase` job. This gate is configured on the Ment project;
   preserve the job name so website promotion waits for database and RLS checks.
-- Leave the GitHub Actions variable `NOTIFICATIONS_ENABLED` unset until sender
-  secrets and recipient addresses are verified. Set it to `true` only after a
-  successful manual `notification-outbox` run to enable the 15-minute schedule.
+- Notification delivery runs from a five-minute database cron. After applying
+  migrations in each project, call the service-role-only
+  `configure_notification_worker_url` RPC with that project's own HTTPS
+  Supabase URL. The production release workflow does this automatically;
+  staging setup must do it explicitly. An unconfigured scheduler sends nothing.
+- Before broad invitations, verify `RESEND_API_KEY`, sender domain, and
+  notification recipients. A changed notification address remains inactive
+  until the member confirms its link.
 - Leave the GitHub Actions variable `CALENDAR_SYNC_ENABLED` unset until the
   calendar provider secrets are set and the repository has `SUPABASE_URL` and
   `SUPABASE_SERVICE_ROLE_KEY`. Set it to `true` only after a successful manual
@@ -34,11 +39,14 @@ member records.
 1. Run `npm run check`. Resolve remaining untranslated strings before a French or
    Italian client rollout; `check:i18n -- --strict-translations` reports all
    unchanged English and blank values.
-2. Apply migrations to staging, deploy all Edge Functions, and trigger the
-   `notification-outbox` workflow. Confirm one new request reaches the mentor,
+2. Apply migrations to staging, configure its scheduler URL, deploy all Edge
+   Functions, and invoke its notification worker with staging credentials.
+   Confirm one new request reaches the mentor,
    one acceptance reaches the requester, and both meeting participants receive
    one reminder. Confirm canceled or rescheduled meetings do not send an old
-   reminder.
+   reminder. Check the scheduled worker calls staging's endpoint, reject a
+   fabricated service-role bearer, and verify that an unconfirmed notification
+   address receives no mail.
 3. Test invitation, onboarding, discovery, request, acceptance, chat,
    scheduling, decline, capacity limits, and logout with dedicated accounts.
    Check both mobile and desktop, keyboard navigation, empty states, and error
@@ -47,6 +55,9 @@ member records.
    verification with real Supabase auth and data. Record that result before promotion.
 4. Decide whether `.ics` calendar invites are enough for the pilot. Google and
    Microsoft sync require their OAuth applications, scopes, and secrets.
+5. Test discovery with a representative full-size synthetic cohort. Confirm
+   relevant people beyond the pilot pool are found, follow-ups reach new
+   people, and latency/provider spend remain within the launch budget.
 
 ## 3. Production promotion
 
@@ -62,7 +73,8 @@ member records.
    released: the older runs end green with `release-supabase` skipped.
 4. Trigger `notification-outbox` once and inspect sent/failed counts. Rows older
    than two days (seven for reflections) are marked failed rather than mailed.
-   Investigate the pre-existing stale queue before setting `NOTIFICATIONS_ENABLED=true`.
+   Investigate any stale queue before broad invitations; the database clock
+   runs once its project URL is configured.
 5. Complete one real end-to-end student-to-alumnus journey on the production
    domain. Monitor the outbox, failed workflow runs, Edge Function errors, and
    client-side errors during the pilot.
