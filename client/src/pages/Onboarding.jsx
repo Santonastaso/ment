@@ -216,6 +216,11 @@ export default function Onboarding() {
     setStep(current => current + 1);
   }
 
+  const stepLabels = [
+    t('onboarding.steps.import'), t('onboarding.steps.background'), t('onboarding.steps.teach'),
+    t('onboarding.steps.learn'), t('onboarding.steps.availability'),
+  ];
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-3">
@@ -229,6 +234,10 @@ export default function Onboarding() {
         <LanguageSwitcher />
       </div>
 
+      <p className="text-sm font-medium text-foreground" aria-live="polite">
+        {t('onboarding.header.progress', { step: step + 1, total: stepLabels.length, title: stepLabels[step] })}
+      </p>
+
       <div>
         {/* Progress */}
         <div className="flex items-center gap-2 mb-8">
@@ -238,9 +247,7 @@ export default function Onboarding() {
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold border-2 ${step > s ? 'bg-primary border-primary text-white' : step === s ? 'border-primary text-foreground' : 'border-[var(--input)] text-muted-foreground'}`}>
                   {step > s ? <Check className="size-4" aria-hidden="true" /> : s + 1}
                 </div>
-                <span className="text-xs font-medium hidden md:block">
-                  {s === 0 ? t('onboarding.steps.import') : s === 1 ? t('onboarding.steps.background') : s === 2 ? t('onboarding.steps.teach') : s === 3 ? t('onboarding.steps.learn') : t('onboarding.steps.availability')}
-                </span>
+                <span className="text-xs font-medium hidden md:block">{stepLabels[s]}</span>
               </div>
               {s < 4 && <div className={`flex-1 min-w-4 h-0.5 ${step > s ? 'bg-primary' : 'bg-[var(--border)]'}`} />}
             </React.Fragment>
@@ -442,7 +449,7 @@ export default function Onboarding() {
               </Button>
             ) : (
               <Button onClick={handleFinish} disabled={saving}>
-                {saving ? t('onboarding.nav.saving') : t('onboarding.nav.finish')}
+                {saving ? t('onboarding.nav.saving') : t(persona === 'alumnus' ? 'onboarding.nav.finishAlumnus' : 'onboarding.nav.finish')}
               </Button>
             )}
           </div>

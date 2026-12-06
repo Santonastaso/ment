@@ -103,9 +103,14 @@ test('invited member signs in, changes temporary password, imports CV, and finis
 
 test('the public site has one canonical home URL', async ({ page }) => {
   await page.goto('/welcome');
-  await page.evaluate(() => window.fixture.setUser(null));
+  await page.evaluate(() => { window.fixture.persistAuth = true; window.fixture.setUser(null); });
   await page.goto('/welcome');
   await expect(page).toHaveURL(new URL('/', page.url()).href);
+  await expect(page.getByRole('heading', { name: 'The right person is already in your network.' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Sign in' }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
 });
 
 test('onboarding language can be changed before profile setup is complete', async ({ page }) => {
@@ -289,7 +294,7 @@ test('Home greeting stays static', async ({ page }) => {
   await expect(greeting.locator('span')).toHaveCount(0);
 });
 
-test('Eva sees the student tester flows for her existing alumni conversation', async ({ page }) => {
+test('Eva can practice the full journey alone and open the real test conversation', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
     const evaId = '26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3';
@@ -297,13 +302,63 @@ test('Eva sees the student tester flows for her existing alumni conversation', a
     window.fixture.sessions = [{ ...window.fixture.sessions[0], id: 80, mentor_id: francescoId, mentee_id: evaId, status: 'cancelled' }];
     window.fixture.setUser({ ...window.fixture.user, id: evaId, role: 'student' });
   });
-  const flows = page.getByRole('region', { name: 'Sprint 8 test flows' });
-  await expect(flows.getByText('Sprint 8 test flows')).toBeVisible();
-  await expect(flows.getByRole('link', { name: 'Send a new invitation' })).toBeHidden();
+  const flows = page.getByRole('region', { name: 'Test a meeting end to end' });
+  await expect(flows.getByText('Send a request to your test partner to begin.')).toBeVisible();
+  await expect(flows.getByRole('link', { name: 'Send a request' })).toHaveAttribute('href', '/explorer');
   await flows.locator('summary').click();
-  await expect(flows.getByRole('link', { name: 'Send a new invitation' })).toBeVisible();
-  await expect(flows.getByRole('link', { name: 'Open shared chat' })).toHaveAttribute('href', '/conversations?session=80');
-  await expect(flows.getByRole('link', { name: 'Create and manage a group' })).toBeVisible();
+  await expect(flows.getByRole('button', { name: 'Send practice request' })).toBeDisabled();
+  await flows.getByRole('textbox', { name: 'What do you need help with?' }).fill('Finance advice');
+  await flows.getByRole('textbox', { name: 'Your request message' }).fill('Can we discuss financial modelling?');
+  await flows.getByRole('button', { name: 'Send practice request' }).click();
+  await expect(flows.getByText('You · requester')).toHaveCount(0);
+  await expect(flows.getByText('Partner · recipient')).toBeVisible();
+  await expect(flows.getByText('Can we discuss financial modelling?')).toBeVisible();
+  await flows.getByRole('button', { name: 'Accept request' }).click();
+  const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  await flows.getByLabel('Suggest a date and time').fill(`${future}T14:00`);
+  await flows.getByRole('button', { name: 'Send time proposal' }).click();
+  await expect(flows.getByRole('button', { name: 'Partner agrees in chat; set time' })).toBeVisible();
+  await flows.getByRole('button', { name: 'Partner agrees in chat; set time' }).click();
+  await expect(flows.getByText(/Time set after agreement/)).toBeVisible();
+  await flows.getByRole('button', { name: 'Simulate that the meeting happened' }).click();
+  await expect(flows.getByRole('button', { name: 'Save your reflection' })).toBeDisabled();
+  await flows.getByRole('textbox', { name: 'Your private reflection' }).fill('I will review the modelling exercise.');
+  await flows.getByRole('button', { name: 'Save your reflection' }).click();
+  await expect(flows.getByText('Your reflection is saved. The other person still needs to finish.')).toBeVisible();
+  await flows.getByRole('button', { name: 'Complete partner reflection' }).click();
+  await flows.getByRole('textbox', { name: 'Send a follow-up message' }).fill('Thanks for the conversation.');
+  await flows.getByRole('button', { name: 'Send follow-up' }).click();
+  await expect(flows.getByText('Both reflections are complete and your follow-up was sent. No real data changed.')).toBeVisible();
+  expect(await page.evaluate(() => window.fixture.calls.filter(call => call.method !== 'get' && (call.path === '/sessions' || call.path.startsWith('/sessions/'))))).toEqual([]);
+  await flows.getByRole('button', { name: 'Start again' }).click();
+  await expect(flows.getByRole('button', { name: 'Send practice request' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(flows.getByRole('textbox', { name: 'What do you need help with?' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await flows.getByRole('link', { name: 'Test a group' }).click();
+  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.evaluate(() => { window.fixture.sessions[0].status = 'pending'; });
+  await flows.getByRole('button', { name: 'Refresh status' }).click();
+  await expect(flows.getByRole('link', { name: 'Open meeting chat' })).toHaveAttribute('href', '/conversations?session=80');
+});
+
+test('onboarding shows the current step on mobile and the destination for alumni', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.evaluate(() => window.fixture.setUser({ ...window.fixture.user, role: 'alumnus', onboarding_complete: false }));
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByText('Step 1 of 5 · Import')).toBeVisible();
+  await page.getByRole('button', { name: /^Skip/ }).click();
+  await expect(page.getByText('Step 2 of 5 · Background')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Full name' }).fill('Test Alumnus');
+  await page.getByRole('textbox', { name: 'Role title *' }).fill('Alumnus');
+  await page.getByLabel('Department *').click();
+  await page.getByRole('option', { name: 'Finance', exact: true }).click();
+  for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByText('Step 5 of 5 · Availability')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish & open messages' })).toBeVisible();
 });
 
 test('a removed conversation link never opens another person\'s thread', async ({ page }) => {

@@ -1,6 +1,7 @@
 {
   "onboarding.header.title": "Set up your profile",
   "onboarding.header.subtitle": "A few steps so we can match you with the right people.",
+  "onboarding.header.progress": "Step {step} of {total} · {title}",
   "onboarding.steps.import": "Import",
   "onboarding.steps.background": "Background",
   "onboarding.steps.teach": "Teach",
@@ -59,6 +60,7 @@
   "onboarding.nav.skip": "Skip — enter manually",
   "onboarding.nav.continue": "Continue",
   "onboarding.nav.finish": "Finish & see my matches",
+  "onboarding.nav.finishAlumnus": "Finish & open messages",
   "onboarding.nav.saving": "Saving…",
   "onboarding.fields.nameLocked": "Your name is set by your school and can't be changed.",
   "onboarding.persona.title": "I am a…",
