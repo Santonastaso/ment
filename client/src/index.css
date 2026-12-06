@@ -965,11 +965,17 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
 .conversation-event strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
 .conversation-event time { border-left: 1px solid var(--border-subtle); padding-left: 8px; white-space: nowrap; }
 .conversation-composer { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 54px; align-items: center; gap: var(--space-2); margin: var(--space-2) auto var(--space-4); border: 1px solid var(--control-border); border-radius: var(--control-radius); background: var(--field); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
-.conversation-lifecycle-card { position: sticky; top: 0; z-index: 1; display: flex; width: min(calc(100% - 48px), 720px); align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto 12px; border-bottom: 1px solid var(--border-subtle); background: var(--background); padding: 12px 0; }
-.conversation-lifecycle-copy { display: grid; min-width: 0; gap: 2px; }
-.conversation-lifecycle-copy strong { color: var(--foreground); font-size: var(--type-small); line-height: 16px; font-weight: var(--font-weight-semibold); }
-.conversation-lifecycle-copy span { color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; }
+.conversation-lifecycle-card { position: sticky; top: 0; z-index: 1; display: grid; width: min(calc(100% - 48px), 720px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; margin: 0 auto 12px; border: 1px solid var(--border-subtle); border-radius: var(--panel-radius); background: var(--card); padding: 16px 18px; box-shadow: var(--shadow-card); }
+.conversation-lifecycle-card.is-reflect, .conversation-lifecycle-card.is-request_received, .conversation-lifecycle-card.is-agree_time { border-color: var(--primary); }
+.conversation-lifecycle-copy { display: grid; min-width: 0; gap: 4px; }
+.conversation-lifecycle-copy strong { color: var(--foreground); font-size: var(--type-body); line-height: 20px; font-weight: var(--font-weight-semibold); }
+.conversation-lifecycle-copy span { color: var(--muted-foreground); font-size: var(--type-small); line-height: 19px; }
+.conversation-lifecycle-copy .conversation-lifecycle-step { color: var(--primary-text); font-size: var(--type-caption); line-height: 16px; font-weight: var(--font-weight-semibold); }
 .conversation-lifecycle-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.conversation-lifecycle-scheduler { display: grid; grid-column: 1 / -1; gap: 10px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.conversation-lifecycle-scheduler p { margin: 0; color: var(--muted-foreground); font-size: var(--type-small); line-height: 19px; }
+.conversation-lifecycle-scheduler-fields, .conversation-lifecycle-scheduler-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.conversation-lifecycle-scheduler-fields .floating-field { flex: 1 1 180px; min-width: 0; }
 .conversation-placeholder { grid-row: 1 / -1; }
 .conversation-composer textarea { min-width: 0; max-height: 160px; flex: 1; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; resize: none; font: inherit; font-size: var(--type-body-large); line-height: 24px; }
 .conversation-composer textarea:focus { outline: 0; box-shadow: none; }
@@ -993,7 +999,8 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .discovery-connection-bubble span { font-size: 11px; }
   .discovery-connection-cards { grid-template-columns: 1fr; }
   .directory-pagination { align-items: flex-start; flex-direction: column; }
-  .conversation-lifecycle-card { width: calc(100% - 32px); align-items: flex-start; flex-direction: column; gap: 10px; }
+  .conversation-lifecycle-card { width: calc(100% - 32px); grid-template-columns: 1fr; gap: 10px; padding: 14px; }
+  .conversation-lifecycle-actions { justify-content: flex-start; }
   .directory-pagination > div { width: 100%; justify-content: flex-start; }
   .person-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar identity" ". detail" ". meta" ". actions"; gap: .5rem .65rem; padding: 14px 10px; }
   .person-row-actions { justify-content: flex-start; padding-top: .15rem; }

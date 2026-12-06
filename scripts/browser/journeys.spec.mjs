@@ -376,6 +376,89 @@ test('a removed conversation link never opens another person\'s thread', async (
   await expect(page.locator('.conversation-header')).toHaveCount(0);
 });
 
+test('deleting a conversation removes only the viewer\'s inbox copy', async ({ page }) => {
+  await page.goto('/conversations?session=1');
+  await expect(page.locator('.conversation-header strong')).toHaveText('Peer 1');
+  await page.getByRole('button', { name: 'Delete conversation' }).click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Choose a conversation')).toBeVisible();
+  await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' })).toHaveCount(0);
+  await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 2' })).toHaveCount(1);
+  expect(await page.evaluate(() => window.fixture.sessions.some(session => session.id === 1))).toBe(true);
+  expect(await page.evaluate(() => window.fixture.calls.some(call => call.method === 'delete' && call.path === '/sessions/1/delete'))).toBe(true);
+});
+
+test('both people see the same meeting stages and each finishes their own reflection', async ({ page }) => {
+  await page.goto('/groups');
+  const future = new Date(Date.now() + 2 * 86400000).toISOString();
+  await page.evaluate(date => {
+    const session = window.fixture.sessions.find(item => item.id === 1);
+    Object.assign(session, { status: 'pending', scheduled_at: date,
+      request_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+      mentor_id: 'peer-1', mentee_id: 'viewer', mentor: { id: 'peer-1', name: 'Peer 1' },
+      mentee: window.fixture.user, viewer_completed: false });
+  }, future);
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  const step = page.getByTestId('meeting-next-step');
+  await expect(step).toContainText('Step 1 of 4');
+  await expect(step).toContainText('Waiting for Peer 1');
+  await expect(step).toContainText('It becomes a meeting only if they accept.');
+
+  await page.evaluate(() => window.fixture.setUser({ id: 'peer-1', name: 'Peer 1', role: 'alumnus', onboarding_complete: true }));
+  await page.getByRole('link', { name: 'Groups', exact: true }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
+  await expect(step).toContainText('Accepting confirms this time for both of you.');
+  await step.getByRole('button', { name: 'Accept proposed time' }).click();
+  await expect(step).toContainText('Step 3 of 4');
+  await expect(step).toContainText('The time is set for both of you.');
+
+  await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
+  await page.evaluate(() => window.fixture.setUser({ id: 'viewer', name: 'Viewer Student', role: 'student', onboarding_complete: true }));
+  await page.getByRole('link', { name: 'Groups', exact: true }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  await expect(step).toContainText('Step 4 of 4');
+  await expect(step).toContainText('Did you meet?');
+  await step.getByRole('button', { name: 'Reflect now' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('I will follow up.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(step).toContainText('Your reflection is saved');
+  await expect(step).not.toContainText('Change time');
+
+  await page.evaluate(() => window.fixture.setUser({ id: 'peer-1', name: 'Peer 1', role: 'alumnus', onboarding_complete: true }));
+  await page.getByRole('link', { name: 'Groups', exact: true }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
+  await expect(step).toContainText('Did you meet?');
+  await expect(step.getByRole('button', { name: "We didn't meet" })).toHaveCount(0);
+  await step.getByRole('button', { name: 'Reflect now' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('Happy to help.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(step).toContainText('Meeting complete');
+  expect(await page.evaluate(() => window.fixture.sessions.find(item => item.id === 1).status)).toBe('completed');
+});
+
+test('a meeting that did not happen can close without asking for a reflection', async ({ page }) => {
+  await page.goto('/groups');
+  await page.evaluate(() => {
+    Object.assign(window.fixture.sessions.find(item => item.id === 1), {
+      status: 'scheduled', scheduled_at: new Date(Date.now() - 86400000).toISOString(), viewer_completed: false,
+    });
+  });
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  const step = page.getByTestId('meeting-next-step');
+  await expect(step).toContainText('Did you meet?');
+  await step.getByRole('button', { name: "We didn't meet" }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+  await expect(step).toContainText('Cancelled');
+  await expect(step.getByRole('button', { name: 'Reflect now' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixture.sessions.find(item => item.id === 1).status)).toBe('cancelled');
+});
+
 test('Home lets a member start a search without choosing their own role', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('What best describes you?')).toHaveCount(0);
@@ -1305,14 +1388,14 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.getByRole('button', { name: /Viewer Student/ }).click();
   const requestCard = page.locator('.conversation-request-card');
   await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Agree on a meeting time');
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Set meeting time' }).click();
   const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   const scheduledAt = await page.evaluate(value => new Date(`${value}T14:00`).toISOString(), future);
   await page.getByLabel('New time', { exact: true }).fill(future);
   await page.getByLabel('Time', { exact: true }).selectOption('14:00');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Set time for both' }).click();
+  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Meeting ·');
   const message = page.getByRole('textbox', { name: 'Message', exact: true });
   await message.fill('Happy to help.');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -1333,6 +1416,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect.poll(() => page.evaluate(() => window.fixture.benefits)).toEqual([{ path: '/sessions/3/benefit', answer: 'yes' }]);
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
   await expect(dialog).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Your reflection is saved');
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(dialog.getByRole('textbox')).toHaveValue('Useful conversation');
   await dialog.getByRole('textbox').fill('Updated reflection');

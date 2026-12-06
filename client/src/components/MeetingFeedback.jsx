@@ -16,7 +16,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
   const [benefit, setBenefit] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const completed = session.viewer_completed || session.status === 'completed';
+  const completed = !!session.viewer_completed;
   if (!completed && !canCompleteMeeting(session)) return null;
 
   function edit() {

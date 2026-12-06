@@ -3,14 +3,11 @@ export function isExpired(session, now = Date.now()) {
 }
 
 export function conversationState(session, now = Date.now()) {
-  if (isExpired(session, now)) return 'closed';
-  if (session.status === 'pending') return session.isMentor ? 'needs' : 'waiting';
-  if (session.status === 'scheduled') {
-    if (session.viewer_completed) return 'past';
-    if (!session.scheduled_at || new Date(session.scheduled_at).getTime() < now) return 'needs';
-    return 'scheduled';
-  }
-  return session.status === 'completed' ? 'past' : 'closed';
+  const stage = sessionJourney(session, now);
+  if (['request_received', 'agree_time', 'reflect'].includes(stage)) return 'needs';
+  if (['request_sent', 'waiting_for_other_reflection'].includes(stage)) return 'waiting';
+  if (stage === 'meeting_set') return 'scheduled';
+  return ['complete', 'closed'].includes(stage) ? 'past' : 'closed';
 }
 
 export const CONVERSATION_FILTERS = [
@@ -116,7 +113,7 @@ export function clearSentDraft(drafts, key, sentDraft) {
 
 export function canCompleteMeeting(session, now = Date.now()) {
   return ['scheduled', 'completed'].includes(session?.status) && !session.viewer_completed
-    && !!session.scheduled_at && new Date(session.scheduled_at).getTime() <= now;
+    && (session.status === 'completed' || (!!session.scheduled_at && new Date(session.scheduled_at).getTime() <= now));
 }
 
 // The same participant-facing state drives the inbox, header and action card.
@@ -135,12 +132,20 @@ export function sessionJourney(session, now = Date.now()) {
   return new Date(session.scheduled_at).getTime() <= now ? 'reflect' : 'meeting_set';
 }
 
+export function sessionJourneyStep(stage) {
+  if (['request_received', 'request_sent'].includes(stage)) return 1;
+  if (stage === 'agree_time') return 2;
+  if (stage === 'meeting_set') return 3;
+  if (['reflect', 'waiting_for_other_reflection', 'complete'].includes(stage)) return 4;
+  return null;
+}
+
 // A stale `needs_my_completion` flag must never turn a cancelled, declined or
 // expired request into a reflection task. Reflections belong only to meetings
 // that happened (or whose completion has been explicitly recorded).
 export function needsMeetingReflection(session, now = Date.now()) {
   if (!session || session.viewer_completed || !['scheduled', 'completed'].includes(session.status)) return false;
-  return session.needs_my_completion === true || canCompleteMeeting(session, now);
+  return session.status === 'completed' || session.needs_my_completion === true || canCompleteMeeting(session, now);
 }
 
 // Keep the inbox badge and the thread action bound to exactly the same
