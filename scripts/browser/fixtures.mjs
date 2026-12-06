@@ -276,7 +276,8 @@ export const test = base.extend({
     await page.addInitScript(({ user, peer }) => {
       localStorage.setItem('ment.lang', 'en');
       window.fixture = {
-        user: JSON.parse(sessionStorage.getItem('ment.fixture.auth') || 'null') || user,
+        user: sessionStorage.getItem('ment.fixture.auth') !== null
+          ? JSON.parse(sessionStorage.getItem('ment.fixture.auth')) : user,
         persistAuth: sessionStorage.getItem('ment.fixture.persistAuth') === '1',
         pendingNotificationEmail: sessionStorage.getItem('ment.fixture.pendingNotificationEmail'),
         peer, calls: [], pending: [], pendingLoads: [], holdLoads: [], heldLoadStartedAt: [], nextMessageId: 10, profile: null, messages: JSON.parse(sessionStorage.getItem('ment.fixture.messages') || '{}'),
