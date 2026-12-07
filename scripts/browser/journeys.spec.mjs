@@ -549,6 +549,135 @@ test('a discovered member can open a full profile before any conversation exists
   await expect(page.getByTestId('request-session')).toBeVisible();
 });
 
+test('public profile phone layout does not collapse the name beside its action @responsive', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    Object.assign(window.fixture.peer, { name: 'Alexandria Testperson', session_id: 1 });
+  });
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (page.viewportSize().width <= 700) await menu.click();
+  await page.locator('nav').getByRole('link', { name: 'Explorer' }).click();
+  await page.locator('.directory-results .person-row-name').first().click();
+  const name = page.locator('.profile-identity-name');
+  await expect(name).toHaveText('Alexandria Testperson');
+  await expect(page.getByRole('link', { name: 'Open chat', exact: true })).toBeVisible();
+  await page.setViewportSize({width:320,height:680});
+  expect((await name.boundingBox()).width).toBeGreaterThan(150);
+  const identity = page.locator('.profile-identity-main');
+  const actions = page.locator('.profile-identity-row > .shrink-0');
+  expect((await actions.boundingBox()).y).toBeGreaterThan((await identity.boundingBox()).y);
+});
+
+test('career actions sit below descriptive text and Home greeting clears the header @responsive', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.fixture.profile = {...window.fixture.user, career:[{id:1, role:'Senior Frontend Engineer', description:'Owns the core interface and shared components.', department:'Engineering', company:'Test company'}]};
+  });
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (page.viewportSize().width <= 700) await menu.click();
+  await page.locator('nav').getByRole('link', {name:'My profile'}).click();
+  await page.getByRole('tab', {name:'Experience'}).click();
+  await page.setViewportSize({width:320,height:680});
+  const role = page.getByText('Senior Frontend Engineer',{exact:true});
+  await expect(role).toBeVisible();
+  expect((await role.boundingBox()).width).toBeGreaterThan(210);
+  expect((await page.getByRole('button',{name:'Edit',exact:true}).boundingBox()).y).toBeGreaterThan((await role.boundingBox()).y);
+  await page.goto('/');
+  const header = page.locator('.discovery-page-title');
+  const greeting = page.locator('.discovery-greeting-scene');
+  const [a,b] = await Promise.all([header.boundingBox(),greeting.boundingBox()]);
+  expect(b.y).toBeGreaterThanOrEqual(a.y+a.height-1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('conversation header keeps names readable and actions reachable @responsive', async ({ page }) => {
+  const isPhone = page.viewportSize().width <= 700;
+  await page.goto('/conversations?session=1');
+  const header = page.locator('.conversation-header');
+  const back = header.locator('.conversation-back');
+  const remove = header.getByRole('button', { name: 'Delete conversation' });
+  const title = header.locator('.conversation-header-person');
+  await expect(title).toContainText('Peer 1');
+  expect((await title.boundingBox()).width).toBeGreaterThanOrEqual(isPhone ? 140 : 200);
+  const info = header.getByRole('button', { name: 'Request overview' });
+  const infoRect = await info.boundingBox();
+  expect(infoRect.width).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+  if (isPhone) {
+    await expect(back).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
+    await expect(remove).toBeHidden();
+  } else {
+    await expect(back).toBeHidden();
+    await expect(remove).toBeVisible();
+  }
+  await info.click();
+  const dialog = page.getByRole('dialog', { name: 'Request overview' });
+  await expect(dialog.getByRole('button', { name: 'Delete conversation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  if (isPhone) {
+    await back.click();
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+  }
+});
+
+test('scheduled meeting controls disclose without covering the transcript @responsive', async ({ page }) => {
+  await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
+  await page.evaluate(() => {
+    Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() + 86400000).toISOString() });
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
+  });
+  await page.goto('/conversations?session=1');
+  const state = page.getByTestId('meeting-next-step');
+  const summary = state.getByRole('button', { name: /^Meeting/ });
+  const change = state.getByRole('button', { name: 'Change time', exact: true });
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(change).toBeHidden();
+  await summary.click();
+  await expect(change).toBeVisible();
+  const card = await page.locator('.conversation-lifecycle-dock').boundingBox();
+  const messages = await page.locator('.conversation-messages').boundingBox();
+  expect(card.y + card.height).toBeLessThanOrEqual(messages.y + 1);
+  await summary.click();
+  await expect(change).toBeHidden();
+});
+
+test('phone composer stays in the shortened visual viewport and keeps drafts @responsive', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.messages['/sessions/1/messages'] = Array.from({ length: 20 }, (_, index) => ({
+      id: 100 + index, session_id: 1, sender_id: 'peer-1', kind: 'message',
+      body: `Preview line ${index + 1}`, created_at: new Date(Date.UTC(2026, 10, 10, 10, index)).toISOString(),
+    }));
+    sessionStorage.setItem('ment.fixture.messages', JSON.stringify(window.fixture.messages));
+  });
+  await page.goto('/conversations?session=1');
+  const lastMessage = page.locator('.conversation-messages').getByText('Preview line 20', { exact: true });
+  await expect(lastMessage).toBeInViewport({ ratio: 1 });
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('A draft that stays put');
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperties(vv, {
+      height: { configurable: true, get: () => 470 },
+      offsetTop: { configurable: true, get: () => 0 },
+    });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  const shell = page.locator('.conversations-shell');
+  await expect(shell).toHaveAttribute('data-keyboard', 'open');
+  const field = await composer.boundingBox();
+  expect(field.y + field.height).toBeLessThanOrEqual(470);
+  await expect(lastMessage).toBeInViewport({ ratio: 1 });
+  await expect(composer).toHaveValue('A draft that stays put');
+  await composer.blur();
+  await expect(shell).not.toHaveAttribute('data-keyboard', 'open');
+  await expect(composer).toHaveValue('A draft that stays put');
+});
+
 test('notification address changes only after confirmation', async ({ page }) => {
   await page.goto('/profile?tab=availability');
   const field = page.getByRole('textbox', { name: 'Email for notifications' });
@@ -1452,6 +1581,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('region', { name: 'Status' })).toContainText('Your reflection is saved');
+  await page.getByRole('button', { name: 'Your reflection is saved', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(dialog.getByRole('textbox')).toHaveValue('Useful conversation');
   await dialog.getByRole('textbox').fill('Updated reflection');
@@ -1647,6 +1777,7 @@ test('chat rail previews the latest message after send and reload', async ({ pag
 test('a closed request offers a fresh request from the chat', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await page.evaluate(() => { window.fixture.sessions[0].status = 'cancelled'; window.dispatchEvent(new Event('focus')); });
+  await page.getByTestId('meeting-next-step').getByRole('button', { name: 'Cancelled', exact: true }).click();
   await page.getByRole('button', { name: 'Request another session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
