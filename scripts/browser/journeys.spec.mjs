@@ -1598,6 +1598,7 @@ test('all profile sections remain reachable in the narrow tab strip', async ({ p
   // A switch, on while available; where notifications go sits below the capacity limits.
   await expect(pause).toHaveAttribute('role', 'switch');
   await expect(pause).toHaveAttribute('aria-checked', 'true');
+  expect((await pause.boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => !!(document.querySelector('[data-testid="save-availability"]').compareDocumentPosition(document.querySelector('input[type="email"]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   expect(await availabilityStatus.evaluate(element => {
     const status = element.getBoundingClientRect();
@@ -1649,6 +1650,48 @@ test('a closed request offers a fresh request from the chat', async ({ page }) =
   await page.getByRole('button', { name: 'Request another session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
+});
+
+test.describe('phone chat interaction polish', () => {
+  test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+
+  test('chat controls fit on a phone and retain comfortable hit targets', async ({ page }) => {
+    await page.goto('/conversations?session=1');
+    const header = page.locator('.conversation-header');
+    const field = page.getByRole('textbox', { name: 'Message', exact: true });
+    const send = page.getByRole('button', { name: 'Send message', exact: true });
+    await expect(header).toBeVisible();
+    await expect(send).toBeDisabled();
+    await expect(field).toHaveAttribute('enterkeyhint', 'send');
+    for (const control of [header.locator('.conversation-back'), header.locator('.conversation-peer-link'), send]) {
+      const box = await control.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await field.fill('Mobile touch draft');
+    await send.tap();
+    await expect(page.locator('.conversation-messages').getByText('Mobile touch draft')).toBeVisible();
+    await expect(send).toBeDisabled();
+  });
+
+  test('reduced motion keeps press feedback without shrinking', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/conversations?session=1');
+    const send = page.getByRole('button', { name: 'Send message', exact: true });
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Hold the button');
+    const box = await send.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    try {
+      await expect(send).toHaveCSS('scale', '1');
+      await expect(send).toHaveCSS('filter', 'brightness(0.9)');
+    } finally {
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('Hold the button');
+  });
 });
 
 test('chat composer grows for multiline drafts and Enter sends', async ({ page }) => {
