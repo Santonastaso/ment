@@ -621,6 +621,63 @@ test('conversation header keeps names readable and actions reachable @responsive
   }
 });
 
+test('scheduled meeting controls disclose without covering the transcript @responsive', async ({ page }) => {
+  await page.goto('/groups');
+  await page.evaluate(() => {
+    Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() + 86400000).toISOString() });
+  });
+  if (page.viewportSize().width <= 700) await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  const state = page.getByTestId('meeting-next-step');
+  const summary = state.getByRole('button', { name: /^Meeting/ });
+  const change = state.getByRole('button', { name: 'Change time', exact: true });
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(change).toBeHidden();
+  await summary.click();
+  await expect(change).toBeVisible();
+  const card = await page.locator('.conversation-lifecycle-dock').boundingBox();
+  const messages = await page.locator('.conversation-messages').boundingBox();
+  expect(card.y + card.height).toBeLessThanOrEqual(messages.y + 1);
+  await summary.click();
+  await expect(change).toBeHidden();
+});
+
+test('phone composer stays in the shortened visual viewport and keeps drafts @responsive', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/groups');
+  await page.evaluate(() => {
+    window.fixture.messages['/sessions/1/messages'] = Array.from({ length: 20 }, (_, index) => ({
+      id: 100 + index, session_id: 1, sender_id: 'peer-1', kind: 'message',
+      body: `Preview line ${index + 1}`, created_at: new Date(Date.UTC(2026, 10, 10, 10, index)).toISOString(),
+    }));
+  });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  const lastMessage = page.getByText('Preview line 20', { exact: true });
+  await expect(lastMessage).toBeInViewport({ ratio: 1 });
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('A draft that stays put');
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperties(vv, {
+      height: { configurable: true, get: () => 470 },
+      offsetTop: { configurable: true, get: () => 0 },
+    });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  const shell = page.locator('.conversations-shell');
+  await expect(shell).toHaveAttribute('data-keyboard', 'open');
+  const field = await composer.boundingBox();
+  expect(field.y + field.height).toBeLessThanOrEqual(470);
+  await expect(lastMessage).toBeInViewport({ ratio: 1 });
+  await expect(composer).toHaveValue('A draft that stays put');
+  await composer.blur();
+  await expect(shell).not.toHaveAttribute('data-keyboard', 'open');
+  await expect(composer).toHaveValue('A draft that stays put');
+});
+
 test('notification address changes only after confirmation', async ({ page }) => {
   await page.goto('/profile?tab=availability');
   const field = page.getByRole('textbox', { name: 'Email for notifications' });
@@ -1524,6 +1581,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('region', { name: 'Status' })).toContainText('Your reflection is saved');
+  await page.getByRole('button', { name: 'Your reflection is saved', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(dialog.getByRole('textbox')).toHaveValue('Useful conversation');
   await dialog.getByRole('textbox').fill('Updated reflection');

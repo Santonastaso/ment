@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -116,8 +116,14 @@ function sessionPreview(session, t) {
   return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
 }
 
+const compactMeetingStages = new Set(['meeting_set', 'waiting_for_other_reflection', 'complete', 'cancelled']);
+
 function SessionLifecycleCard({ session, olderReflection, peerName, canRequestAgain, onAccept, onDecline, onWithdraw, onCancel, onSchedule, onNewRequest, onSaved, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
   const stage = sessionJourney(session);
+  const [expanded, setExpanded] = useState(false);
+  const compact = compactMeetingStages.has(stage);
+  const detailsVisible = expanded || scheduleOpen;
+  const detailsId = `meeting-details-${session.id}`;
   const step = sessionJourneyStep(stage);
   const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
   const proposedTimeIsFuture = !!session.scheduled_at && new Date(session.scheduled_at).getTime() > Date.now();
@@ -147,10 +153,22 @@ function SessionLifecycleCard({ session, olderReflection, peerName, canRequestAg
     cancelled: t('conversations.journey.cancelledBody'),
   };
   return (
-    <section className={`conversation-lifecycle-card is-${stage}`} aria-label={t('conversations.statusLabel')} aria-live="polite" data-testid="meeting-next-step">
+    <section className={cn('conversation-lifecycle-card', `is-${stage}`, compact && 'is-compact')} aria-label={t('conversations.statusLabel')} aria-live="polite" data-testid="meeting-next-step">
+      {compact && <button
+        type="button" className="conversation-status-summary" aria-expanded={detailsVisible}
+        aria-controls={detailsId} onClick={() => {
+          if (scheduleOpen) cancelSchedule();
+          setExpanded(!detailsVisible);
+        }}
+      >
+        <span aria-hidden="true" className="conversation-status-icon">{stage === 'cancelled' ? <CircleX /> : <CircleCheck />}</span>
+        <strong>{titles[stage] || statusLabel(session, t)}</strong>
+        <ChevronDown className="conversation-status-chevron" aria-hidden="true" />
+      </button>}
+      <div className="conversation-lifecycle-details" id={detailsId} hidden={compact && !detailsVisible}>
       <div className="conversation-lifecycle-copy">
         {step && <span className="conversation-lifecycle-step">{t('conversations.journey.step', { step })}</span>}
-        <strong>{titles[stage] || statusLabel(session, t)}</strong>
+        {!compact && <strong>{titles[stage] || statusLabel(session, t)}</strong>}
         <span>{descriptions[stage] || t('conversations.journey.closedBody')}</span>
       </div>
       <div className="conversation-lifecycle-actions">
@@ -170,6 +188,7 @@ function SessionLifecycleCard({ session, olderReflection, peerName, canRequestAg
         </div>
         <div className="conversation-lifecycle-scheduler-actions"><Button type="button" size="sm" onClick={saveSchedule} disabled={!scheduledAt || savingSchedule}>{t(savingSchedule ? 'components.meeting.saving' : 'conversations.journey.confirmTime')}</Button><Button type="button" size="sm" variant="ghost" disabled={savingSchedule} onClick={cancelSchedule}>{t('common.cancel')}</Button></div>
       </div>}
+      </div>
     </section>
   );
 }
@@ -265,6 +284,7 @@ export default function Conversations() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const pendingTransition = useRef(false);
+  const shellRef = useRef(null);
   const messagesRef = useRef(null);
   const composerRef = useRef(null);
   const preserveScrollRef = useRef(null);
@@ -279,6 +299,8 @@ export default function Conversations() {
   const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
   const lifecycleSession = reflectionGateSession || selected;
   const showLifecycle = !!lifecycleSession;
+  const lifecycleStage = showLifecycle ? sessionJourney(lifecycleSession) : null;
+  const compactStatus = !selectedGroup && compactMeetingStages.has(lifecycleStage);
   const canRequestAgain = lifecycleSession?.id === selected?.id && !selectedConversationSessions.some(session =>
     (session.status === 'pending' && !isExpired(session)) || session.status === 'scheduled');
 
@@ -572,6 +594,52 @@ export default function Conversations() {
     field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
     if (wasNearBottom) box.scrollTop = box.scrollHeight;
   }, [draft, threadKey]);
+  // On iOS the software keyboard normally shrinks the visual viewport, not
+  // the layout viewport. Resize only this thread and preserve the reader's spot.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const narrow = window.matchMedia('(max-width: 700px)');
+    const shell = shellRef.current;
+    if (!viewport || !shell) return;
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const typing = narrow.matches && composerRef.current && document.activeElement === composerRef.current;
+        const snapToKeyboard = typing && viewport.scale === 1 && Math.max(window.innerHeight, document.documentElement.clientHeight) - viewport.height > 100;
+        const box = messagesRef.current;
+        const wasNearBottom = box && box.scrollHeight - box.clientHeight - box.scrollTop <= 32;
+        if (snapToKeyboard) {
+          shell.style.setProperty('--chat-visual-height', `${viewport.height}px`);
+          shell.style.setProperty('--chat-visual-top', `${Math.max(0, viewport.offsetTop)}px`);
+          shell.dataset.keyboard = 'open';
+        } else {
+          shell.style.removeProperty('--chat-visual-height');
+          shell.style.removeProperty('--chat-visual-top');
+          delete shell.dataset.keyboard;
+        }
+        if (wasNearBottom) box.scrollTop = box.scrollHeight;
+      });
+    };
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    narrow.addEventListener('change', sync);
+    shell.addEventListener('focusin', sync);
+    shell.addEventListener('focusout', sync);
+    sync();
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      narrow.removeEventListener('change', sync);
+      shell.removeEventListener('focusin', sync);
+      shell.removeEventListener('focusout', sync);
+      shell.style.removeProperty('--chat-visual-height');
+      shell.style.removeProperty('--chat-visual-top');
+      delete shell.dataset.keyboard;
+    };
+  }, [threadKey]);
+
   useEffect(() => {
     setOverviewOpen(false);
     setWithdrawOpen(false);
@@ -712,8 +780,21 @@ export default function Conversations() {
   const primaryFilters = ['all', 'needs'];
   const visibleFilters = FILTERS.filter(option => primaryFilters.includes(option.key) || showMoreFilters || option.key === filter);
 
+  const lifecycleCard = !selectedGroup && showLifecycle ? (
+    <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
+                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} peerName={person?.name || ''} canRequestAgain={canRequestAgain} busy={transitioning}
+                onAccept={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}
+                onDecline={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}
+                onWithdraw={() => setWithdrawOpen(true)}
+                onCancel={() => cancelUnheldMeeting(lifecycleSession.id, sessionJourney(lifecycleSession) === 'meeting_set')}
+                onSchedule={() => setScheduleOpen(true)}
+                onNewRequest={() => setNewRequestOpen(true)}
+                onSaved={finishMeetingReflection} scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
+              />
+  ) : null;
+
   return (
-    <section className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection', railCollapsed && 'is-list-collapsed')}>
+    <section ref={shellRef} className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection', railCollapsed && 'is-list-collapsed')}>
       <aside ref={railRef} className="conversation-list" aria-label={t('conversations.title')}>
         <header><div className="conversation-list-heading"><h1>{t('conversations.title')}</h1>{pageLoading ? <Skeleton className="h-5 w-8 rounded-full" /> : <span className="conversation-list-count">{conversationList.filter(session => !session.conversation_archived).length + groups.length}</span>}</div><button type="button" className="conversation-list-toggle" onClick={() => { setRailCollapsed(current => !current); setRailMenu(null); }} aria-label={railCollapsed ? t('conversations.openList') : t('conversations.closeList')} title={railCollapsed ? t('conversations.openList') : t('conversations.closeList')}>{railCollapsed ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}</button></header>
         {railCollapsed && <div className="conversation-rail-controls" role="group" aria-label={t('conversations.title')}>
@@ -822,7 +903,7 @@ export default function Conversations() {
         </div>
       </aside>
 
-      <div className="conversation-thread" aria-busy={loading || threadLoading}>
+      <div className={cn("conversation-thread", compactStatus && "has-compact-status")} aria-busy={loading || threadLoading}>
         {loading && !threadKey ? (
           <div className="conversation-thread-pending" role="status" aria-label={t('common.loading')} />
         ) : showThreadSkeleton && !selected && !selectedGroup ? (
@@ -851,17 +932,9 @@ export default function Conversations() {
                 {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" className="conversation-header-delete" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
               </div>
             </header>}
+            {compactStatus && <div className="conversation-lifecycle-dock">{lifecycleCard}</div>}
             <div className="conversation-messages" ref={messagesRef}>
-              {!selectedGroup && showLifecycle && <SessionLifecycleCard
-                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} peerName={person?.name || ''} canRequestAgain={canRequestAgain} busy={transitioning}
-                onAccept={() => mutateSession({ status: 'scheduled' }).catch(() => setError(t('conversations.error')))}
-                onDecline={() => mutateSession({ status: 'declined' }).catch(() => setError(t('conversations.error')))}
-                onWithdraw={() => setWithdrawOpen(true)}
-                onCancel={() => cancelUnheldMeeting(lifecycleSession.id, sessionJourney(lifecycleSession) === 'meeting_set')}
-                onSchedule={() => setScheduleOpen(true)}
-                onNewRequest={() => setNewRequestOpen(true)}
-                onSaved={finishMeetingReflection} scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
-              />}
+              {!compactStatus && lifecycleCard}
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
                 <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
                 <Skeleton className="h-20 w-1/2 self-end rounded-[var(--panel-radius)]" />
@@ -904,7 +977,7 @@ export default function Conversations() {
 
             <form className="conversation-composer" onSubmit={sendMessage}>
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
-                <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
+                <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>
           </>
         )}
