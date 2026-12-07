@@ -16,6 +16,11 @@ test('templates link to the conversation without trusting user text', () => {
   assert.match(message.text, /View the request: https:\/\/ment-labs.com\/c\/abcdefghijklmnop/);
   assert.match(message.text, /Privacy notice: https:\/\/ment-labs.com\/privacy/);
   assert.match(message.text, /\/c\/abcdefghijklmnop/);
+  assert.match(message.html, /href="https:\/\/ment-labs\.com\/c\/abcdefghijklmnop"[^>]*>View the request<\/a>/);
+  assert.match(message.html, /href="https:\/\/ment-labs\.com\/profile\?tab=availability"[^>]*>Email settings<\/a>/);
+  assert.match(message.html, /href="https:\/\/ment-labs\.com\/privacy"[^>]*>Privacy notice<\/a>/);
+  assert.match(message.html, /The Ment team/);
+  assert.doesNotMatch(message.html, /View the request: https:\/\//);
   assert.doesNotMatch(messageFor('session_request_received', { session_id: 42 }, 'https://ment-labs.com').text, /session=42/);
   assert.equal(messageFor('session_request_received', { session_id: 'bad' }, 'https://ment-labs.com'), null);
 });
@@ -56,6 +61,7 @@ test('message notification contains no member-written content and expires once r
   const content = messageFor('session_message_received', payload, 'https://ment-labs.com', 'abcdefghijklmnop');
   assert.match(content.text, /\/c\/abcdefghijklmnop/);
   assert.doesNotMatch(content.text, /private words/i);
+  assert.doesNotMatch(content.html, /private words/i);
   assert.equal(isDeliverable(notification, session, now, message), true);
   assert.equal(isDeliverable(notification, session, now, { ...message, last_read_at: message.created_at }), false);
   assert.equal(isDeliverable(notification, session, now, { ...message, sender_id: mentor }), false);
@@ -86,8 +92,17 @@ test('group join notifications contain only a generic review link', () => {
   assert.equal(content.subject, 'A new request to join your MENT group');
   assert.match(content.text, /Finance Association/);
   assert.match(content.text, /https:\/\/ment-labs\.com\/groups/);
+  assert.match(content.html, /href="https:\/\/ment-labs\.com\/groups"/);
   assert.equal(isDeliverable(notification, null, now), true);
   assert.equal(isDeliverable(notification, null, now, undefined), true);
+});
+
+test('member supplied group names cannot inject markup into email', () => {
+  const content = messageFor('group_join_request_received', {
+    group_name: '<img src=x onerror="alert(1)">',
+  }, 'https://ment-labs.com');
+  assert.match(content.html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.doesNotMatch(content.html, /<img/);
 });
 
 test('reserved and configured test domains never reach the email provider', () => {

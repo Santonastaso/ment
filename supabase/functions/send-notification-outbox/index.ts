@@ -164,6 +164,7 @@ Deno.serve(async (req) => {
           to: [email],
           subject: content!.subject,
           text: content!.text,
+          html: content!.html,
         }),
       });
       if (!response.ok) {
