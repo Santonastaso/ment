@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Send, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -566,8 +566,11 @@ export default function Conversations() {
   useLayoutEffect(() => {
     const field = composerRef.current;
     if (!field) return;
+    const box = messagesRef.current;
+    const wasNearBottom = box && box.scrollHeight - box.clientHeight - box.scrollTop <= 32;
     field.style.height = 'auto';
     field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
+    if (wasNearBottom) box.scrollTop = box.scrollHeight;
   }, [draft, threadKey]);
   useEffect(() => {
     setOverviewOpen(false);
@@ -833,19 +836,19 @@ export default function Conversations() {
         ) : (
           <>
             {selectedGroup ? <header className="conversation-header">
-              <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
+              <Button className="conversation-back" type="button" variant="ghost" size="icon" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft aria-hidden="true" /></Button>
               <Avatar className="size-9"><AvatarFallback className="text-secondary-foreground"><UsersRound className="size-4" /></AvatarFallback></Avatar>
               <div className="conversation-header-person"><strong>{selectedGroup.name}</strong><span>{selectedGroup.description || t('nav.groups')}</span></div>
-              <div className="conversation-header-actions"><Button type="button" variant="ghost" size="info" onClick={openGroupOverview} aria-label={t('groups.info')} title={t('groups.info')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button></div>
+              <div className="conversation-header-actions"><Button type="button" variant="ghost" size="icon" onClick={openGroupOverview} aria-label={t('groups.info')} title={t('groups.info')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button></div>
             </header> : <header className="conversation-header">
-              <button className="conversation-back" type="button" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft /></button>
-              {person?.id ? <Link to={`/profile/${person.id}`} className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label={`${t('conversations.profile')}: ${person.name || ''}`} title={t('conversations.profile')}>
+              <Button className="conversation-back" type="button" variant="ghost" size="icon" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft aria-hidden="true" /></Button>
+              {person?.id ? <Link to={`/profile/${person.id}`} className="conversation-peer-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label={`${t('conversations.profile')}: ${person.name || ''}`} title={t('conversations.profile')}>
                 <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
               </Link> : <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>}
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession && reflectionGateSession.id !== selected.id ? t('conversations.journey.earlierReflectionTitle') : stateLabel(selected, rowState(selected), t, lang)}</span></div>
               <div className="conversation-header-actions">
-                <Button type="button" variant="ghost" size="info" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
-                {peerHistoryAvailable && <Button type="button" variant="ghost" size="info" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
+                <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
+                {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
@@ -900,8 +903,8 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-                <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} spellCheck={false} autoCorrect="off" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
-                <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><Send /></Button>
+                <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
+                <Button type="submit" size="icon" className="send-spark" disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>
           </>
         )}
