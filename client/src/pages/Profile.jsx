@@ -13,6 +13,7 @@ import CareerEntryFields, { departmentOptions } from '../components/CareerEntryF
 import CvImport from '../components/CvImport.jsx';
 import { formatDay } from '../lib/utils.js';
 import ProfileReflection from '../components/ProfileReflection.jsx';
+import MeetingReflectionHistory from '../components/MeetingReflectionHistory.jsx';
 import { PageShell } from '../components/PageShell.jsx';
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { monthYearValue, parseMonthYear } from '../lib/monthYear.mjs';
@@ -997,21 +998,27 @@ export default function Profile() {
       )}
 
       {isOwnProfile && tab === 'reflections' && (
-        <Surface className="profile-section scroll-mt-8" id="reflection-log">
-          <SurfaceHeader
-            title={t('profile.reflection.title')}
-            description={
-              <>
-                {t('profile.reflection.descPrefix')}
-                <a href="https://esco.ec.europa.eu/en" target="_blank" rel="noreferrer" className="text-primary hover:underline">{t('profile.reflection.escoLink')}</a>
-                {t('profile.reflection.descSuffix')}
-              </>
-            }
-          />
-          <SurfaceBody className="pt-5">
-            <ProfileReflection history aiOff={!!profile.ai_opt_out} draft={reflectionDraft} onDraftChange={setReflectionDraft} onSkillsApplied={refreshProfile} open={reflectionOpen} onOpenChange={setReflectionOpen} returnFocus={reflectionTriggerRef} />
-          </SurfaceBody>
-        </Surface>
+        <>
+          <Surface className="profile-section scroll-mt-8" id="reflection-log">
+            <SurfaceHeader
+              title={t('profile.reflection.weeklyTitle')}
+              description={
+                <>
+                  {t('profile.reflection.descPrefix')}
+                  <a href="https://esco.ec.europa.eu/en" target="_blank" rel="noreferrer" className="text-primary hover:underline">{t('profile.reflection.escoLink')}</a>
+                  {t('profile.reflection.descSuffix')}
+                </>
+              }
+            />
+            <SurfaceBody className="pt-5">
+              <ProfileReflection history aiOff={!!profile.ai_opt_out} draft={reflectionDraft} onDraftChange={setReflectionDraft} onSkillsApplied={refreshProfile} open={reflectionOpen} onOpenChange={setReflectionOpen} returnFocus={reflectionTriggerRef} />
+            </SurfaceBody>
+          </Surface>
+          <Surface className="profile-section profile-reflection-meeting" id="meeting-reflection-log">
+            <SurfaceHeader title={t('profile.reflection.meetingTitle')} description={t('profile.reflection.meetingDesc')} />
+            <SurfaceBody className="pt-5"><MeetingReflectionHistory /></SurfaceBody>
+          </Surface>
+        </>
       )}
       </div>
       </div>

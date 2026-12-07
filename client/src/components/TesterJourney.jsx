@@ -177,19 +177,21 @@ export default function TesterJourney({ userId, lang }) {
 
   return <section className="mx-auto mb-6 max-w-4xl rounded-[var(--panel-radius)] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5" aria-label={labels.title}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-base font-semibold">{labels.title}</h2><p className="mt-1 text-sm text-muted-foreground">{labels.live}</p></div>
+      <div><h2 className="text-base font-semibold">{labels.title}</h2><p className="mt-1 text-sm text-muted-foreground">{labels.soloNote}</p></div>
       <Button type="button" size="sm" variant="ghost" onClick={refresh} disabled={refreshing}>{labels.refresh}</Button>
     </div>
-    <p className="mt-4 text-sm" role="status">{error ? labels.error : sessions ? labels[stage] : '…'}</p>
-    <div className="mt-3 flex flex-wrap gap-2">
-      {stage === 'ready' && sessions ? <ButtonLink size="sm" to="/explorer">{labels.request}</ButtonLink>
-        : current ? <ButtonLink size="sm" to={sessionPath(current)}>{labels.chat}</ButtonLink> : null}
-      <ButtonLink size="sm" variant="outline" to="/groups">{labels.group}</ButtonLink>
-    </div>
-    <details className="mt-4 border-t border-[var(--border-subtle)] pt-3">
-      <summary className="cursor-pointer text-sm font-medium">{labels.solo}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">{labels.soloNote}</p>
+    <section aria-label={labels.solo} className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+      <h3 className="text-sm font-semibold">{labels.solo}</h3>
       <PracticeJourney labels={labels} lang={lang} />
-    </details>
+    </section>
+    <section aria-label={labels.live} className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+      <h3 className="text-sm font-semibold">{labels.live}</h3>
+      <p className="mt-2 text-sm" role="status">{error ? labels.error : sessions ? labels[stage] : '…'}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {stage === 'ready' && sessions ? <ButtonLink size="sm" to="/explorer">{labels.request}</ButtonLink>
+          : current ? <ButtonLink size="sm" to={sessionPath(current)}>{labels.chat}</ButtonLink> : null}
+        <ButtonLink size="sm" variant="outline" to="/groups">{labels.group}</ButtonLink>
+      </div>
+    </section>
   </section>;
 }
