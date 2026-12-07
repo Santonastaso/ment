@@ -625,10 +625,9 @@ test('scheduled meeting controls disclose without covering the transcript @respo
   await page.goto('/groups');
   await page.evaluate(() => {
     Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() + 86400000).toISOString() });
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
   });
-  if (page.viewportSize().width <= 700) await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  await page.goto('/conversations?session=1');
   const state = page.getByTestId('meeting-next-step');
   const summary = state.getByRole('button', { name: /^Meeting/ });
   const change = state.getByRole('button', { name: 'Change time', exact: true });
@@ -651,10 +650,9 @@ test('phone composer stays in the shortened visual viewport and keeps drafts @re
       id: 100 + index, session_id: 1, sender_id: 'peer-1', kind: 'message',
       body: `Preview line ${index + 1}`, created_at: new Date(Date.UTC(2026, 10, 10, 10, index)).toISOString(),
     }));
+    sessionStorage.setItem('ment.fixture.messages', JSON.stringify(window.fixture.messages));
   });
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  await page.goto('/conversations?session=1');
   const lastMessage = page.getByText('Preview line 20', { exact: true });
   await expect(lastMessage).toBeInViewport({ ratio: 1 });
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -1777,6 +1775,7 @@ test('chat rail previews the latest message after send and reload', async ({ pag
 test('a closed request offers a fresh request from the chat', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await page.evaluate(() => { window.fixture.sessions[0].status = 'cancelled'; window.dispatchEvent(new Event('focus')); });
+  await page.getByTestId('meeting-next-step').getByRole('button', { name: 'Cancelled', exact: true }).click();
   await page.getByRole('button', { name: 'Request another session' }).click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
