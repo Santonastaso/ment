@@ -328,6 +328,13 @@ test('Eva can practice the full journey alone and open the real test conversatio
   await flows.getByRole('textbox', { name: 'Send a follow-up message' }).fill('Thanks for the conversation.');
   await flows.getByRole('button', { name: 'Send follow-up' }).click();
   await expect(flows.getByText('Both reflections are complete and your follow-up was sent. No real data changed.')).toBeVisible();
+  const emailPreviews = flows.getByRole('region', { name: 'See both sides of meeting emails' });
+  await emailPreviews.getByRole('button', { name: 'Send previews' }).click();
+  await expect(emailPreviews.getByRole('status')).toContainText('1 preview email(s) sent to tester@essec.edu.');
+  await emailPreviews.getByLabel('Email event').selectOption('cancelled');
+  await emailPreviews.getByRole('button', { name: 'Send previews' }).click();
+  await expect(emailPreviews.getByRole('status')).toContainText('2 preview email(s) sent to tester@essec.edu.');
+  expect(await page.evaluate(() => window.fixture.emailPreviewRequests)).toEqual(['request', 'cancelled']);
   expect(await page.evaluate(() => window.fixture.calls.filter(call => call.method !== 'get' && (call.path === '/sessions' || call.path.startsWith('/sessions/'))))).toEqual([]);
   await flows.getByRole('button', { name: 'Start again' }).click();
   await expect(flows.getByRole('button', { name: 'Send practice request' })).toBeVisible();
@@ -507,16 +514,26 @@ test('profile overview shows saved skills before the first session and CV can up
 
 test('profile biography is readable without a popup and its identity uses the app type scale', async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(() => { window.fixture.profile = { ...window.fixture.user, bio: 'I help students connect their ideas to real work.', department: 'Engineering' }; });
+  await page.evaluate(() => { window.fixture.profile = { ...window.fixture.user, bio: 'I help students connect their ideas to real work.', department: 'Engineering', linkedin_url: 'https://www.linkedin.com/in/viewer' }; });
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   const about = page.getByRole('region', { name: 'About' });
   await expect(about).toContainText('I help students connect their ideas to real work.');
+  await expect(about.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/viewer');
+  await expect(page.locator('.profile-identity-meta').getByRole('link', { name: 'LinkedIn' })).toHaveCount(0);
   await expect(page.locator('.profile-identity-row').getByRole('button', { name: 'Viewer Student' })).toHaveCount(0);
   const factSize = await page.locator('.profile-identity-facts > span').first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   expect(factSize).toBeGreaterThanOrEqual(13);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(about).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('the chat peer avatar opens their profile directly', async ({ page }) => {
+  await page.goto('/conversations?session=1');
+  const avatar = page.locator('.conversation-header').getByRole('link', { name: 'View profile: Peer 1' });
+  await expect(avatar).toHaveAttribute('href', '/profile/peer-1');
+  await avatar.click();
+  await expect(page).toHaveURL(/\/profile\/peer-1$/);
 });
 
 test('a discovered member can open a full profile before any conversation exists', async ({ page }) => {
