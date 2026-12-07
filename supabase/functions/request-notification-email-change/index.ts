@@ -1,5 +1,6 @@
 import { corsHeaders, jsonError, jsonOk, requireUser } from '../_shared/index.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
+import { notificationEmail } from '../_shared/notification-content.mjs';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const hex = (bytes: Uint8Array) => [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
@@ -40,12 +41,18 @@ Deno.serve(async (req) => {
   if (saveError) return jsonError('verification_save_failed', 500);
 
   try {
+    const content = notificationEmail(
+      'Confirm your MENT notification address',
+      ['Confirm this address while signed in to MENT.', 'The link expires in 30 minutes. If you did not request this, you can ignore this email.'],
+      'Confirm email address',
+      `${origin}/profile?tab=availability#verify-notification-email=${token}`,
+      origin,
+    );
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({
-        from, to: [email], subject: 'Confirm your MENT notification address',
-        text: `Open this link while signed in to MENT to confirm your notification address:\n\n${origin}/profile?tab=availability#verify-notification-email=${token}\n\nThe link expires in 30 minutes. If you did not request this, ignore this email.`,
+        from, to: [email], ...content,
       }),
       signal: AbortSignal.timeout(15_000),
     });
