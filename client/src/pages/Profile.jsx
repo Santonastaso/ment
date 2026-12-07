@@ -963,7 +963,7 @@ export default function Profile() {
                   </div>
                 </div>
               ) : (
-                <div key={entry.id} className="flex items-start justify-between gap-3">
+                <div key={entry.id} className="profile-career-entry flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-sm text-foreground">{entry.role}</p>
                     <p className="text-xs text-muted-foreground">
@@ -978,7 +978,7 @@ export default function Profile() {
                     )}
                   </div>
                   {isOwnProfile && (
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="profile-career-actions flex shrink-0 items-center gap-2">
                       <Button variant="ghost" size="sm" disabled={careerBusy} onClick={() => startEditCareer(entry)}>{t('profile.career.edit')}</Button>
                       <Button variant="danger" size="sm" disabled={careerBusy} onClick={() => handleDeleteCareer(entry.id)}>
                         {t('profile.career.remove')}

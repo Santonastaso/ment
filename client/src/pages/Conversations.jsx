@@ -848,7 +848,7 @@ export default function Conversations() {
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession && reflectionGateSession.id !== selected.id ? t('conversations.journey.earlierReflectionTitle') : stateLabel(selected, rowState(selected), t, lang)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
-                {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
+                {peerHistoryAvailable && <Button type="button" variant="ghost" size="icon" className="conversation-header-delete" onClick={deleteConversation} disabled={deleting} aria-label={t('conversations.delete')} title={t('conversations.delete')}><Trash2 aria-hidden="true" /></Button>}
               </div>
             </header>}
             <div className="conversation-messages" ref={messagesRef}>
