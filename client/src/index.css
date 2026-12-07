@@ -1371,3 +1371,40 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 @media (max-width: 460px) {
   .conversation-filters { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Mobile screens need their own flow, not desktop rails squeezed into 320px. */
+@media (max-width: 700px) {
+  .profile-overview-layout:not(.is-editing) > .profile-overview-header .profile-identity-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main { width: 100%; }
+  .profile-career-entry { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .profile-career-entry + .profile-career-entry { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+  .profile-career-entry p { overflow-wrap: anywhere; }
+  .profile-career-actions { flex-wrap: wrap; }
+  .profile-career-actions [data-slot="button"] { min-height: 44px; }
+
+  .discovery-page-title { position: relative; top: auto; margin-bottom: 0; }
+  .discovery-greeting-scene { padding-block-start: 1rem; }
+  .discovery-ask-block .discovery-home-row { flex-shrink: 0; }
+  .discovery-ask-block .discovery-history summary { width: fit-content; min-height: 44px; gap: 8px; }
+  .discovery-ask-block .discovery-history summary > span:last-child { position: static; transform: none; }
+  .discovery-ask-block .discovery-history-list { position: static; width: 100%; margin-top: 6px; }
+
+  /* Back replaces the global menu in a phone thread; the inbox restores it.
+     Delete remains in the details dialog and in the desktop toolbar. */
+  .mobile-nav-trigger:has(+ .app-main .conversations-shell.has-selection),
+  .conversation-header .conversation-header-delete { display: none; }
+  .conversation-header { margin-inline: 12px; }
+  .conversation-header-person strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* An informational status should not obscure the transcript while reading. */
+  .conversation-lifecycle-card:is(.is-waiting_for_other_reflection, .is-complete) { position: static; }
+}

@@ -83,11 +83,14 @@ jobs:
 
       - run: npm audit --prefix client --audit-level=high
 
-      - name: Install test browser
-        run: npx playwright install --with-deps chromium
+      - name: Install test browsers
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Verify user journeys with isolated fixtures
         run: timeout --signal=TERM 15m npm run test:browser
+
+      - name: Verify the phone layout with WebKit and the desktop layout with Chromium
+        run: npx playwright test -c playwright.responsive.config.mjs
 
       # Never upload raw browser output, screenshots, traces or reports.
       # The evidence job retains allowlisted results on success and failure.

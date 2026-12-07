@@ -549,6 +549,78 @@ test('a discovered member can open a full profile before any conversation exists
   await expect(page.getByTestId('request-session')).toBeVisible();
 });
 
+test('public profile phone layout does not collapse the name beside its action @responsive', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    Object.assign(window.fixture.peer, { name: 'Alexandria Testperson', session_id: 1 });
+  });
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
+  await page.locator('nav').getByRole('link', { name: 'Explorer' }).click();
+  await page.locator('.directory-results .person-row-name').first().click();
+  const name = page.locator('.profile-identity-name');
+  await expect(name).toHaveText('Alexandria Testperson');
+  await expect(page.getByRole('link', { name: 'Open chat', exact: true })).toBeVisible();
+  await page.setViewportSize({width:320,height:680});
+  expect((await name.boundingBox()).width).toBeGreaterThan(150);
+  const identity = page.locator('.profile-identity-main');
+  const actions = page.locator('.profile-identity-row > .shrink-0');
+  expect((await actions.boundingBox()).y).toBeGreaterThan((await identity.boundingBox()).y);
+});
+
+test('career actions sit below descriptive text and Home greeting clears the header @responsive', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.fixture.profile = {...window.fixture.user, career:[{id:1, role:'Senior Frontend Engineer', description:'Owns the core interface and shared components.', department:'Engineering', company:'Test company'}]};
+  });
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
+  await page.locator('nav').getByRole('link', {name:'My profile'}).click();
+  await page.getByRole('tab', {name:'Experience'}).click();
+  await page.setViewportSize({width:320,height:680});
+  const role = page.getByText('Senior Frontend Engineer',{exact:true});
+  await expect(role).toBeVisible();
+  expect((await role.boundingBox()).width).toBeGreaterThan(210);
+  expect((await page.getByRole('button',{name:'Edit',exact:true}).boundingBox()).y).toBeGreaterThan((await role.boundingBox()).y);
+  await page.goto('/');
+  const header = page.locator('.discovery-page-title');
+  const greeting = page.locator('.discovery-greeting-scene');
+  const [a,b] = await Promise.all([header.boundingBox(),greeting.boundingBox()]);
+  expect(b.y).toBeGreaterThanOrEqual(a.y+a.height-1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('conversation header keeps names readable and actions reachable @responsive', async ({ page }) => {
+  const isPhone = page.viewportSize().width <= 700;
+  await page.goto('/conversations?session=1');
+  const header = page.locator('.conversation-header');
+  const back = header.locator('.conversation-back');
+  const remove = header.getByRole('button', { name: 'Delete conversation' });
+  const title = header.locator('.conversation-header-person');
+  await expect(title).toContainText('Peer 1');
+  expect((await title.boundingBox()).width).toBeGreaterThanOrEqual(isPhone ? 140 : 200);
+  const info = header.getByRole('button', { name: 'Request overview' });
+  const infoRect = await info.boundingBox();
+  expect(infoRect.width).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+  if (isPhone) {
+    await expect(back).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
+    await expect(remove).toBeHidden();
+  } else {
+    await expect(back).toBeHidden();
+    await expect(remove).toBeVisible();
+  }
+  await info.click();
+  const dialog = page.getByRole('dialog', { name: 'Request overview' });
+  await expect(dialog.getByRole('button', { name: 'Delete conversation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  if (isPhone) {
+    await back.click();
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+  }
+});
+
 test('notification address changes only after confirmation', async ({ page }) => {
   await page.goto('/profile?tab=availability');
   const field = page.getByRole('textbox', { name: 'Email for notifications' });
