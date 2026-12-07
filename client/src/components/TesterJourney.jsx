@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from 'react';
 import api from '../api/index.js';
+import { supabase } from '../lib/supabase.js';
 import { isExpired, needsMeetingReflection } from '../lib/conversations.mjs';
 import { formatDayTime } from '../lib/utils.js';
 import { sessionPath } from '../lib/conversationLinks.mjs';
@@ -35,6 +36,10 @@ const copy = {
     followupPractice: 'Send a follow-up message', sendFollowup: 'Send follow-up',
     done: 'Both reflections are complete and your follow-up was sent. No real data changed.', again: 'Start again',
     requestSummary: 'Request: {subject}', timeSummary: 'Proposed time: {time}',
+    emailTitle: 'See both sides of meeting emails', emailHelp: 'Send the real email templates to your notification address as labelled test previews. No partner receives these previews.',
+    emailEvent: 'Email event', emailSend: 'Send previews', emailSending: 'Sending…', emailSent: '{count} preview email(s) sent to {email}.',
+    emailError: 'Could not send the preview. Try again.', emailBlocked: 'Set a deliverable notification address in Profile → Availability first.', emailRate: 'Preview limit reached. Try again in an hour.',
+    emailScenarios: { request: 'Request received · recipient', accepted: 'Request accepted · requester', declined: 'Request declined · requester', withdrawn: 'Request withdrawn · recipient', scheduled: 'Meeting time set · both', rescheduled: 'Time changed · both', cancelled: 'Meeting cancelled · both', message: 'New message · both', reminder: 'Meeting reminder · both' },
   },
   fr: {
     title: 'Tester une rencontre de bout en bout', live: 'Test réel avec votre partenaire', solo: 'S’entraîner seul',
@@ -58,6 +63,10 @@ const copy = {
     followupPractice: 'Envoyer un message de suivi', sendFollowup: 'Envoyer le suivi',
     done: 'Les deux bilans sont terminés et le suivi est envoyé. Aucune vraie donnée n’a changé.', again: 'Recommencer',
     requestSummary: 'Demande : {subject}', timeSummary: 'Date proposée : {time}',
+    emailTitle: 'Voir les e-mails des deux participants', emailHelp: 'Recevez les vrais modèles sous forme de prévisualisations identifiées. Votre partenaire ne les reçoit pas.',
+    emailEvent: 'Événement', emailSend: 'Envoyer les prévisualisations', emailSending: 'Envoi…', emailSent: '{count} e-mail(s) de test envoyé(s) à {email}.',
+    emailError: 'Envoi impossible. Réessayez.', emailBlocked: 'Indiquez une adresse de notification valide dans Profil → Disponibilité.', emailRate: 'Limite atteinte. Réessayez dans une heure.',
+    emailScenarios: { request: 'Demande reçue · destinataire', accepted: 'Demande acceptée · demandeur', declined: 'Demande refusée · demandeur', withdrawn: 'Demande retirée · destinataire', scheduled: 'Horaire fixé · les deux', rescheduled: 'Horaire modifié · les deux', cancelled: 'Rencontre annulée · les deux', message: 'Nouveau message · les deux', reminder: 'Rappel de rencontre · les deux' },
   },
   it: {
     title: 'Prova un incontro dall’inizio alla fine', live: 'Test reale con il partner', solo: 'Prova l’intero percorso da solo',
@@ -81,6 +90,10 @@ const copy = {
     followupPractice: 'Invia un messaggio di seguito', sendFollowup: 'Invia seguito',
     done: 'Entrambe le riflessioni sono complete e il seguito è inviato. Nessun dato reale è cambiato.', again: 'Ricomincia',
     requestSummary: 'Richiesta: {subject}', timeSummary: 'Orario proposto: {time}',
+    emailTitle: 'Vedi le email di entrambi i partecipanti', emailHelp: 'Ricevi i modelli reali come anteprime di prova contrassegnate. Il partner non le riceve.',
+    emailEvent: 'Evento email', emailSend: 'Invia anteprime', emailSending: 'Invio…', emailSent: '{count} email di prova inviate a {email}.',
+    emailError: 'Impossibile inviare le anteprime. Riprova.', emailBlocked: 'Imposta un indirizzo per le notifiche valido in Profilo → Disponibilità.', emailRate: 'Limite raggiunto. Riprova tra un’ora.',
+    emailScenarios: { request: 'Richiesta ricevuta · destinatario', accepted: 'Richiesta accettata · richiedente', declined: 'Richiesta rifiutata · richiedente', withdrawn: 'Richiesta ritirata · destinatario', scheduled: 'Orario fissato · entrambi', rescheduled: 'Orario cambiato · entrambi', cancelled: 'Incontro annullato · entrambi', message: 'Nuovo messaggio · entrambi', reminder: 'Promemoria incontro · entrambi' },
   },
 };
 
@@ -150,8 +163,30 @@ export default function TesterJourney({ userId, lang }) {
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [emailScenario, setEmailScenario] = useState('request');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailStatus, setEmailStatus] = useState('');
   const labels = copy[lang] || copy.en;
   const peerId = peers.get(userId);
+
+  async function sendEmailPreviews() {
+    setEmailSending(true);
+    setEmailStatus('');
+    try {
+      const { data, error } = await supabase.functions.invoke('send-tester-email-previews', { body: { scenario: emailScenario } });
+      let reason = data?.error;
+      if (!reason && error?.context?.json) {
+        try { reason = (await error.context.clone().json()).error; } catch { /* keep the generic error */ }
+      }
+      reason ||= error?.message;
+      if (reason) {
+        setEmailStatus(reason === 'recipient_email_blocked' ? labels.emailBlocked : reason === 'rate_limited' ? labels.emailRate : labels.emailError);
+      } else {
+        setEmailStatus(labels.emailSent.replace('{count}', data.sent).replace('{email}', data.email));
+      }
+    } catch { setEmailStatus(labels.emailError); }
+    finally { setEmailSending(false); }
+  }
 
   async function refresh() {
     setRefreshing(true);
@@ -192,6 +227,19 @@ export default function TesterJourney({ userId, lang }) {
           : current ? <ButtonLink size="sm" to={sessionPath(current)}>{labels.chat}</ButtonLink> : null}
         <ButtonLink size="sm" variant="outline" to="/groups">{labels.group}</ButtonLink>
       </div>
+    </section>
+    <section aria-label={labels.emailTitle} className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+      <h3 className="text-sm font-semibold">{labels.emailTitle}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{labels.emailHelp}</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="grid min-w-56 flex-1 gap-1 text-sm font-medium">{labels.emailEvent}
+          <select className="input" value={emailScenario} onChange={event => setEmailScenario(event.target.value)}>
+            {Object.entries(labels.emailScenarios).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <Button type="button" size="sm" disabled={emailSending} onClick={sendEmailPreviews}>{emailSending ? labels.emailSending : labels.emailSend}</Button>
+      </div>
+      {emailStatus && <p role="status" className="mt-2 text-sm">{emailStatus}</p>}
     </section>
   </section>;
 }

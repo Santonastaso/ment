@@ -34,6 +34,9 @@ verify_jwt = false
 [functions.request-notification-email-change]
 verify_jwt = true
 
+[functions.send-tester-email-previews]
+verify_jwt = true
+
 [functions.discovery-assistant]
 verify_jwt = true
 

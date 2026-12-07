@@ -364,6 +364,10 @@ export const test = base.extend({
             sessionStorage.setItem('ment.fixture.pendingNotificationEmail',body.email);
             return {data:{verification_sent:true},error:null};
           }
+          if(name==='send-tester-email-previews') {
+            window.fixture.emailPreviewRequests=[...(window.fixture.emailPreviewRequests||[]),body.scenario];
+            return {data:{sent:['scheduled','rescheduled','cancelled','message','reminder'].includes(body.scenario)?2:1,email:'tester@essec.edu'},error:null};
+          }
           if(name==='admin-create-user') {
             if(body.action==='capabilities') {
               if(window.fixture.adminCapabilitiesUnavailable) return {

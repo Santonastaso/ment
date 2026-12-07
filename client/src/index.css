@@ -281,6 +281,8 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .profile-identity-facts > span { display: flex; min-width: 0; align-items: center; color: var(--secondary-foreground); font-size: var(--type-label); line-height: 20px; overflow-wrap: anywhere; }
 .profile-identity-fact-wide { grid-column: 1 / -1; }
 .profile-about { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.profile-about-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-about-heading a { font-size: var(--type-label); white-space: nowrap; }
 .profile-about h3 { margin: 0 0 6px; color: var(--foreground); font-size: var(--type-label); font-weight: var(--font-weight-semibold); line-height: 20px; }
 .profile-about p { margin: 0; color: var(--secondary-foreground); font-size: var(--type-label); line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-workspace .profile-reflection-meeting { margin-top: 32px; border-top: 1px solid var(--border-subtle); padding-top: 32px; }

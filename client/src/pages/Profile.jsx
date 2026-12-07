@@ -603,7 +603,6 @@ export default function Profile() {
                   {editing ? null : (
                     <>
                   {profileFacts.length > 0 && <span className="profile-identity-facts">{profileFacts.map(fact => <span key={fact}>{fact}</span>)}</span>}
-                      {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
                     </>
                   )}
                 </div>
@@ -632,10 +631,13 @@ export default function Profile() {
               )}
             </div>
           </div>
-          {!editing && (profile.bio || headlineSummary) && (
+          {!editing && (profile.bio || headlineSummary || linkedinHref) && (
             <section className="profile-about" aria-label={t('profile.about.title')}>
-              <h3>{t('profile.about.title')}</h3>
-              <p>{profile.bio || headlineSummary}</p>
+              <div className="profile-about-heading">
+                <h3>{t('profile.about.title')}</h3>
+                {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
+              </div>
+              {(profile.bio || headlineSummary) && <p>{profile.bio || headlineSummary}</p>}
             </section>
           )}
           {!isOwnProfile && profile.mentorship_available === false && (
