@@ -623,6 +623,7 @@ test('conversation header keeps names readable and actions reachable @responsive
 
 test('scheduled meeting controls disclose without covering the transcript @responsive', async ({ page }) => {
   await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
   await page.evaluate(() => {
     Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() + 86400000).toISOString() });
     sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
@@ -645,6 +646,7 @@ test('scheduled meeting controls disclose without covering the transcript @respo
 test('phone composer stays in the shortened visual viewport and keeps drafts @responsive', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
   await page.evaluate(() => {
     window.fixture.messages['/sessions/1/messages'] = Array.from({ length: 20 }, (_, index) => ({
       id: 100 + index, session_id: 1, sender_id: 'peer-1', kind: 'message',
@@ -653,7 +655,7 @@ test('phone composer stays in the shortened visual viewport and keeps drafts @re
     sessionStorage.setItem('ment.fixture.messages', JSON.stringify(window.fixture.messages));
   });
   await page.goto('/conversations?session=1');
-  const lastMessage = page.getByText('Preview line 20', { exact: true });
+  const lastMessage = page.locator('.conversation-messages').getByText('Preview line 20', { exact: true });
   await expect(lastMessage).toBeInViewport({ ratio: 1 });
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   await composer.fill('A draft that stays put');
