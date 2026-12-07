@@ -555,7 +555,7 @@ test('public profile phone layout does not collapse the name beside its action @
     Object.assign(window.fixture.peer, { name: 'Alexandria Testperson', session_id: 1 });
   });
   const menu = page.getByRole('button', { name: 'Open navigation' });
-  if (await menu.isVisible()) await menu.click();
+  if (page.viewportSize().width <= 700) await menu.click();
   await page.locator('nav').getByRole('link', { name: 'Explorer' }).click();
   await page.locator('.directory-results .person-row-name').first().click();
   const name = page.locator('.profile-identity-name');
@@ -574,7 +574,7 @@ test('career actions sit below descriptive text and Home greeting clears the hea
     window.fixture.profile = {...window.fixture.user, career:[{id:1, role:'Senior Frontend Engineer', description:'Owns the core interface and shared components.', department:'Engineering', company:'Test company'}]};
   });
   const menu = page.getByRole('button', { name: 'Open navigation' });
-  if (await menu.isVisible()) await menu.click();
+  if (page.viewportSize().width <= 700) await menu.click();
   await page.locator('nav').getByRole('link', {name:'My profile'}).click();
   await page.getByRole('tab', {name:'Experience'}).click();
   await page.setViewportSize({width:320,height:680});
