@@ -74,6 +74,34 @@ export function messageFor(topic, payload, origin, routeToken) {
     ["Your request was accepted. The conversation is open on MENT, so you can share what you'd like to discuss and agree on a time."],
     'Open the conversation', sessionLink, origin,
   );
+  if (topic === 'session_request_declined') return email(
+    'Your MENT request was declined',
+    ['The person you contacted cannot take this request. You can find someone else to speak with on MENT.'],
+    'Explore members', `${origin}/explorer`, origin,
+  );
+  if (topic === 'session_request_withdrawn') return email(
+    'A MENT request was withdrawn',
+    ['The requester withdrew their request. There is nothing you need to do.'],
+    'Open the conversation', sessionLink, origin,
+  );
+  if (topic === 'session_meeting_cancelled') {
+    const time = typeof payload.scheduled_at === 'string' ? new Date(payload.scheduled_at) : null;
+    const when = time && !Number.isNaN(time.getTime()) ? ` scheduled for ${formatMeetingTime(time)}` : '';
+    return email(
+      'Your MENT meeting was cancelled',
+      [`The other person cancelled your meeting${when}. You can review the conversation in MENT.`],
+      'Open the conversation', sessionLink, origin,
+    );
+  }
+  if (topic === 'session_meeting_time_confirmed' || topic === 'session_meeting_rescheduled') {
+    const time = typeof payload.scheduled_at === 'string' ? new Date(payload.scheduled_at) : null;
+    if (!time || Number.isNaN(time.getTime())) return null;
+    return email(
+      topic === 'session_meeting_time_confirmed' ? 'Your MENT meeting time is set' : 'Your MENT meeting time changed',
+      [`Your meeting is now scheduled for ${formatMeetingTime(time)}.`],
+      'Open the conversation', sessionLink, origin,
+    );
+  }
   if (topic === 'session_message_received') return email(
     'You have a new message on MENT',
     ['You have a new message waiting in one of your MENT conversations.'],
@@ -138,6 +166,19 @@ export function isDeliverable(
   }
   if (row.topic === 'session_request_accepted') {
     return session.status === 'scheduled' && session.mentee_id === row.user_id;
+  }
+  if (['session_request_declined', 'session_request_withdrawn',
+    'session_meeting_cancelled', 'session_meeting_time_confirmed',
+    'session_meeting_rescheduled'].includes(row.topic)) {
+    const actor = payload.actor_id;
+    if (actor !== session.mentor_id && actor !== session.mentee_id) return false;
+    if (row.user_id !== (actor === session.mentor_id ? session.mentee_id : session.mentor_id)) return false;
+    if (row.topic === 'session_request_declined') return session.status === 'declined' && actor === session.mentor_id;
+    if (row.topic === 'session_request_withdrawn') return session.status === 'cancelled' && actor === session.mentee_id;
+    if (row.topic === 'session_meeting_cancelled') return session.status === 'cancelled';
+    const scheduled = new Date(payload.scheduled_at).getTime();
+    return session.status === 'scheduled' && Number.isFinite(scheduled) &&
+      scheduled === new Date(session.scheduled_at).getTime();
   }
   if (['session_message_received', 'session_message_unread_reminder_24h', 'session_message_unread_reminder_48h'].includes(row.topic)) {
     const messageId = Number(payload.message_id);

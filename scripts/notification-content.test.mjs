@@ -37,6 +37,31 @@ test('acceptance is sent only to the requester for an accepted session', () => {
   assert.equal(isDeliverable(row('session_request_accepted', mentor), accepted, now), false);
 });
 
+test('meeting cancellation reaches only the other participant and names the former time', () => {
+  const payload = { session_id: 42, actor_id: mentor, scheduled_at: '2026-11-12T14:30:00Z' };
+  const cancelled = { ...session, status: 'cancelled', scheduled_at: payload.scheduled_at };
+  const content = messageFor('session_meeting_cancelled', payload, 'https://ment-labs.com', 'abcdefghijklmnop');
+  assert.match(content.subject, /meeting was cancelled/);
+  assert.match(content.text, /Thursday 12 November 2026 at 15:30 CET/);
+  assert.match(content.html, /href="https:\/\/ment-labs\.com\/c\/abcdefghijklmnop"/);
+  assert.equal(isDeliverable(row('session_meeting_cancelled', mentee, payload), cancelled, now), true);
+  assert.equal(isDeliverable(row('session_meeting_cancelled', mentor, payload), cancelled, now), false);
+  assert.equal(isDeliverable(row('session_meeting_cancelled', mentee, payload), session, now), false);
+});
+
+test('request outcomes and time changes are delivered only while current', () => {
+  const declined = { session_id: 42, actor_id: mentor };
+  const withdrawn = { session_id: 42, actor_id: mentee };
+  assert.equal(isDeliverable(row('session_request_declined', mentee, declined), { ...session, status: 'declined' }, now), true);
+  assert.equal(isDeliverable(row('session_request_withdrawn', mentor, withdrawn), { ...session, status: 'cancelled' }, now), true);
+  assert.match(messageFor('session_request_declined', declined, 'https://ment-labs.com').html, /href="https:\/\/ment-labs\.com\/explorer"/);
+  const payload = { session_id: 42, actor_id: mentor, scheduled_at: '2026-11-12T14:30:00Z' };
+  const scheduled = { ...session, status: 'scheduled', scheduled_at: payload.scheduled_at };
+  assert.equal(isDeliverable(row('session_meeting_rescheduled', mentee, payload), scheduled, now), true);
+  assert.equal(isDeliverable(row('session_meeting_rescheduled', mentee, payload), { ...scheduled, scheduled_at: '2026-11-13T14:30:00Z' }, now), false);
+  assert.match(messageFor('session_meeting_rescheduled', payload, 'https://ment-labs.com').text, /15:30 CET/);
+});
+
 test('reminder is discarded after rescheduling or cancellation', () => {
   const payload = { session_id: 42, scheduled_at: '2026-09-30T10:00:00Z' };
   const reminder = row('meeting_reminder', mentor, payload);
