@@ -305,7 +305,6 @@ test('Eva can practice the full journey alone and open the real test conversatio
   const flows = page.getByRole('region', { name: 'Test a meeting end to end' });
   await expect(flows.getByText('Send a request to your test partner to begin.')).toBeVisible();
   await expect(flows.getByRole('link', { name: 'Send a request' })).toHaveAttribute('href', '/explorer');
-  await flows.locator('summary').click();
   await expect(flows.getByRole('button', { name: 'Send practice request' })).toBeDisabled();
   await flows.getByRole('textbox', { name: 'What do you need help with?' }).fill('Finance advice');
   await flows.getByRole('textbox', { name: 'Your request message' }).fill('Can we discuss financial modelling?');
@@ -1119,6 +1118,25 @@ test('Reflection log check-in starts from its reminder banner', async ({ page })
   await dialog.getByRole('button', { name: 'Save reflection' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: /Practice presenting clearly/ })).toBeVisible();
+});
+
+test('weekly check-ins and private meeting reflections have separate histories', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.fixture.reflections = [{ id: 42, created_at: '2026-01-04T10:00:00Z', support_needed: 'Weekly presentation practice', managed_well: '', applied: false, extracted_gaps: [], extracted_strengths: [] }];
+    window.fixture.sessions[0] = { ...window.fixture.sessions[0], mentee_completed_at: '2026-01-02T12:00:00Z', reflection: 'The meeting helped me plan my next step.' };
+  });
+  await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
+  await page.getByTestId('profile-tab-reflections').click();
+  const weekly = page.locator('#reflection-log');
+  const meetings = page.locator('#meeting-reflection-log');
+  await expect(weekly.getByText('Weekly check-ins', { exact: true })).toBeVisible();
+  await expect(meetings.getByText('Post-meeting reflections', { exact: true })).toBeVisible();
+  await expect(weekly.getByText('Weekly presentation practice')).toBeVisible();
+  await expect(meetings.getByText('The meeting helped me plan my next step.')).toBeVisible();
+  await expect(weekly.getByText('The meeting helped me plan my next step.')).toHaveCount(0);
+  await expect(meetings.getByText('Weekly presentation practice')).toHaveCount(0);
+  await expect(meetings.getByRole('link', { name: 'Open conversation' })).toBeVisible();
 });
 
 test('Messages count sits beside its heading', async ({ page }) => {
