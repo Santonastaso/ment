@@ -1579,6 +1579,17 @@ test('Explorer profile names stay anchored when the action shrinks', async ({ pa
   expect(profileAfter.x).toBeCloseTo(profileBefore.x, 0);
 });
 
+test('Explorer opens the same profile from the avatar and name', async ({ page }) => {
+  for (const target of ['[aria-hidden="true"]', '.person-row-name']) {
+    await page.goto('/explorer');
+    const link = page.locator('.directory-profile-link').first();
+    await expect(link).toBeVisible();
+    const profilePath = await link.getAttribute('href');
+    await link.locator(target).first().click();
+    await expect(page).toHaveURL(new URL(profilePath, page.url()).href);
+  }
+});
+
 test('Groups keeps its skeleton until the whole group list is ready', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => { window.fixture.holdLoads = ['/groups']; });

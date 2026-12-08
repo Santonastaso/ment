@@ -669,7 +669,18 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 .person-row-name { overflow: hidden; color: var(--foreground); font-size: var(--type-body-large); line-height: 24px; font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
 a.person-row-name:hover { color: var(--primary-text); text-decoration: underline; }
 a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.directory-results a.person-row-name::after { content: ' ↗'; color: var(--muted-foreground); font-size: var(--type-caption); font-weight: var(--font-weight-regular); }
+.directory-profile-link {
+  grid-column: avatar-start / identity-end;
+  grid-row: identity-start / identity-end;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--control-radius);
+}
+.directory-profile-link > .person-row-identity { grid-area: auto; }
+.directory-profile-link:hover .person-row-name { color: var(--primary-text); }
+.directory-profile-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .person-row-role { overflow: hidden; color: var(--muted-foreground); font-size: var(--type-label); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .person-row-actions { grid-area: actions; display: flex; align-items: center; gap: .35rem; align-self: center; }
 .person-row-actions > :is(a, button, [data-slot="button"]) { min-width: 0; }
@@ -1551,7 +1562,6 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
   .directory-page-number { white-space: nowrap; }
   .page-frame-list .person-row { padding-inline: 14px; }
   .person-row-name, .person-row-role, .person-row-chip { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-  .directory-results a.person-row-name::after { content: none; }
   .directory-results .person-row:not(.person-row-skeleton) .person-row-actions > :last-child {
     min-height: 44px; height: auto; overflow: visible; white-space: normal; text-align: center; line-height: 1.25;
   }

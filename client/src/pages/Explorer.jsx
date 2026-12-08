@@ -328,22 +328,23 @@ function PersonCard({ person, onRequest }) {
 
   return (
     <article className="person-row">
-      <Avatar className="person-row-avatar size-10">
-        <AvatarFallback>{initials}</AvatarFallback>
-      </Avatar>
-
-      <span className="person-row-identity">
-        <Link to={`/profile/${person.id}`} className="person-row-name">{person.name}</Link>
-        <span className="person-row-role">
-          {[
-            isAlumnus ? t('explorer.personaAlumnusSingular') : t('explorer.personaStudentSingular'),
-            person.current_role,
-            person.program,
-            person.cohort_year ? t('explorer.classOf', { year: person.cohort_year }) : null,
-            person.location,
-          ].filter(Boolean).join(' · ')}
+      <Link to={`/profile/${person.id}`} className="directory-profile-link" aria-label={`${t('conversations.profile')}: ${person.name}`}>
+        <Avatar className="size-10" aria-hidden="true">
+          <AvatarFallback>{initials}</AvatarFallback>
+        </Avatar>
+        <span className="person-row-identity">
+          <span className="person-row-name">{person.name}</span>
+          <span className="person-row-role">
+            {[
+              isAlumnus ? t('explorer.personaAlumnusSingular') : t('explorer.personaStudentSingular'),
+              person.current_role,
+              person.program,
+              person.cohort_year ? t('explorer.classOf', { year: person.cohort_year }) : null,
+              person.location,
+            ].filter(Boolean).join(' · ')}
+          </span>
         </span>
-      </span>
+      </Link>
 
       <span className="person-row-actions">
         {person.session_id ? (
