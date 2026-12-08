@@ -183,6 +183,16 @@ jobs:
       group: release-supabase-production
       cancel-in-progress: false
     steps:
+      - name: Recheck main after waiting for the production release slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo '::error::Refusing to start a superseded production release.'
+            exit 1
+          fi
       - uses: actions/checkout@v5
 
       - uses: supabase/setup-cli@v3
@@ -334,11 +344,18 @@ jobs:
     steps:
       - name: Require the current main commit and a successful release
         env:
+          GH_TOKEN: ${{ github.token }}
           NEWEST: ${{ needs.newest-on-main.outputs.newest }}
           RELEASE_RESULT: ${{ needs.release-supabase.result }}
         run: |
+          set -euo pipefail
           if [ "$NEWEST" != 'true' ] || [ "$RELEASE_RESULT" != 'success' ]; then
             echo '::error::Production release did not succeed for the newest commit on main.'
+            exit 1
+          fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo '::error::Refusing to approve a superseded production deployment.'
             exit 1
           fi
 
