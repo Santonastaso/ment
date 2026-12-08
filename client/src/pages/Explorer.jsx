@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import DirectoryFilter from '../components/DirectoryFilter.jsx';
@@ -19,28 +19,26 @@ import { sessionPath } from '../lib/conversationLinks.mjs';
 import { languageOptions } from '../lib/languages.js';
 
 
-// Native pickers stay inside the phone detail page's focus scope. A separate
-// floating select portal competes with the dialog in mobile WebKit.
+// In-page controls keep all focus in the phone detail. No picker has to
+// open a competing portal or OS popup above the filter page.
 function PhoneDirectoryFilter({ label, value, onChange, options, renderValue, multiple, disabled }) {
-  if (!multiple) {
-    return (
-      <label className="phone-directory-field">
-        <span>{label}</span>
-        <select className="input" value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
-          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </label>
-    );
-  }
+  const name = useId();
+  const selected = multiple ? (value.length ? renderValue?.(value) : '') : options.find(option => option.value === value)?.label;
   return (
-    <details className="phone-directory-multi">
-      <summary><span>{label}{value.length > 0 && <small>{renderValue?.(value)}</small>}</span><ChevronDown aria-hidden="true" /></summary>
+    <details className="phone-directory-options">
+      <summary><span><span>{label}</span>{selected && <small>{selected}</small>}</span><ChevronDown aria-hidden="true" /></summary>
       <fieldset disabled={disabled}>
         <legend className="sr-only">{label}</legend>
         {options.map(option => {
-          const checked = value.includes(option.value);
+          const checked = multiple ? value.includes(option.value) : option.value === value;
           return <label key={option.value}>
-            <input type="checkbox" checked={checked} onChange={() => onChange(checked ? value.filter(item => item !== option.value) : [...value, option.value])} />
+            <input type={multiple ? 'checkbox' : 'radio'} name={name} checked={checked} onChange={event => {
+              if (multiple) onChange(checked ? value.filter(item => item !== option.value) : [...value, option.value]);
+              else {
+                // Leave the option in view for keyboard and screen-reader users.
+                if (event.target.checked) onChange(option.value);
+              }
+            }} />
             {option.label}
           </label>;
         })}

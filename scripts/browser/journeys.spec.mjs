@@ -688,7 +688,8 @@ test('Explorer filters open at full phone width and preserve the selection on Ba
   await trigger.click();
   const explorerFilters = page.getByRole('dialog', { name: 'More filters' });
   const explorerBack = await checkPhoneDetail(page, explorerFilters);
-  await explorerFilters.getByRole('combobox', { name: 'Who' }).selectOption('alumnus');
+  await explorerFilters.locator('summary').getByText('Who', { exact: true }).click();
+  await explorerFilters.getByRole('radio', { name: 'Alumni', exact: true }).check();
   await expect(page).not.toHaveURL(/persona=alumnus/);
   await explorerFilters.locator('summary').getByText('Languages', { exact: true }).click();
   await explorerFilters.getByRole('checkbox', { name: 'French' }).check();
@@ -696,8 +697,9 @@ test('Explorer filters open at full phone width and preserve the selection on Ba
   await expect(page).toHaveURL(/persona=alumnus.*language=fr/);
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await expect(explorerFilters.getByRole('combobox', { name: 'Who' })).toHaveValue('alumnus');
-  await explorerFilters.getByRole('combobox', { name: 'Who' }).selectOption('student');
+  await explorerFilters.locator('summary').getByText('Who', { exact: true }).click();
+  await expect(explorerFilters.getByRole('radio', { name: 'Alumni', exact: true })).toBeChecked();
+  await explorerFilters.getByRole('radio', { name: 'Students', exact: true }).check();
   await explorerBack.click();
   await expect(page).toHaveURL(/persona=alumnus.*language=fr/);
   await expect(trigger).toBeFocused();
@@ -2221,7 +2223,8 @@ test('Explorer page size drives the request, the page count and the boundaries',
   const phoneFilters = page.getByRole('button', { name: 'More filters' });
   await phoneFilters.click();
   const filterPage = page.getByRole('dialog', { name: 'More filters' });
-  await expect(filterPage.getByRole('combobox', { name: 'Results per page' })).toHaveValue('50');
+  await filterPage.locator('summary').getByText('Results per page', { exact: true }).click();
+  await expect(filterPage.getByRole('radio', { name: '50 per page' })).toBeChecked();
   await filterPage.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(phoneFilters).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
