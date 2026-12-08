@@ -1,4 +1,8 @@
 {
+  "nav.navigation": "Navigazione",
+  "nav.openNavigation": "Apri la navigazione",
+  "nav.closeNavigation": "Chiudi la navigazione",
+  "common.back": "Indietro",
   "common.save": "Salva",
   "common.cancel": "Annulla",
   "common.confirm": "Conferma",

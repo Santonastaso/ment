@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import PageTabs from '../components/PageTabs.jsx';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Info, Plus, Users } from 'lucide-react';
+import { Ellipsis, Plus, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { supabase } from '../lib/supabase.js';
 import { useConfirm } from '../components/ui/confirm.jsx';
@@ -268,7 +268,7 @@ export default function Groups() {
                         {t('groups.chat')}
                       </Button>
                     )}
-                    {(isManager(group) || !group.is_owner) && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('groups.info')} title={t('groups.info')} onClick={() => setGroupActionsTarget(group)}><Info aria-hidden="true" /></Button>}
+                    {(isManager(group) || !group.is_owner) && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('groups.info')} title={t('groups.info')} onClick={() => setGroupActionsTarget(group)}><Ellipsis aria-hidden="true" /></Button>}
                   </span>
                   {!group.joined && group.join_status && <span className="person-row-detail text-sm text-muted-foreground">{t(`groups.joinStatus.${group.join_status}`)}</span>}
                 </article>
@@ -278,7 +278,7 @@ export default function Groups() {
       </div>
 
       <Dialog open={createOpen} onOpenChange={open => { if (!saving) setCreateOpen(open); }}>
-        <DialogContent>
+        <DialogContent mobilePage>
           <DialogHeader>
             <DialogTitle>{t('groups.create.title')}</DialogTitle>
             <DialogDescription>{t('groups.create.description')}</DialogDescription>
@@ -300,7 +300,7 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!groupActionsTarget} onOpenChange={open => { if (!open && !saving) setGroupActionsTarget(null); }}>
-        <DialogContent>
+        <DialogContent mobilePage>
           <DialogHeader>
             <DialogTitle>{groupActionsTarget?.name}</DialogTitle>
             <DialogDescription>{groupActionsTarget?.description || t('groups.members', { count: groupActionsTarget?.member_count || 0 })}</DialogDescription>
@@ -313,7 +313,7 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!joinTarget} onOpenChange={open => { if (!open && !saving) setJoinTarget(null); }}>
-        <DialogContent>
+        <DialogContent mobilePage>
           <DialogHeader><DialogTitle>{t('groups.requestJoin')} · {joinTarget?.name}</DialogTitle><DialogDescription>{t('groups.joinDescription')}</DialogDescription></DialogHeader>
           <form className="grid gap-4" onSubmit={requestJoin}>
             <label htmlFor="group-reason" className="label">{t('groups.reason')}</label>
@@ -326,7 +326,7 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!reviewTarget} onOpenChange={open => { if (!open && !saving) setReviewTarget(null); }}>
-        <DialogContent>
+        <DialogContent mobilePage>
           <DialogHeader><DialogTitle>{reviewTarget?.name}</DialogTitle><DialogDescription>{t('groups.reviewDescription')}</DialogDescription></DialogHeader>
           {reviewLoading ? <p role="status">{t('common.loading')}</p> : requests.length === 0 ? <p>{t('groups.noRequests')}</p> : requests.map(request => (
             <article key={request.user_id} className="grid gap-2 py-3">
@@ -342,20 +342,20 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!manageTarget} onOpenChange={open => { if (!open) setManageTarget(null); }}>
-        <DialogContent>
+        <DialogContent mobilePage>
           <DialogHeader><DialogTitle>{t('groups.manageMembers')} · {manageTarget?.name}</DialogTitle><DialogDescription>{t('groups.manageDescription')}</DialogDescription></DialogHeader>
           <label className="label" htmlFor="group-member-search">{t('groups.findMember')}</label>
           <input id="group-member-search" className="input text-sm" value={memberSearch} maxLength={80} onChange={event => setMemberSearch(event.target.value)} placeholder={t('groups.findMemberPlaceholder')} />
           {manageLoading ? <p role="status">{t('common.loading')}</p> : <>
-            {memberSearch.trim().length >= 2 && <section className="grid max-h-40 gap-2 overflow-y-auto" aria-label={t('groups.searchResults')}>
-              {roster.candidates.map(person => <div key={person.id} className="flex items-center justify-between gap-3"><span>{person.name}</span><Button type="button" size="sm" disabled={manageSaving} onClick={() => changeMember(person, true)}>{t('groups.addMember')}</Button></div>)}
+            {memberSearch.trim().length >= 2 && <section className="group-roster-list grid max-h-40 gap-2 overflow-y-auto" aria-label={t('groups.searchResults')}>
+              {roster.candidates.map(person => <div key={person.id} className="group-roster-row"><span>{person.name}</span><Button type="button" size="sm" disabled={manageSaving} onClick={() => changeMember(person, true)}>{t('groups.addMember')}</Button></div>)}
               {roster.candidates.length === 0 && <p className="text-sm text-muted-foreground">{t('groups.noCandidates')}</p>}
             </section>}
-            <section className="grid max-h-64 gap-2 overflow-y-auto" aria-label={t('groups.members', { count: roster.members.length })}>
+            <section className="group-roster-list grid max-h-64 gap-2 overflow-y-auto" aria-label={t('groups.members', { count: roster.members.length })}>
               <p className="label-meta">{t('groups.members', { count: roster.members.length })}</p>
-              {roster.members.map(member => <div key={member.id} className="flex items-center justify-between gap-3 border-b py-2">
+              {roster.members.map(member => <div key={member.id} className="group-roster-row border-b py-2">
                 <span>{member.name}{member.is_owner && <small className="ml-2 text-muted-foreground">{t('groups.owner')}</small>}{member.is_admin && <small className="ml-2 text-muted-foreground">{t('groups.admin')}</small>}</span>
-                {!member.is_owner && <span className="flex items-center gap-1">
+                {!member.is_owner && <span className="group-roster-actions flex items-center gap-1">
                   {roster.can_manage_admins && <Button type="button" variant="ghost" size="sm" disabled={manageSaving} onClick={() => changeAdmin(member, !member.is_admin)}>{t(member.is_admin ? 'groups.removeAdmin' : 'groups.makeAdmin')}</Button>}
                   {(!member.is_admin || roster.can_manage_admins) && <Button type="button" variant="ghost" size="sm" disabled={manageSaving} onClick={() => changeMember(member, false)}>{t('groups.removeMember')}</Button>}
                 </span>}

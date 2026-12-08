@@ -418,7 +418,8 @@ export const test = base.extend({
             const members=state.groupMembers[args.p_group_id]||[];
             const query=args.p_query?.toLowerCase();
             return {data:{
-              members:members.map(m=>({id:m.user_id,name:m.user_id===state.user.id?state.user.name:state.groupProfiles[m.user_id]?.name||'Member',is_owner:m.role==='owner'})),
+              members:members.map(m=>({id:m.user_id,name:m.user_id===state.user.id?state.user.name:state.groupProfiles[m.user_id]?.name||'Member',is_owner:m.role==='owner',is_admin:m.role==='admin'})),
+              can_manage_admins:members.some(m=>m.user_id===state.user.id&&m.role==='owner'),
               candidates:query?.length>=2?Object.values(state.groupProfiles).filter(p=>p.name.toLowerCase().includes(query)&&!members.some(m=>m.user_id===p.id)).map(p=>({id:p.id,name:p.name})):[],
             },error:null};
           }

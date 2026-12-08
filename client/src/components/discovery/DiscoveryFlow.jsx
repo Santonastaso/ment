@@ -2,13 +2,15 @@ import { errorMessage } from '../../lib/errors.mjs';
 import { formatDay } from '../../lib/utils.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUp, ArrowUpRight, Check, Clock3, Pencil, RefreshCw, Search, Send, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock3, Pencil, RefreshCw, Search, Send, ThumbsDown, ThumbsUp, Trash2, UsersRound, X } from 'lucide-react';
 import api from '../../api/index.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useT } from '../../i18n/index.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.jsx';
 import { Button, ButtonLink } from '../ui/button.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
+import { MobileDetail } from '../MobileDetail.jsx';
+import { MobileNavigationButton, usePhoneLayout } from '../MobileNavigation.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
 import { CONVERSATION_FILTERS, conversationThreads, peerConversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
@@ -191,6 +193,10 @@ function MatchCard({ match, index, selected, onSelect, copy, style, profileHref,
 }
 
 export default function DiscoveryFlow() {
+  const phone = usePhoneLayout();
+  const [mobilePanel, setMobilePanel] = useState(null);
+  const historyTrigger = useRef(null);
+  const connectionsTrigger = useRef(null);
   const { user } = useAuth();
   const { lang, t } = useT();
   const copy = COPY[lang] || COPY.en;
@@ -588,7 +594,13 @@ export default function DiscoveryFlow() {
   // showing and counting the single representative thread for that peer.
   const connectionThreads = useMemo(() => conversationThreads(connections, user?.id), [connections, user?.id]);
   const selectedConnectionFilter = connectionFilters.find(option => option.key === connectionCategory);
-  const visibleConnections = selectedConnectionFilter ? connectionThreads.filter(session => selectedConnectionFilter.match(peerConversationState(connections, session, user?.id), session)) : [];
+  const connectionStates = connectionThreads.map(session => ({ session, state: peerConversationState(connections, session, user?.id) }));
+  const connectionsByCategory = Object.fromEntries(connectionFilters.map(option => [
+    option.key,
+    connectionStates.filter(({ session, state }) => option.match(state, session)).map(({ session }) => session),
+  ]));
+  const visibleConnections = connectionsByCategory[connectionCategory] || [];
+  const needsCount = connectionsByCategory.needs.length;
   const isConversation = stage !== 'ask';
   // The opening question names the thread, so the header says which search you are in.
   const threadTitle = turns.find(turn => turn.role === 'user')?.content || submittedQuery || copy.placeholder;
@@ -611,32 +623,13 @@ export default function DiscoveryFlow() {
     }
     return out;
   }, [turns]);
-  return <section className={`discovery-flow ${isConversation ? 'is-conversation' : ''}`} aria-label="Ment discovery">{stage === 'ask' && <div className="discovery-page-title" aria-hidden="true"><span>{t('nav.home')}</span></div>}<div className="discovery-thread">
-    {stage === 'ask' && (
-      <div className="discovery-ask-block">
-        <h1 className="discovery-greeting-scene">{copy.greeting.replace('{name}', firstName)}</h1>
-        {composer()}
-        <div className="discovery-home-row">
-        {!selectedConnectionFilter && <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => findMatches(example)}>{example}</button>)}</div>}
-        {(!historyReady || !connectionsReady) ? (
-          <div className="discovery-meta-row discovery-home-skeleton" role="status" aria-label={t('common.loading')}>
-            <div className="discovery-recent-row"><Skeleton className="size-[var(--connection-control-size)] rounded-full" /></div>
-            <div className="discovery-connections"><div className="discovery-connection-bubbles">
-              {connectionFilters.map(option => <Skeleton key={option.key} className="size-[var(--connection-control-size)] rounded-full" />)}
-            </div></div>
-          </div>
-        ) : (history.length > 0 || historyCursor || historyLoadError || connections.length > 0) && (
-          <div className="discovery-meta-row">
-            {(history.length > 0 || historyCursor || historyLoadError) && (
-              <div className="discovery-recent-row">
-                <details className="discovery-history">
-                  <summary><span className="discovery-history-mark"><Clock3 aria-hidden="true" /></span><span>{copy.history}</span></summary>
+  const historyContent = (
                   <div className="discovery-history-list" aria-label={copy.recentSearches}>{history.map(item => {
                     const title = [...(item.turns || [])].reverse().find(turn => turn?.role === 'user')?.content || requestText(item.title);
                     const date = item.created_at ? new Date(item.created_at) : null;
                     const dateLabel = date && !Number.isNaN(date.getTime()) ? formatDay(date, lang) : '';
                     return <div className="discovery-history-row" key={item.id}>
-                      <button type="button" className="discovery-history-open" disabled={reopening || deleting} onClick={() => resumeSearch(item.id)} aria-label={`${copy.resume}: ${title}`} title={title}>
+                      <button type="button" className="discovery-history-open" disabled={reopening || deleting} onClick={() => { setMobilePanel(null); resumeSearch(item.id); }} aria-label={`${copy.resume}: ${title}`} title={title}>
                         <span className="discovery-history-date">{dateLabel}</span><span className="discovery-history-title">{title}</span><span>{item.archived ? copy.archivedSearch : copy.activeSearch}</span><span className="discovery-history-arrow"><ArrowUpRight aria-hidden="true" /></span>
                       </button>
                       <button type="button" className="discovery-history-delete" disabled={reopening || deleting} aria-label={`${copy.deleteSearch}: ${title}`} title={copy.deleteSearch} onClick={() => { setHistoryError(''); setDeleteTargetId(item.id); }}><Trash2 aria-hidden="true" /></button>
@@ -647,15 +640,13 @@ export default function DiscoveryFlow() {
                     {historyLoading ? t('common.loading') : historyLoadError ? copy.retryHistory : copy.loadMore}
                   </Button>}
                   </div>
-                </details>
-              </div>
-            )}
-            {connections.length > 0 && (
+  );
+  const connectionsContent = (
               <div className="discovery-connections">
                 <div className="discovery-connection-bubbles" role="group" aria-label={copy.snapshot}>
                   {connectionFilters.map(option => {
                     const active = option.key === connectionCategory;
-                    const count = connectionThreads.filter(session => option.match(peerConversationState(connections, session, user?.id), session)).length;
+                    const count = connectionsByCategory[option.key].length;
                     return <Button
                       key={option.key}
                       id={`connection-category-${option.key}`}
@@ -687,6 +678,58 @@ export default function DiscoveryFlow() {
                   </div>}
                 </div>}
               </div>
+  );
+  function closeMobilePanel() {
+    setMobilePanel(null);
+    setConnectionCategory(null);
+  }
+
+  return <section className={`discovery-flow ${isConversation ? 'is-conversation' : ''}`} aria-label="Ment discovery">{stage === 'ask' && <div className="discovery-page-title"><MobileNavigationButton /><span>{t('nav.home')}</span></div>}<div className="discovery-thread">
+    {stage === 'ask' && (
+      <div className="discovery-ask-block">
+        <h1 className="discovery-greeting-scene">{copy.greeting.replace('{name}', firstName)}</h1>
+        {composer()}
+        <div className="discovery-home-row">
+        {(phone || !selectedConnectionFilter) && <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => findMatches(example)}>{example}</button>)}</div>}
+        {(!historyReady || !connectionsReady) ? (
+          <div className="discovery-meta-row discovery-home-skeleton" role="status" aria-label={t('common.loading')}>
+            <div className="discovery-recent-row"><Skeleton className="size-[var(--connection-control-size)] rounded-full" /></div>
+            <div className="discovery-connections"><div className="discovery-connection-bubbles">
+              {connectionFilters.map(option => <Skeleton key={option.key} className="size-[var(--connection-control-size)] rounded-full" />)}
+            </div></div>
+          </div>
+        ) : phone ? (
+          <div className="discovery-mobile-links">
+            {(history.length > 0 || historyCursor || historyLoadError) && <Button ref={historyTrigger} type="button" variant="ghost"
+              aria-haspopup="dialog" onClick={() => setMobilePanel('history')}><Clock3 aria-hidden="true" /><span>{copy.history}</span><ChevronRight aria-hidden="true" /></Button>}
+            {connections.length > 0 && <Button ref={connectionsTrigger} type="button" variant="ghost"
+              aria-haspopup="dialog" onClick={() => setMobilePanel('connections')}>
+              <UsersRound aria-hidden="true" />
+              <span className="discovery-mobile-connections-label">
+                {copy.snapshot}
+                {needsCount > 0 && <small>{t('conversations.filter.needsYou')}: {needsCount}</small>}
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </Button>}
+            <MobileDetail open={mobilePanel === 'history'} onOpenChange={open => { if (!open) closeMobilePanel(); }} finalFocus={historyTrigger} title={copy.history}>
+              {historyContent}
+            </MobileDetail>
+            <MobileDetail open={mobilePanel === 'connections'} onOpenChange={open => { if (!open) closeMobilePanel(); }} finalFocus={connectionsTrigger} title={copy.snapshot}>
+              {connectionsContent}
+            </MobileDetail>
+          </div>
+        ) : (history.length > 0 || historyCursor || historyLoadError || connections.length > 0) && (
+          <div className="discovery-meta-row">
+            {(history.length > 0 || historyCursor || historyLoadError) && (
+              <div className="discovery-recent-row">
+                <details className="discovery-history">
+                  <summary><span className="discovery-history-mark"><Clock3 aria-hidden="true" /></span><span>{copy.history}</span></summary>
+                  {historyContent}
+                </details>
+              </div>
+            )}
+            {connections.length > 0 && (
+              connectionsContent
             )}
           </div>
         )}
@@ -696,7 +739,7 @@ export default function DiscoveryFlow() {
         {error && <p className="discovery-error" role="alert">{error}</p>}
       </div>
     )}
-    {isConversation && <div className="discovery-conversation"><div className="discovery-conversation-toolbar"><span className="discovery-thread-title"><strong>{threadTitle}</strong></span><Button type="button" variant="ghost" size="sm" onClick={reset} disabled={sending}><Pencil />{copy.newChat}</Button></div><div className="discovery-header-fade" aria-hidden="true" /><div className="discovery-chat-transcript">{renderedTurns.map((turn, index) => {
+    {isConversation && <div className="discovery-conversation"><div className="discovery-conversation-toolbar"><MobileNavigationButton /><span className="discovery-thread-title"><strong>{threadTitle}</strong></span><Button type="button" variant="ghost" size="sm" onClick={reset} disabled={sending}><Pencil />{copy.newChat}</Button></div><div className="discovery-header-fade" aria-hidden="true" /><div className="discovery-chat-transcript">{renderedTurns.map((turn, index) => {
       if (turn.role === 'user') return <div className="discovery-chat-turn is-user" key={`${turn.at || index}-${index}`}><div className="discovery-user-bubble">{turn.content}</div></div>;
       if (turn.role !== 'assistant') return null;
       const response = turn.kind === 'matches'

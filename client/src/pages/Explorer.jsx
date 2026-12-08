@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import DirectoryFilter from '../components/DirectoryFilter.jsx';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { MobileDetail } from '../components/MobileDetail.jsx';
+import { usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { PageShell } from '../components/PageShell.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageSizeFrom, serverPageCap } from '../lib/directory.mjs';
 import PageHeader from '../components/PageHeader.jsx';
@@ -16,9 +19,41 @@ import { sessionPath } from '../lib/conversationLinks.mjs';
 import { languageOptions } from '../lib/languages.js';
 
 
+// In-page controls keep all focus in the phone detail. No picker has to
+// open a competing portal or OS popup above the filter page.
+function PhoneDirectoryFilter({ label, value, onChange, options, renderValue, multiple, disabled }) {
+  const name = useId();
+  const selected = multiple ? (value.length ? renderValue?.(value) : '') : options.find(option => option.value === value)?.label;
+  return (
+    <details className="phone-directory-options">
+      <summary><span><span>{label}</span>{selected && <small>{selected}</small>}</span><ChevronDown aria-hidden="true" /></summary>
+      <fieldset disabled={disabled}>
+        <legend className="sr-only">{label}</legend>
+        {options.map(option => {
+          const checked = multiple ? value.includes(option.value) : option.value === value;
+          return <label key={option.value}>
+            <input type={multiple ? 'checkbox' : 'radio'} name={name} checked={checked} onChange={event => {
+              if (multiple) onChange(checked ? value.filter(item => item !== option.value) : [...value, option.value]);
+              else {
+                // Leave the option in view for keyboard and screen-reader users.
+                if (event.target.checked) onChange(option.value);
+              }
+            }} />
+            {option.label}
+          </label>;
+        })}
+      </fieldset>
+    </details>
+  );
+}
+
 export default function Explorer() {
   const { t, lang } = useT();
   const [searchParams, setSearchParams] = useSearchParams();
+  const phone = usePhoneLayout();
+  const filterTrigger = useRef(null);
+  const results = useRef(null);
+  const pendingFilters = useRef(null);
 
   // URL state supports direct links and browser navigation.
   const query = searchParams.get('q') || '';
@@ -34,6 +69,7 @@ export default function Explorer() {
 
   const [inputValue, setInputValue] = useState(query);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [draftFilters, setDraftFilters] = useState(null);
   const [dirError, setDirError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [dirData, setDirData] = useState(null);
@@ -118,6 +154,11 @@ export default function Explorer() {
     });
   }
 
+  function changePage(next) {
+    setParam('page', String(next));
+    if (phone) results.current?.focus();
+  }
+
   const facets = dirData?.facets || {};
   const total = dirData?.total ?? 0;
   const from = total === 0 ? 0 : (page - 1) * size + 1;
@@ -128,32 +169,43 @@ export default function Explorer() {
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
   const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
 
-  return (
-    <PageShell className="gap-2">
-      <PageHeader title={t('explorer.title')} />
+  const FilterField = phone ? PhoneDirectoryFilter : DirectoryFilter;
+  const appliedFields = { persona, location, program, cohort, sort, size: String(pageSize) };
+  const fieldValue = (key, fallback = '') => phone && draftFilters ? draftFilters.get(key) || fallback : appliedFields[key] || fallback;
+  const fieldLanguages = phone && draftFilters ? draftFilters.getAll('language') : language;
+  function setDraftField(key, values) {
+    setDraftFilters(current => {
+      const next = new URLSearchParams(current);
+      next.delete(key);
+      next.delete('page');
+      next.delete('mode');
+      for (const value of values) if (value) next.append(key, value);
+      return next;
+    });
+  }
+  const updateField = (key, value) => phone ? setDraftField(key, [value]) : setParam(key, value);
+  function completePhoneFilters(open) {
+    if (open || !pendingFilters.current) return;
+    const next = pendingFilters.current;
+    pendingFilters.current = null;
+    setSearchParams(next);
+  }
+  const mobileFilterCount = advancedFilterCount + Number(Boolean(persona)) + Number(Boolean(location));
+  const primaryFields = <>
+                  <FilterField label={t('explorer.filterPersona')} value={fieldValue('persona')} onChange={value => updateField('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
+                  <FilterField label={t('explorer.filterLocation')} value={fieldValue('location')} onChange={value => updateField('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
+  </>;
+  const advancedFields = <>
+                  <FilterField label={t('explorer.filterProgram')} value={fieldValue('program')} onChange={value => updateField('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
+                  <FilterField label={t('explorer.filterCohort')} value={fieldValue('cohort')} onChange={value => updateField('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
+                  <FilterField label={t('explorer.filterLanguage')} multiple value={fieldLanguages} onChange={values => phone ? setDraftField('language', values) : setLanguages(values)} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
+                  <FilterField label={t('explorer.sortLabel')} value={fieldValue('sort', 'relevance')} onChange={value => updateField('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
+  </>;
 
-              <div className="directory-rail directory-search-panel grid min-w-0 gap-0.5">
-                  <form onSubmit={submitSearch} className="mb-1.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                    <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
-                    <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
-                  </form>
-                <div className="directory-filter-primary">
-                  <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
-                  <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
-                  <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls="directory-advanced-filters" onClick={() => setShowAdvancedFilters(current => !current)}>
-                    {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
-                  </Button>
-                </div>
-                {showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">
-                  <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
-                  <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
-                  <DirectoryFilter label={t('explorer.filterLanguage')} multiple value={language} onChange={setLanguages} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
-                  <DirectoryFilter label={t('explorer.sortLabel')} value={sort} onChange={value => setParam('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
-                </div>}
-                {hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
-                  <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
-                </div>}
-                {updatingResults && !dirData ? (
+  const pageSizeField = <FilterField label={t('explorer.perPage')} value={phone ? String(pageSizeFrom(fieldValue('size'))) : String(pageSize)} disabled={updatingResults && !phone}
+                          onChange={value => updateField('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
+                          options={PAGE_SIZES.map(count => ({ value: String(count), label: t('explorer.perPageOption', { count }) }))} />;
+  const pagination = updatingResults && !dirData ? (
                   <div className="directory-pagination mt-6 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm" aria-hidden="true">
                     <Skeleton className="h-4 w-32" />
                     <div className="flex items-center gap-2">
@@ -165,25 +217,53 @@ export default function Explorer() {
                 ) : !dirError && total > 0 && (
                   <div className="directory-pagination mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm text-muted-foreground">
                     {updatingResults ? <Skeleton className="h-4 w-28" /> : <span>{t('explorer.showing', { from, to, total })}</span>}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="directory-page-size">
-                        <DirectoryFilter label={t('explorer.perPage')} value={String(pageSize)} disabled={updatingResults}
-                          onChange={value => setParam('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
-                          options={PAGE_SIZES.map(count => ({ value: String(count), label: t('explorer.perPageOption', { count }) }))} />
-                      </div>
-                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page <= 1} onClick={() => setParam('page', String(page - 1))}>
+                    {(!phone || pageCount > 1) && <div className="flex flex-wrap items-center gap-2">
+                      {!phone && <div className="directory-page-size">{pageSizeField}</div>}
+                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page <= 1} onClick={() => changePage(page - 1)}>
                         {t('explorer.prev')}
                       </Button>
-                      <span className="tabular-nums">{page}/{pageCount}</span>
-                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page >= pageCount} onClick={() => setParam('page', String(page + 1))}>
+                      <span className="directory-page-number tabular-nums">{page}/{pageCount}</span>
+                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page >= pageCount} onClick={() => changePage(page + 1)}>
                         {t('explorer.next')}
                       </Button>
-                    </div>
+                    </div>}
                   </div>
-                )}
+                );
+
+  return (
+    <PageShell className="gap-2">
+      <PageHeader title={t('explorer.title')} />
+
+              <div className="directory-rail directory-search-panel grid min-w-0 gap-0.5">
+                  <form onSubmit={submitSearch} className="mb-1.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                    <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
+                    <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
+                  </form>
+                <div className="directory-filter-primary">
+                  {phone ? <Button ref={filterTrigger} type="button" variant="outline" className="directory-mobile-filters"
+                    aria-haspopup="dialog" onClick={() => { setDraftFilters(new URLSearchParams(searchParams)); setShowAdvancedFilters(true); }}>
+                    <SlidersHorizontal aria-hidden="true" />{t('explorer.moreFilters')}
+                    {mobileFilterCount > 0 && <span className="directory-active-filter-count">{mobileFilterCount}</span>}
+                  </Button> : <>{primaryFields}
+                    <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls={showAdvancedFilters ? 'directory-advanced-filters' : undefined} onClick={() => setShowAdvancedFilters(current => !current)}>
+                      {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
+                    </Button>
+                  </>}
+                </div>
+                {phone ? <MobileDetail open={showAdvancedFilters} onOpenChange={setShowAdvancedFilters} onOpenChangeComplete={completePhoneFilters} finalFocus={filterTrigger} title={t('explorer.moreFilters')}>
+                  <div className="directory-mobile-fields">{primaryFields}{advancedFields}{pageSizeField}</div>
+                  <div className="phone-filter-actions">
+                    <Button type="button" variant="ghost" onClick={() => setDraftFilters(new URLSearchParams())}>{t('explorer.clearFilters')}</Button>
+                    <Button type="button" onClick={() => { pendingFilters.current = draftFilters; setShowAdvancedFilters(false); }}>{t('explorer.applyFilters')}</Button>
+                  </div>
+                </MobileDetail> : showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">{advancedFields}</div>}
+                {!phone && hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
+                  <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
+                </div>}
+                {!phone && pagination}
               </div>
 
-              <div className="directory-results" data-loading={updatingResults && !!dirData} aria-busy={updatingResults} inert={updatingResults && !!dirData ? '' : undefined}>
+              <div ref={results} tabIndex={-1} className="directory-results" data-loading={updatingResults && !!dirData} aria-busy={updatingResults} inert={updatingResults && !!dirData ? '' : undefined}>
               {updatingResults && !dirData ? (
                 <div className="directory-rail page-frame page-frame-list grid" role="status" aria-label={t('common.loading')}>
                   {[1, 2, 3, 4, 5, 6].map(i => (
@@ -218,6 +298,7 @@ export default function Explorer() {
               )}
               </div>
 
+      {phone && pagination}
       {requestingMentor && (
         <SessionRequestModal
           mentor={requestingMentor}
@@ -241,6 +322,7 @@ function PersonCard({ person, onRequest }) {
   const { t } = useT();
   const initials = (person.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
   const isAlumnus = person.role === 'alumnus';
+  const skillNames = [...new Set((person.skills || []).map(item => (typeof item === 'string' ? item : item?.skill)?.trim()).filter(Boolean))];
 
   return (
     <article className="person-row">
@@ -271,13 +353,13 @@ function PersonCard({ person, onRequest }) {
         )}
       </span>
 
-      {(person.skills || []).length > 0 && (
+      {skillNames.length > 0 && (
         <span className="person-row-meta">
-          {person.skills.slice(0, 4).map(s => (
-            <span key={s.skill} className="person-row-chip">{s.skill}</span>
+          {skillNames.slice(0, 4).map(skill => (
+            <span key={skill} className="person-row-chip">{skill}</span>
           ))}
-          {person.skills.length > 4 && (
-            <span className="person-row-note">+{person.skills.length - 4}</span>
+          {skillNames.length > 4 && (
+            <span className="person-row-note">+{skillNames.length - 4}</span>
           )}
         </span>
       )}

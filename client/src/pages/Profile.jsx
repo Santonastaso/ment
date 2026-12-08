@@ -737,7 +737,7 @@ export default function Profile() {
       </Surface>
 
       {isOwnProfile && (
-        <details className="profile-section">
+        <details className="profile-section profile-quick-reflection">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-1">
               <span className="flex min-w-0 items-center gap-1">
               <span className="block text-section font-semibold">{t('profile.reflection.quickTitle')}</span>
