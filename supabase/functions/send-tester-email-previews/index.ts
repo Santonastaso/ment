@@ -1,13 +1,13 @@
 import { corsHeaders, jsonError, jsonOk, requireUser } from '../_shared/index.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { isDeliverableEmail } from '../_shared/notification-content.mjs';
-import { testerEmailPreviews } from '../_shared/tester-email-previews.mjs';
+import { personaEmailPreviews, testerEmailPreviews } from '../_shared/tester-email-previews.mjs';
 
-const testerIds = new Set([
+const personaTesterIds = new Set([
   '29ca4fa4-fa60-4693-b100-1910efd45f09',
   '04c047eb-aa6c-43f4-bc54-c18e84e2f88e',
-  '26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3',
 ]);
+const testerIds = new Set([...personaTesterIds, '26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3']);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -16,7 +16,11 @@ Deno.serve(async (req) => {
   try { ctx = await requireUser(req); } catch (response) { return response as Response; }
   if (!testerIds.has(ctx.user.id)) return jsonError('tester_only', 403);
 
-  const body = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('invalid_scenario', 400);
+  const personaMode = ['requester', 'actor', 'deliveryId', 'scheduledAt'].some(key => Object.hasOwn(body, key));
+  if (personaMode && !personaTesterIds.has(ctx.user.id)) return jsonError('tester_only', 403);
+  if (personaMode && (typeof body.deliveryId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.deliveryId))) return jsonError('invalid_delivery_id', 400);
   const scenario = typeof body.scenario === 'string' ? body.scenario : '';
   const origin = Deno.env.get('APP_ORIGIN');
   const resendKey = Deno.env.get('RESEND_API_KEY');
@@ -24,7 +28,7 @@ Deno.serve(async (req) => {
   if (!origin || !/^https:\/\/[^/]+$/i.test(origin) || !resendKey || !from) {
     return jsonError('notification_sender_not_configured', 503);
   }
-  const previews = testerEmailPreviews(scenario, origin);
+  const previews = personaMode ? personaEmailPreviews({ ...body, scenario }, origin) : testerEmailPreviews(scenario, origin);
   if (!previews) return jsonError('invalid_scenario', 400);
 
   const { data: profile, error: profileError } = await ctx.sb.from('profiles')
@@ -44,7 +48,9 @@ Deno.serve(async (req) => {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json',
+          ...(personaMode ? { 'Idempotency-Key': `ment-persona/${ctx.user.id}/${body.deliveryId}/${sent}` } : {}),
+        },
         body: JSON.stringify({ from, to: [email], subject: preview.subject, text: preview.text, html: preview.html }),
         signal: AbortSignal.timeout(15_000),
       });

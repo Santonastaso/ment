@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import TesterPersonas from './TesterPersonas.jsx';
 import api from '../api/index.js';
 import { supabase } from '../lib/supabase.js';
 import { isExpired, needsMeetingReflection } from '../lib/conversations.mjs';
@@ -11,6 +12,11 @@ const peers = new Map([
   ['29ca4fa4-fa60-4693-b100-1910efd45f09', '04c047eb-aa6c-43f4-bc54-c18e84e2f88e'],
   ['04c047eb-aa6c-43f4-bc54-c18e84e2f88e', '29ca4fa4-fa60-4693-b100-1910efd45f09'],
   ['26ec7b71-b3eb-4be4-98be-eb6ff51ab9f3', '29ca4fa4-fa60-4693-b100-1910efd45f09'],
+]);
+
+const personaTesters = new Map([
+  ['29ca4fa4-fa60-4693-b100-1910efd45f09', 'Francesco'],
+  ['04c047eb-aa6c-43f4-bc54-c18e84e2f88e', 'Pietro'],
 ]);
 
 const copy = {
@@ -212,13 +218,13 @@ export default function TesterJourney({ userId, lang }) {
 
   return <section className="mx-auto mb-6 max-w-4xl rounded-[var(--panel-radius)] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5" aria-label={labels.title}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-base font-semibold">{labels.title}</h2><p className="mt-1 text-sm text-muted-foreground">{labels.soloNote}</p></div>
+      <div><h2 className="text-base font-semibold">{labels.title}</h2>{!personaTesters.has(userId) && <p className="mt-1 text-sm text-muted-foreground">{labels.soloNote}</p>}</div>
       <Button type="button" size="sm" variant="ghost" onClick={refresh} disabled={refreshing}>{labels.refresh}</Button>
     </div>
-    <section aria-label={labels.solo} className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+    {personaTesters.has(userId) ? <TesterPersonas key={userId} userId={userId} name={personaTesters.get(userId)} lang={lang} /> : <section aria-label={labels.solo} className="mt-4 border-t border-[var(--border-subtle)] pt-4">
       <h3 className="text-sm font-semibold">{labels.solo}</h3>
       <PracticeJourney labels={labels} lang={lang} />
-    </section>
+    </section>}
     <section aria-label={labels.live} className="mt-5 border-t border-[var(--border-subtle)] pt-4">
       <h3 className="text-sm font-semibold">{labels.live}</h3>
       <p className="mt-2 text-sm" role="status">{error ? labels.error : sessions ? labels[stage] : '…'}</p>

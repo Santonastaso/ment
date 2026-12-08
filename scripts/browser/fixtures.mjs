@@ -368,7 +368,12 @@ export const test = base.extend({
           }
           if(name==='send-tester-email-previews') {
             window.fixture.emailPreviewRequests=[...(window.fixture.emailPreviewRequests||[]),body.scenario];
-            return {data:{sent:['scheduled','rescheduled','cancelled','message','reminder'].includes(body.scenario)?2:1,email:'tester@essec.edu'},error:null};
+            if(body.deliveryId) window.fixture.personaEmails=[...(window.fixture.personaEmails||[]),body];
+            if(body.deliveryId && window.fixture.failNextPersonaEmail) {
+              window.fixture.failNextPersonaEmail=false;
+              return {data:null,error:new Error('Fixture email failure')};
+            }
+            return {data:{sent:['scheduled','rescheduled','cancelled','message','reminder'].includes(body.scenario) && !(body.actor && body.scenario==='message')?2:1,email:'tester@essec.edu'},error:null};
           }
           if(name==='admin-create-user') {
             if(body.action==='capabilities') {
