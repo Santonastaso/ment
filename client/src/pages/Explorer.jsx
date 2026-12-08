@@ -139,7 +139,9 @@ export default function Explorer() {
           return next;
         }, { replace: true });
       })
-      .catch(() => { if (!cancelled) setDirError(true); })
+      .catch(error => {
+        if (!cancelled) setDirError(error?.response?.status === 429 ? 'rate_limited' : 'load');
+      })
       .finally(() => {
         if (!cancelled) setDirLoading(false);
       });
@@ -164,7 +166,7 @@ export default function Explorer() {
   const from = total === 0 ? 0 : (page - 1) * size + 1;
   const to = Math.min(page * size, total);
   const pageCount = Math.max(Math.ceil(total / size), 1);
-  const updatingResults = dirLoading || Boolean(dirData && dirData.requestKey !== requestKey);
+  const updatingResults = !dirError && (dirLoading || Boolean(dirData && dirData.requestKey !== requestKey));
   const languageChoices = languageOptions(facets.languages, lang);
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
   const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
@@ -276,8 +278,8 @@ export default function Explorer() {
                   ))}
                 </div>
               ) : dirError ? (
-                <Surface className="page-frame"><SurfaceBody className="space-y-3" role="alert">
-                  <p role="alert">{t('explorer.directoryError')}</p>
+                <Surface className="page-frame"><SurfaceBody className="space-y-3">
+                  <p role="alert">{t(dirError === 'rate_limited' ? 'errors.rate_limited' : 'explorer.directoryError')}</p>
                   <Button onClick={() => setRetry(n => n + 1)}>{t('explorer.retry')}</Button>
                 </SurfaceBody></Surface>
               ) : total === 0 ? (
