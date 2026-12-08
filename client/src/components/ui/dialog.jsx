@@ -3,7 +3,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { useT } from "../../i18n/index.jsx"
+import { ChevronLeft, XIcon } from "lucide-react"
 
 function Dialog({
   ...props
@@ -48,8 +49,10 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  mobilePage = false,
   ...props
 }) {
+  const { t } = useT();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -57,15 +60,24 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "app-dialog-popup fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--dialog-radius)] border border-[var(--border)] bg-popover p-5 text-sm text-popover-foreground [box-shadow:var(--shadow-overlay)] outline-none sm:max-w-[560px]",
+          mobilePage && "app-dialog-mobile-page",
           className
         )}
         {...props}>
+        {mobilePage && showCloseButton && (
+          <div className="mobile-detail-toolbar">
+            <DialogPrimitive.Close render={<Button type="button" variant="ghost" size="icon" />}>
+              <ChevronLeft aria-hidden="true" />
+              <span className="sr-only">{t('common.back')}</span>
+            </DialogPrimitive.Close>
+          </div>
+        )}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
             render={
-              <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />
+              <Button variant="ghost" className={cn("absolute top-3 right-3", mobilePage && "mobile-detail-desktop-close")} size="icon-sm" />
             }>
             <XIcon />
             <span className="sr-only">Close</span>

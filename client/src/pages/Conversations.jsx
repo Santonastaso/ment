@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -12,6 +12,8 @@ import { Avatar, AvatarFallback } from '../components/ui/avatar.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import IcsDownloadButton from '../components/IcsDownloadButton.jsx';
 import MeetingFeedback from '../components/MeetingFeedback.jsx';
+import { MobileDetail } from '../components/MobileDetail.jsx';
+import { MobileNavigationButton, usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
@@ -209,41 +211,27 @@ export default function Conversations() {
   const selectedConversationSessions = peerConversationSessions(sessions, requestedSession, user?.id);
   const selectedId = selectedConversationSessions[0]?.id || requestedSession?.id || null;
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
-  const [railCollapsed, setRailCollapsed] = useState(false);
-  const [railMenu, setRailMenu] = useState(null);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const railRef = useRef(null);
+  const phone = usePhoneLayout();
+  const filterTrigger = useRef(null);
   const filter = FILTERS.some(option => option.key === params.get('filter')) ? params.get('filter') : 'all';
   // A thread opened by its own link lives in the path, so leaving it means going
   // back to the list; the filter keeps the list from reopening the first chat.
   function closeThread() {
     if (sessionToken || groupToken) navigate(`/conversations?filter=${filter}`);
-    else setParams({});
+    else setParams({ filter });
   }
   function selectThread(key, id) {
     const item = key === 'session' ? sessions.find(session => session.id === id) : groups.find(group => group.id === id);
     if (item?.route_token) {
       navigate(key === 'session' ? sessionPath(item) : groupPath(item));
-      setRailMenu(null);
       return;
     }
     const next = new URLSearchParams(params);
     next.delete('session'); next.delete('group');
     next.set(key, String(id));
     setParams(next);
-    setRailMenu(null);
   }
-  useEffect(() => {
-    if (!railMenu) return undefined;
-    const closeOnOutsideClick = event => { if (!railRef.current?.contains(event.target)) setRailMenu(null); };
-    const closeOnEscape = event => { if (event.key === 'Escape') setRailMenu(null); };
-    document.addEventListener('pointerdown', closeOnOutsideClick);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [railMenu]);
   // One inbox row per person. Individual session records remain intact and are
   // rendered together inside the thread.
   const conversationList = useMemo(() => conversationThreads(sessions, user?.id), [sessions, user?.id]);
@@ -778,7 +766,19 @@ export default function Conversations() {
     : messages.filter(message => message.kind !== 'request');
   const dayFormatter = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const primaryFilters = ['all', 'needs'];
-  const visibleFilters = FILTERS.filter(option => primaryFilters.includes(option.key) || showMoreFilters || option.key === filter);
+  const visibleFilters = FILTERS.filter(option => phone
+    ? ['all', primaryFilters.includes(filter) ? 'needs' : filter].includes(option.key)
+    : primaryFilters.includes(option.key) || showMoreFilters || option.key === filter);
+  function filterButton(option) {
+    const count = option.key === 'all'
+      ? conversationList.filter(session => option.match(rowState(session), session)).length + groups.length
+      : option.key === 'groups' ? groups.length
+        : conversationList.filter(session => option.match(peerConversationState(sessions, session, user?.id), session)).length;
+    return <Button key={option.key} type="button" variant="ghost" size="sm" className="filter-control"
+      aria-pressed={filter === option.key} onClick={() => { setParams({ filter: option.key }); if (phone) setShowMoreFilters(false); }}>
+      {t(option.label)}<span className="conversation-filter-count">{count}</span>
+    </Button>;
+  }
 
   const lifecycleCard = !selectedGroup && showLifecycle ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
@@ -794,45 +794,30 @@ export default function Conversations() {
   ) : null;
 
   return (
-    <section ref={shellRef} className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection', railCollapsed && 'is-list-collapsed')}>
-      <aside ref={railRef} className="conversation-list" aria-label={t('conversations.title')}>
-        <header><div className="conversation-list-heading"><h1>{t('conversations.title')}</h1>{pageLoading ? <Skeleton className="h-5 w-8 rounded-full" /> : <span className="conversation-list-count">{conversationList.filter(session => !session.conversation_archived).length + groups.length}</span>}</div><button type="button" className="conversation-list-toggle" onClick={() => { setRailCollapsed(current => !current); setRailMenu(null); }} aria-label={railCollapsed ? t('conversations.openList') : t('conversations.closeList')} title={railCollapsed ? t('conversations.openList') : t('conversations.closeList')}>{railCollapsed ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}</button></header>
-        {railCollapsed && <div className="conversation-rail-controls" role="group" aria-label={t('conversations.title')}>
-          <button type="button" aria-label={t('conversations.filter.label')} title={t('conversations.filter.label')} aria-expanded={railMenu === 'filters'} aria-controls="conversation-list-filters" onClick={() => setRailMenu(current => current === 'filters' ? null : 'filters')}><ListFilter aria-hidden="true" /></button>
-          <button type="button" aria-label={t('conversations.title')} title={t('conversations.title')} aria-expanded={railMenu === 'chats'} aria-controls="conversation-list-chats" onClick={() => setRailMenu(current => current === 'chats' ? null : 'chats')}><MessageSquareText aria-hidden="true" />{unreadCounts.sessions + unreadCounts.groups > 0 && <span className="conversation-rail-unread">{unreadCounts.sessions + unreadCounts.groups}</span>}</button>
-        </div>}
-        <div className={cn('conversation-list-content', railMenu && `menu-${railMenu}`)}>
+    <section ref={shellRef} className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection')}>
+      <aside className="conversation-list" aria-label={t('conversations.title')}>
+        <header>
+          <MobileNavigationButton />
+          <div className="conversation-list-heading"><h1>{t('conversations.title')}</h1>{pageLoading ? <Skeleton className="h-5 w-8 rounded-full" /> : <span className="conversation-list-count">{conversationList.filter(session => !session.conversation_archived).length + groups.length}</span>}</div>
+          {phone && !pageLoading && (conversationList.length > 0 || groups.length > 0) && <Button ref={filterTrigger} type="button" variant="ghost" size="icon" className="conversation-mobile-filter"
+            aria-label={t('conversations.filter.more')} aria-haspopup="dialog" onClick={() => setShowMoreFilters(true)}><ListFilter aria-hidden="true" /></Button>}
+        </header>
+        <div className="conversation-list-content">
         {pageLoading ? (
           <div className="conversation-filters conversation-filters-skeleton" aria-hidden="true">
             {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-10 rounded-full" />)}
           </div>
         ) : (conversationList.length > 0 || groups.length > 0) && (
           <div id="conversation-list-filters" className="conversation-filters" role="group" aria-label={t('conversations.filter.label')}>
-            {visibleFilters.map(option => {
-              const count = option.key === 'all'
-                ? conversationList.filter(session => option.match(rowState(session), session)).length + groups.length
-                : option.key === 'groups'
-                  ? groups.length
-                  : conversationList.filter(session => option.match(peerConversationState(sessions, session, user?.id), session)).length;
-              return (
-                <Button
-                  key={option.key}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="filter-control"
-                  aria-pressed={filter === option.key}
-                  onClick={() => { setParams({ filter: option.key }); if (railCollapsed) setRailMenu('chats'); }}
-                >
-                  {t(option.label)}<span className="conversation-filter-count">{count}</span>
-                </Button>
-              );
-            })}
-            <Button type="button" variant="ghost" size="sm" className="filter-control conversation-more-filter" aria-expanded={showMoreFilters} onClick={() => setShowMoreFilters(current => !current)}>
+            {visibleFilters.map(filterButton)}
+            {!phone && <Button type="button" variant="ghost" size="sm" className="filter-control conversation-more-filter" aria-expanded={showMoreFilters} onClick={() => setShowMoreFilters(current => !current)}>
               {t(showMoreFilters ? 'conversations.filter.less' : 'conversations.filter.more')}
-            </Button>
+            </Button>}
           </div>
         )}
+        {phone && <MobileDetail title={t('conversations.filter.label')} open={showMoreFilters} onOpenChange={setShowMoreFilters} finalFocus={filterTrigger}>
+          <div className="mobile-filter-list">{FILTERS.map(filterButton)}</div>
+        </MobileDetail>}
         <div id="conversation-list-chats" className="conversation-list-scroll" aria-busy={pageLoading}>
         {pageLoading ? (
           <div className="conversation-list-skeleton" role="status" aria-label={t('common.loading')}>
@@ -985,7 +970,7 @@ export default function Conversations() {
       </div>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); await loadSessions(); selectThread('session', session.id); }} />}
       {selected && <Dialog open={overviewOpen} onOpenChange={setOverviewOpen}>
-        <DialogContent className="conversation-overview conversation-request-overview">
+        <DialogContent mobilePage className="conversation-overview conversation-request-overview">
           <DialogHeader>
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
           </DialogHeader>
@@ -1022,7 +1007,7 @@ export default function Conversations() {
         </DialogContent>
       </Dialog>}
       {selectedGroup && <Dialog open={groupOverviewOpen} onOpenChange={setGroupOverviewOpen}>
-        <DialogContent size="standard" className="conversation-overview">
+        <DialogContent mobilePage className="conversation-overview">
           <DialogHeader>
             <DialogTitle>{selectedGroup.name}</DialogTitle>
             <DialogDescription>{selectedGroup.description || t('groups.chatSubtitle')}</DialogDescription>

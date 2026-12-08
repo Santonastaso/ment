@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import DirectoryFilter from '../components/DirectoryFilter.jsx';
+import { SlidersHorizontal } from 'lucide-react';
+import { MobileDetail } from '../components/MobileDetail.jsx';
+import { usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { PageShell } from '../components/PageShell.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageSizeFrom, serverPageCap } from '../lib/directory.mjs';
 import PageHeader from '../components/PageHeader.jsx';
@@ -19,6 +22,9 @@ import { languageOptions } from '../lib/languages.js';
 export default function Explorer() {
   const { t, lang } = useT();
   const [searchParams, setSearchParams] = useSearchParams();
+  const phone = usePhoneLayout();
+  const filterTrigger = useRef(null);
+  const results = useRef(null);
 
   // URL state supports direct links and browser navigation.
   const query = searchParams.get('q') || '';
@@ -118,6 +124,11 @@ export default function Explorer() {
     });
   }
 
+  function changePage(next) {
+    setParam('page', String(next));
+    if (phone) results.current?.focus();
+  }
+
   const facets = dirData?.facets || {};
   const total = dirData?.total ?? 0;
   const from = total === 0 ? 0 : (page - 1) * size + 1;
@@ -128,32 +139,22 @@ export default function Explorer() {
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
   const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
 
-  return (
-    <PageShell className="gap-2">
-      <PageHeader title={t('explorer.title')} />
-
-              <div className="directory-rail directory-search-panel grid min-w-0 gap-0.5">
-                  <form onSubmit={submitSearch} className="mb-1.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                    <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
-                    <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
-                  </form>
-                <div className="directory-filter-primary">
+  const mobileFilterCount = advancedFilterCount + Number(Boolean(persona)) + Number(Boolean(location));
+  const primaryFields = <>
                   <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
                   <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
-                  <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls="directory-advanced-filters" onClick={() => setShowAdvancedFilters(current => !current)}>
-                    {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
-                  </Button>
-                </div>
-                {showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">
+  </>;
+  const advancedFields = <>
                   <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
                   <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
                   <DirectoryFilter label={t('explorer.filterLanguage')} multiple value={language} onChange={setLanguages} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
                   <DirectoryFilter label={t('explorer.sortLabel')} value={sort} onChange={value => setParam('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
-                </div>}
-                {hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
-                  <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
-                </div>}
-                {updatingResults && !dirData ? (
+  </>;
+
+  const pageSizeField = <DirectoryFilter label={t('explorer.perPage')} value={String(pageSize)} disabled={updatingResults}
+                          onChange={value => setParam('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
+                          options={PAGE_SIZES.map(count => ({ value: String(count), label: t('explorer.perPageOption', { count }) }))} />;
+  const pagination = updatingResults && !dirData ? (
                   <div className="directory-pagination mt-6 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm" aria-hidden="true">
                     <Skeleton className="h-4 w-32" />
                     <div className="flex items-center gap-2">
@@ -166,24 +167,50 @@ export default function Explorer() {
                   <div className="directory-pagination mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm text-muted-foreground">
                     {updatingResults ? <Skeleton className="h-4 w-28" /> : <span>{t('explorer.showing', { from, to, total })}</span>}
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="directory-page-size">
-                        <DirectoryFilter label={t('explorer.perPage')} value={String(pageSize)} disabled={updatingResults}
-                          onChange={value => setParam('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
-                          options={PAGE_SIZES.map(count => ({ value: String(count), label: t('explorer.perPageOption', { count }) }))} />
-                      </div>
-                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page <= 1} onClick={() => setParam('page', String(page - 1))}>
+                      {!phone && <div className="directory-page-size">{pageSizeField}</div>}
+                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page <= 1} onClick={() => changePage(page - 1)}>
                         {t('explorer.prev')}
                       </Button>
-                      <span className="tabular-nums">{page}/{pageCount}</span>
-                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page >= pageCount} onClick={() => setParam('page', String(page + 1))}>
+                      <span className="directory-page-number tabular-nums">{page}/{pageCount}</span>
+                      <Button type="button" size="sm" variant="outline" disabled={updatingResults || page >= pageCount} onClick={() => changePage(page + 1)}>
                         {t('explorer.next')}
                       </Button>
                     </div>
                   </div>
-                )}
+                );
+
+  return (
+    <PageShell className="gap-2">
+      <PageHeader title={t('explorer.title')} />
+
+              <div className="directory-rail directory-search-panel grid min-w-0 gap-0.5">
+                  <form onSubmit={submitSearch} className="mb-1.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                    <Input className="h-10 min-h-10" aria-label={t('explorer.searchLabel')} placeholder={t('explorer.searchLabel')} value={inputValue} onChange={e => setInputValue(e.target.value)} />
+                    <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
+                  </form>
+                <div className="directory-filter-primary">
+                  {phone ? <Button ref={filterTrigger} type="button" variant="outline" className="directory-mobile-filters"
+                    aria-haspopup="dialog" onClick={() => setShowAdvancedFilters(true)}>
+                    <SlidersHorizontal aria-hidden="true" />{t('explorer.moreFilters')}
+                    {mobileFilterCount > 0 && <span className="directory-active-filter-count">{mobileFilterCount}</span>}
+                  </Button> : <>{primaryFields}
+                    <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls={showAdvancedFilters ? 'directory-advanced-filters' : undefined} onClick={() => setShowAdvancedFilters(current => !current)}>
+                      {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
+                    </Button>
+                  </>}
+                </div>
+                {phone ? <MobileDetail open={showAdvancedFilters} onOpenChange={setShowAdvancedFilters} finalFocus={filterTrigger} title={t('explorer.moreFilters')}>
+                  <div className="directory-mobile-fields">{primaryFields}{advancedFields}{pageSizeField}
+                    {hasActiveFilters && <Button type="button" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>}
+                  </div>
+                </MobileDetail> : showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">{advancedFields}</div>}
+                {!phone && hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
+                  <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
+                </div>}
+                {!phone && pagination}
               </div>
 
-              <div className="directory-results" data-loading={updatingResults && !!dirData} aria-busy={updatingResults} inert={updatingResults && !!dirData ? '' : undefined}>
+              <div ref={results} tabIndex={-1} className="directory-results" data-loading={updatingResults && !!dirData} aria-busy={updatingResults} inert={updatingResults && !!dirData ? '' : undefined}>
               {updatingResults && !dirData ? (
                 <div className="directory-rail page-frame page-frame-list grid" role="status" aria-label={t('common.loading')}>
                   {[1, 2, 3, 4, 5, 6].map(i => (
@@ -218,6 +245,7 @@ export default function Explorer() {
               )}
               </div>
 
+      {phone && pagination}
       {requestingMentor && (
         <SessionRequestModal
           mentor={requestingMentor}

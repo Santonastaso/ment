@@ -551,6 +551,7 @@ test('a discovered member can open a full profile before any conversation exists
 
 test('public profile phone layout does not collapse the name beside its action @responsive', async ({page}) => {
   await page.goto('/');
+  await expect(page.locator('.discovery-greeting-scene')).toBeVisible();
   await page.evaluate(() => {
     Object.assign(window.fixture.peer, { name: 'Alexandria Testperson', session_id: 1 });
   });
@@ -570,6 +571,7 @@ test('public profile phone layout does not collapse the name beside its action @
 
 test('career actions sit below descriptive text and Home greeting clears the header @responsive', async ({page}) => {
   await page.goto('/');
+  await expect(page.locator('.discovery-greeting-scene')).toBeVisible();
   await page.evaluate(() => {
     window.fixture.profile = {...window.fixture.user, career:[{id:1, role:'Senior Frontend Engineer', description:'Owns the core interface and shared components.', department:'Engineering', company:'Test company'}]};
   });
@@ -619,6 +621,102 @@ test('conversation header keeps names readable and actions reachable @responsive
     await back.click();
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   }
+});
+
+test('phone workspace aligns navigation on every main screen and protects content behind it @responsive', async ({ page }) => {
+  const phone = page.viewportSize().width <= 700;
+  const screens = [
+    ['/', '.discovery-page-title', '.discovery-page-title > span'],
+    ['/explorer', '.page-title-row', '.page-title-row h1'],
+    ['/groups', '.page-title-row', '.page-title-row h2'],
+    ['/conversations?filter=all', '.conversation-list > header', '.conversation-list-heading h1'],
+    ['/profile', '.page-title-row', '.page-title-row h1'],
+  ];
+  for (const [route, header, heading] of screens) {
+    await page.goto(route);
+    const title = page.locator(heading);
+    await expect(title).toBeVisible();
+    const menu = page.locator(header).getByRole('button', { name: 'Open navigation' });
+    if (!phone) {
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#app-sidebar').getByRole('navigation')).toBeVisible();
+      continue;
+    }
+    const [m, t] = await Promise.all([menu.boundingBox(), title.boundingBox()]);
+    expect(m.width).toBeGreaterThanOrEqual(44);
+    expect(m.x + m.width).toBeLessThanOrEqual(t.x);
+    expect(Math.abs(m.y + m.height / 2 - t.y - t.height / 2)).toBeLessThan(2);
+    expect(await page.locator('main').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  if (phone) {
+    const menu = page.getByRole('button', { name: 'Open navigation' });
+    await menu.click();
+    await expect(page.locator('#app-sidebar').getByRole('navigation')).toBeVisible();
+    expect(await page.locator('main').evaluate(el => Boolean(el.closest('[inert]')))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+  }
+});
+
+test('mobile filters and group management open as readable full-screen detail pages @responsive', async ({ page }) => {
+  const phone = page.viewportSize().width <= 700;
+  await page.goto('/explorer');
+  await expect(page.locator('.directory-results .person-row-name').first()).toBeVisible();
+  if (!phone) {
+    await page.getByRole('button', { name: 'More filters' }).click();
+    await expect(page.getByRole('combobox', { name: 'Who' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    return;
+  }
+  async function checkPanel(dialog) {
+    await expect(dialog).toBeVisible();
+    const dimensions = await dialog.boundingBox();
+    expect(dimensions.x).toBe(0);
+    expect(dimensions.y).toBe(0);
+    expect(dimensions.width).toBe(page.viewportSize().width);
+    expect(dimensions.height).toBe(page.viewportSize().height);
+    const back = dialog.getByRole('button', { name: 'Back', exact: true });
+    const bounds = await back.boundingBox();
+    expect(bounds.x).toBeLessThan(24);
+    expect(bounds.y).toBeLessThan(18);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    return back;
+  }
+  const trigger = page.getByRole('button', { name: 'More filters' });
+  await trigger.click();
+  const explorerFilters = page.getByRole('dialog', { name: 'More filters' });
+  const explorerBack = await checkPanel(explorerFilters);
+  await explorerFilters.getByRole('combobox', { name: 'Who' }).click();
+  await page.getByRole('option', { name: 'Alumni', exact: true }).click();
+  await expect(page).toHaveURL(/persona=alumnus/);
+  await explorerBack.click();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/conversations?filter=all');
+  await page.getByRole('button', { name: 'More filters' }).click();
+  const chatFilters = page.getByRole('dialog', { name: 'Filter conversations' });
+  await checkPanel(chatFilters);
+  await chatFilters.getByRole('button', { name: /^Past/ }).click();
+  await expect(page).toHaveURL(/filter=past/);
+  await expect(chatFilters).toBeHidden();
+  await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.groupProfiles['another-peer'].name = 'Alexandria Longname Montgomery';
+    window.fixture.groupMembers[1].find(member => member.user_id === 'another-peer').role = 'admin';
+  });
+  await page.getByRole('button', { name: 'Group info' }).click();
+  await page.getByRole('button', { name: 'Manage members', exact: true }).click();
+  const manager = page.getByRole('dialog', { name: /Manage members/ });
+  const groupBack = await checkPanel(manager);
+  await expect(manager.getByRole('textbox', { name: 'Find a person' })).toBeVisible();
+  const admin = manager.locator('.group-roster-row').filter({ hasText: 'Alexandria Longname Montgomery' });
+  await expect(admin.getByRole('button', { name: 'Remove admin' })).toBeVisible();
+  await expect(admin.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
+  expect(await admin.evaluate(row => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(1);
+  await groupBack.click();
+  await expect(manager).toBeHidden();
 });
 
 test('scheduled meeting controls disclose without covering the transcript @responsive', async ({ page }) => {
@@ -742,7 +840,7 @@ test('Messages mixes active groups into recent conversations and keeps Italian f
   await expect(page.getByRole('button', { name: /In programma/ })).toBeVisible();
 });
 
-test('Messages rail moves smoothly and compact menus remain usable', async ({ page }) => {
+test('Desktop sidebar stays usable and Messages keeps one inbox', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await expect(page.locator('.conversation-messages')).toBeVisible();
   await waitForMotion(page);
@@ -783,32 +881,15 @@ test('Messages rail moves smoothly and compact menus remain usable', async ({ pa
   await page.getByRole('button', { name: 'Open sidebar' }).click();
   await expect.poll(() => sidebar.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(260);
   const rail = page.locator('.conversation-list');
-  const close = page.getByRole('button', { name: 'Hide message list' });
-  await expect(close).toBeVisible();
-  expect(Math.abs(await centerY(close) - await centerY(sidebar.getByRole('button', { name: 'Close sidebar' }).last()))).toBeLessThan(3);
-  expect(await rail.evaluate(element => getComputedStyle(element.parentElement).transitionDuration)).toBe('0.28s');
-  await close.click();
-  await expect.poll(() => rail.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(64);
-  const compact = page.getByRole('group', { name: 'Messages' });
-  expect(Math.abs(await centerY(compact.getByRole('button', { name: 'Filter conversations' })) - await centerY(sidebar.getByRole('link', { name: 'Home' })))).toBeLessThan(3);
-  expect(Math.abs(await centerY(compact.getByRole('button', { name: 'Messages' })) - await centerY(sidebar.getByRole('link', { name: 'Explorer' })))).toBeLessThan(3);
-  await compact.getByRole('button', { name: 'Messages' }).click();
-  await expect(page.locator('.conversation-list-content.menu-chats')).toBeVisible();
-  const [menuBox, headerBox] = await Promise.all([
-    page.locator('.conversation-list-content.menu-chats').boundingBox(),
-    page.locator('.conversation-header').boundingBox(),
-  ]);
-  expect(menuBox.y).toBeGreaterThan(headerBox.y + headerBox.height);
-  await page.screenshot({ path: test.info().outputPath('messages-compact-rail.png'), animations: 'disabled' });
-  await compact.getByRole('button', { name: 'Filter conversations' }).click();
-  await expect(page.locator('.conversation-list-content.menu-filters')).toBeVisible();
-  await page.getByRole('button', { name: 'Show message list' }).click();
-  await expect.poll(() => rail.evaluate(element => Math.round(element.getBoundingClientRect().width))).toBe(400);
-  await expect(page.getByRole('heading', { name: 'Messages' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /(?:Hide|Show) message list/ })).toHaveCount(0);
+  await expect(rail.getByRole('heading', { name: 'Messages' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: /Peer 1/ })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await rail.evaluate(element => getComputedStyle(element.parentElement).transitionDuration)).toBe('0s');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('button', { name: 'Hide message list' })).toBeHidden();
+  await expect(page.locator('.conversation-back')).toBeVisible();
+  await page.locator('.conversation-back').click();
+  await expect(rail.getByRole('heading', { name: 'Messages' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
@@ -1468,6 +1549,8 @@ test('Home categories expand into chat cards before opening a conversation', asy
   const mainLeft = await page.locator('main').evaluate(element => element.getBoundingClientRect().left);
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   expect(await page.locator('main').evaluate(element => element.getBoundingClientRect().left)).toBeCloseTo(mainLeft, 0);
+  await page.getByRole('button', { name: 'Your connections', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Your connections' })).toBeVisible();
   await expect(page.getByRole('region', { name: /^Past/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await categories.getByRole('button', { name: /^Past/ }).click();
@@ -1703,21 +1786,24 @@ test('failed message history does not mark the chat read', async ({ page }) => {
   expect(await page.evaluate(() => window.fixture.calls.some(call => call.path === '/sessions/2/read'))).toBe(false);
 });
 
-test('all profile sections remain reachable in the narrow tab strip', async ({ page }) => {
+test('all profile sections stay visible at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.evaluate(() => { window.fixture.capacity = { weekly_limit: 2, monthly_limit: 5, weekly_booked: 1, monthly_booked: 1 }; });
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   const tabs = page.locator('.profile-tabs');
-  const stripTop = (await tabs.boundingBox()).y;
+  const tabBounds = await tabs.boundingBox();
+  expect(await tabs.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   for (const section of ['overview', 'skills', 'availability', 'experience', 'reflections']) {
     const target = tabs.getByTestId(`profile-tab-${section}`);
     await target.click();
     await expect(target).toBeInViewport();
     await expect(target).toHaveAttribute('aria-selected', 'true');
-    expect((await target.boundingBox()).y).toBeGreaterThanOrEqual(stripTop);
-    expect((await target.boundingBox()).y).toBeLessThan(stripTop + 20);
+    const bounds = await target.boundingBox();
+    expect(bounds.y).toBeGreaterThanOrEqual(tabBounds.y);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(tabBounds.y + tabBounds.height);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await tabs.getByTestId('profile-tab-availability').click();
