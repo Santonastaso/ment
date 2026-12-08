@@ -658,7 +658,23 @@ test('phone workspace aligns navigation on every main screen and protects conten
   }
 });
 
-test('mobile filters and group management open as readable full-screen detail pages @responsive', async ({ page }) => {
+async function checkPhoneDetail(page, dialog) {
+  await expect(dialog).toBeVisible();
+  const dimensions = await dialog.boundingBox();
+  expect(dimensions.x).toBe(0);
+  expect(dimensions.y).toBe(0);
+  expect(dimensions.width).toBe(page.viewportSize().width);
+  expect(dimensions.height).toBe(page.viewportSize().height);
+  const back = dialog.getByRole('button', { name: 'Back', exact: true });
+  const bounds = await back.boundingBox();
+  expect(bounds.x).toBeLessThan(24);
+  expect(bounds.y).toBeLessThan(18);
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  return back;
+}
+
+test('Explorer filters open at full phone width and preserve the selection on Back @responsive', async ({ page }) => {
   const phone = page.viewportSize().width <= 700;
   await page.goto('/explorer');
   await expect(page.locator('.directory-results .person-row-name').first()).toBeVisible();
@@ -668,38 +684,44 @@ test('mobile filters and group management open as readable full-screen detail pa
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return;
   }
-  async function checkPanel(dialog) {
-    await expect(dialog).toBeVisible();
-    const dimensions = await dialog.boundingBox();
-    expect(dimensions.x).toBe(0);
-    expect(dimensions.y).toBe(0);
-    expect(dimensions.width).toBe(page.viewportSize().width);
-    expect(dimensions.height).toBe(page.viewportSize().height);
-    const back = dialog.getByRole('button', { name: 'Back', exact: true });
-    const bounds = await back.boundingBox();
-    expect(bounds.x).toBeLessThan(24);
-    expect(bounds.y).toBeLessThan(18);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
-    expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    return back;
-  }
   const trigger = page.getByRole('button', { name: 'More filters' });
   await trigger.click();
   const explorerFilters = page.getByRole('dialog', { name: 'More filters' });
-  const explorerBack = await checkPanel(explorerFilters);
-  await explorerFilters.getByRole('combobox', { name: 'Who' }).click();
-  await page.getByRole('option', { name: 'Alumni', exact: true }).click();
-  await expect(page).toHaveURL(/persona=alumnus/);
+  const explorerBack = await checkPhoneDetail(page, explorerFilters);
+  await explorerFilters.getByRole('combobox', { name: 'Who' }).selectOption('alumnus');
+  await expect(page).not.toHaveURL(/persona=alumnus/);
+  await explorerFilters.locator('summary').getByText('Languages', { exact: true }).click();
+  await explorerFilters.getByRole('checkbox', { name: 'French' }).check();
+  await explorerFilters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/persona=alumnus.*language=fr/);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(explorerFilters.getByRole('combobox', { name: 'Who' })).toHaveValue('alumnus');
+  await explorerFilters.getByRole('combobox', { name: 'Who' }).selectOption('student');
   await explorerBack.click();
+  await expect(page).toHaveURL(/persona=alumnus.*language=fr/);
   await expect(trigger).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Messages filters return to a navigable inbox after selection @responsive', async ({ page }) => {
+  const phone = page.viewportSize().width <= 700;
   await page.goto('/conversations?filter=all');
   await page.getByRole('button', { name: 'More filters' }).click();
-  const chatFilters = page.getByRole('dialog', { name: 'Filter conversations' });
-  await checkPanel(chatFilters);
+  const chatFilters = phone ? page.getByRole('dialog', { name: 'Filter conversations' }) : page.getByRole('group', { name: 'Filter conversations' });
+  if (phone) await checkPhoneDetail(page, chatFilters);
   await chatFilters.getByRole('button', { name: /^Past/ }).click();
   await expect(page).toHaveURL(/filter=past/);
-  await expect(chatFilters).toBeHidden();
+  if (phone) {
+    await expect(chatFilters).toBeHidden();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page.locator('#app-sidebar').getByRole('link', { name: /^Groups/ }).click();
+    await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
+  }
+});
+
+test('Group management keeps long names and both admin actions reachable @responsive', async ({ page }) => {
+  const phone = page.viewportSize().width <= 700;
   await page.goto('/groups');
   await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
   await page.evaluate(() => {
@@ -709,7 +731,7 @@ test('mobile filters and group management open as readable full-screen detail pa
   await page.getByRole('button', { name: 'Group info' }).click();
   await page.getByRole('button', { name: 'Manage members', exact: true }).click();
   const manager = page.getByRole('dialog', { name: /Manage members/ });
-  const groupBack = await checkPanel(manager);
+  const groupBack = phone ? await checkPhoneDetail(page, manager) : manager.getByRole('button', { name: 'Close', exact: true });
   await expect(manager.getByRole('textbox', { name: 'Find a person' })).toBeVisible();
   const admin = manager.locator('.group-roster-row').filter({ hasText: 'Alexandria Longname Montgomery' });
   await expect(admin.getByRole('button', { name: 'Remove admin' })).toBeVisible();
@@ -2199,7 +2221,7 @@ test('Explorer page size drives the request, the page count and the boundaries',
   const phoneFilters = page.getByRole('button', { name: 'More filters' });
   await phoneFilters.click();
   const filterPage = page.getByRole('dialog', { name: 'More filters' });
-  await expect(filterPage.getByRole('combobox', { name: 'Results per page' })).toHaveText('50 per page');
+  await expect(filterPage.getByRole('combobox', { name: 'Results per page' })).toHaveValue('50');
   await filterPage.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(phoneFilters).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

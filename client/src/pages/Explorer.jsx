@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import DirectoryFilter from '../components/DirectoryFilter.jsx';
-import { SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { MobileDetail } from '../components/MobileDetail.jsx';
 import { usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { PageShell } from '../components/PageShell.jsx';
@@ -19,12 +19,43 @@ import { sessionPath } from '../lib/conversationLinks.mjs';
 import { languageOptions } from '../lib/languages.js';
 
 
+// Native pickers stay inside the phone detail page's focus scope. A separate
+// floating select portal competes with the dialog in mobile WebKit.
+function PhoneDirectoryFilter({ label, value, onChange, options, renderValue, multiple, disabled }) {
+  if (!multiple) {
+    return (
+      <label className="phone-directory-field">
+        <span>{label}</span>
+        <select className="input" value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <details className="phone-directory-multi">
+      <summary><span>{label}{value.length > 0 && <small>{renderValue?.(value)}</small>}</span><ChevronDown aria-hidden="true" /></summary>
+      <fieldset disabled={disabled}>
+        <legend className="sr-only">{label}</legend>
+        {options.map(option => {
+          const checked = value.includes(option.value);
+          return <label key={option.value}>
+            <input type="checkbox" checked={checked} onChange={() => onChange(checked ? value.filter(item => item !== option.value) : [...value, option.value])} />
+            {option.label}
+          </label>;
+        })}
+      </fieldset>
+    </details>
+  );
+}
+
 export default function Explorer() {
   const { t, lang } = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const phone = usePhoneLayout();
   const filterTrigger = useRef(null);
   const results = useRef(null);
+  const pendingFilters = useRef(null);
 
   // URL state supports direct links and browser navigation.
   const query = searchParams.get('q') || '';
@@ -40,6 +71,7 @@ export default function Explorer() {
 
   const [inputValue, setInputValue] = useState(query);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [draftFilters, setDraftFilters] = useState(null);
   const [dirError, setDirError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [dirData, setDirData] = useState(null);
@@ -139,20 +171,41 @@ export default function Explorer() {
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
   const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
 
+  const FilterField = phone ? PhoneDirectoryFilter : DirectoryFilter;
+  const appliedFields = { persona, location, program, cohort, sort, size: String(pageSize) };
+  const fieldValue = (key, fallback = '') => phone && draftFilters ? draftFilters.get(key) || fallback : appliedFields[key] || fallback;
+  const fieldLanguages = phone && draftFilters ? draftFilters.getAll('language') : language;
+  function setDraftField(key, values) {
+    setDraftFilters(current => {
+      const next = new URLSearchParams(current);
+      next.delete(key);
+      next.delete('page');
+      next.delete('mode');
+      for (const value of values) if (value) next.append(key, value);
+      return next;
+    });
+  }
+  const updateField = (key, value) => phone ? setDraftField(key, [value]) : setParam(key, value);
+  function completePhoneFilters(open) {
+    if (open || !pendingFilters.current) return;
+    const next = pendingFilters.current;
+    pendingFilters.current = null;
+    setSearchParams(next);
+  }
   const mobileFilterCount = advancedFilterCount + Number(Boolean(persona)) + Number(Boolean(location));
   const primaryFields = <>
-                  <DirectoryFilter label={t('explorer.filterPersona')} value={persona} onChange={value => setParam('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
-                  <DirectoryFilter label={t('explorer.filterLocation')} value={location} onChange={value => setParam('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
+                  <FilterField label={t('explorer.filterPersona')} value={fieldValue('persona')} onChange={value => updateField('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
+                  <FilterField label={t('explorer.filterLocation')} value={fieldValue('location')} onChange={value => updateField('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
   </>;
   const advancedFields = <>
-                  <DirectoryFilter label={t('explorer.filterProgram')} value={program} onChange={value => setParam('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
-                  <DirectoryFilter label={t('explorer.filterCohort')} value={cohort} onChange={value => setParam('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
-                  <DirectoryFilter label={t('explorer.filterLanguage')} multiple value={language} onChange={setLanguages} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
-                  <DirectoryFilter label={t('explorer.sortLabel')} value={sort} onChange={value => setParam('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
+                  <FilterField label={t('explorer.filterProgram')} value={fieldValue('program')} onChange={value => updateField('program', value)} options={[{ value: '', label: t('explorer.allPrograms') }, ...(facets.programs || []).map(p => ({ value: p, label: p }))]} />
+                  <FilterField label={t('explorer.filterCohort')} value={fieldValue('cohort')} onChange={value => updateField('cohort', value)} options={[{ value: '', label: t('explorer.allCohorts') }, ...(facets.cohortYears || []).map(y => ({ value: String(y), label: t('explorer.classOf', { year: y }) }))]} />
+                  <FilterField label={t('explorer.filterLanguage')} multiple value={fieldLanguages} onChange={values => phone ? setDraftField('language', values) : setLanguages(values)} options={languageChoices.map(option => ({ value: option.code, label: option.label }))} renderValue={selected => selected?.length ? selected.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ') : t('explorer.filterLanguage')} />
+                  <FilterField label={t('explorer.sortLabel')} value={fieldValue('sort', 'relevance')} onChange={value => updateField('sort', value)} options={[{ value: 'relevance', label: t('explorer.sortRelevance') }, { value: 'name', label: t('explorer.sortName') }]} />
   </>;
 
-  const pageSizeField = <DirectoryFilter label={t('explorer.perPage')} value={String(pageSize)} disabled={updatingResults}
-                          onChange={value => setParam('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
+  const pageSizeField = <FilterField label={t('explorer.perPage')} value={phone ? String(pageSizeFrom(fieldValue('size'))) : String(pageSize)} disabled={updatingResults && !phone}
+                          onChange={value => updateField('size', Number(value) === DEFAULT_PAGE_SIZE ? '' : value)}
                           options={PAGE_SIZES.map(count => ({ value: String(count), label: t('explorer.perPageOption', { count }) }))} />;
   const pagination = updatingResults && !dirData ? (
                   <div className="directory-pagination mt-6 flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm" aria-hidden="true">
@@ -190,7 +243,7 @@ export default function Explorer() {
                   </form>
                 <div className="directory-filter-primary">
                   {phone ? <Button ref={filterTrigger} type="button" variant="outline" className="directory-mobile-filters"
-                    aria-haspopup="dialog" onClick={() => setShowAdvancedFilters(true)}>
+                    aria-haspopup="dialog" onClick={() => { setDraftFilters(new URLSearchParams(searchParams)); setShowAdvancedFilters(true); }}>
                     <SlidersHorizontal aria-hidden="true" />{t('explorer.moreFilters')}
                     {mobileFilterCount > 0 && <span className="directory-active-filter-count">{mobileFilterCount}</span>}
                   </Button> : <>{primaryFields}
@@ -199,9 +252,11 @@ export default function Explorer() {
                     </Button>
                   </>}
                 </div>
-                {phone ? <MobileDetail open={showAdvancedFilters} onOpenChange={setShowAdvancedFilters} finalFocus={filterTrigger} title={t('explorer.moreFilters')}>
-                  <div className="directory-mobile-fields">{primaryFields}{advancedFields}{pageSizeField}
-                    {hasActiveFilters && <Button type="button" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>}
+                {phone ? <MobileDetail open={showAdvancedFilters} onOpenChange={setShowAdvancedFilters} onOpenChangeComplete={completePhoneFilters} finalFocus={filterTrigger} title={t('explorer.moreFilters')}>
+                  <div className="directory-mobile-fields">{primaryFields}{advancedFields}{pageSizeField}</div>
+                  <div className="phone-filter-actions">
+                    <Button type="button" variant="ghost" onClick={() => setDraftFilters(new URLSearchParams())}>{t('explorer.clearFilters')}</Button>
+                    <Button type="button" onClick={() => { pendingFilters.current = draftFilters; setShowAdvancedFilters(false); }}>{t('explorer.applyFilters')}</Button>
                   </div>
                 </MobileDetail> : showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">{advancedFields}</div>}
                 {!phone && hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
