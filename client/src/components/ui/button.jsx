@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils"
 
 const quietButton = "border-[var(--control-border)] bg-[var(--field)] text-foreground hover:bg-[var(--control-surface)] aria-expanded:bg-[var(--control-surface-hover)] aria-expanded:text-foreground";
+const softlyFilled = "border-transparent bg-[var(--quiet-control)] text-foreground hover:bg-[var(--control-surface-hover)] aria-expanded:bg-[var(--control-surface-hover)]";
 const primaryButton = "border-transparent bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]";
 
 const buttonVariants = cva(
@@ -15,7 +16,7 @@ const buttonVariants = cva(
       variant: {
         default: primaryButton,
         outline: quietButton,
-        ghost: quietButton,
+        ghost: softlyFilled,
         danger: `${quietButton} text-destructive hover:text-destructive`,
         secondary: primaryButton,
         destructive:
@@ -55,6 +56,7 @@ const Button = forwardRef(function Button({
     <ButtonPrimitive
       ref={ref}
       data-slot="button"
+      data-variant={variant}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props} />
   );
@@ -62,7 +64,7 @@ const Button = forwardRef(function Button({
 
 /** Navigation that looks like a button: it stays a link to assistive technology. */
 function ButtonLink({ className, variant = "ghost", size = "default", ...props }) {
-  return <Link data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  return <Link data-slot="button" data-variant={variant} className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 }
 
 export { Button, ButtonLink, buttonVariants }

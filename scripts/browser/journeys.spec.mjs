@@ -448,18 +448,16 @@ test('both people see the same meeting stages and each finishes their own reflec
 });
 
 test('a meeting that did not happen can close without asking for a reflection', async ({ page }) => {
-  await page.goto('/groups');
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     Object.assign(window.fixture.sessions.find(item => item.id === 1), {
       status: 'scheduled', scheduled_at: new Date(Date.now() - 86400000).toISOString(), viewer_completed: false,
     });
   });
-  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
+  await page.goto('/conversations?session=1');
   const step = page.getByTestId('meeting-next-step');
   await expect(step).toContainText('Did you meet?');
   await step.getByRole('button', { name: "We didn't meet" }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark as not held' }).click();
   await expect(step).toContainText('Cancelled');
   await expect(step.getByRole('button', { name: 'Reflect now' })).toHaveCount(0);
   expect(await page.evaluate(() => window.fixture.sessions.find(item => item.id === 1).status)).toBe('cancelled');
@@ -473,6 +471,51 @@ test('Home lets a member start a search without choosing their own role', async 
   await composer.press('Enter');
   await expect(page.getByText('Which finance skill would you like help with?')).toBeVisible();
   expect(await page.evaluate(() => window.fixture.calls.find((call) => call.path === '/discovery/matches')?.body)).toMatchObject({ query: 'finance' });
+});
+
+test('Home leads with search and opens examples only on demand @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.fixture.savedSearches = [{ id: 'thread', title: 'Financial modelling', archived: true }];
+  });
+  await page.goto('/');
+  const title = page.getByRole('heading', { name: 'Find the right person', level: 1 });
+  const composer = page.getByRole('textbox', { name: 'Describe who could help' });
+  const send = page.getByRole('button', { name: 'Send message', exact: true });
+  const examples = page.locator('.discovery-example-picker');
+  const summary = examples.locator('summary');
+  const example = page.getByRole('button', { name: 'Someone to help me prepare for consulting interviews' });
+  await expect(title).toBeVisible();
+  await expect(composer).toBeInViewport();
+  await expect(send).toBeDisabled();
+  await expect(example).toBeHidden();
+  expect((await send.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  await expect(page.getByTestId('discovery-ai-note')).toBeVisible();
+  const phone = page.viewportSize().width <= 700;
+  const history = phone ? page.getByRole('button', { name: 'History', exact: true })
+    : page.locator('.discovery-history summary');
+  await history.click();
+  await expect(page.getByRole('button', { name: 'Resume search: Financial modelling' })).toBeVisible();
+  if (phone) {
+    await page.keyboard.press('Escape');
+    await expect(history).toBeFocused();
+  } else {
+    await history.click();
+  }
+  await composer.fill('  ');
+  await expect(send).toBeDisabled();
+  await composer.fill('finance');
+  await expect(send).toBeEnabled();
+  await summary.click();
+  await expect(example).toBeVisible();
+  await expect(composer).toHaveValue('finance');
+  await summary.click();
+  await expect(example).toBeHidden();
+  await summary.click();
+  await example.click();
+  await expect.poll(() => page.evaluate(() => window.fixture.calls.find(call => call.path === '/discovery/matches')?.body?.query))
+    .toBe('Someone to help me prepare for consulting interviews');
 });
 
 test('Home navigation resets an active discovery conversation', async ({ page }) => {
@@ -954,8 +997,8 @@ test('Groups and Explorer share a frame while Profile uses an open workspace', a
     expect(frame.right).toBeCloseTo(groups.right, 0);
     expect(frame.headerTop).toBeCloseTo(groups.headerTop, 0);
     expect(frame.headerHeight).toBeCloseTo(68, 0);
-    expect(frame.border).toBe('1px solid rgb(212, 209, 232)');
-    expect(frame.radius).toBe('10px');
+    expect(frame.border).toBe('1px solid rgb(226, 224, 241)');
+    expect(frame.radius).toBe('16px');
     expect(frame.background).toBe(groups.background);
     expect(frame.panels).toBe(0);
   }
@@ -963,8 +1006,8 @@ test('Groups and Explorer share a frame while Profile uses an open workspace', a
   expect(profileFrame.left).toBeCloseTo(groups.left, 0);
   expect(profileFrame.right).toBeCloseTo(groups.right, 0);
   expect(profileFrame.border).toMatch(/^0px none /);
-  // Both tabbed pages start their frame at the same height, under title and tabs.
-  expect(frames['/profile'].top).toBeCloseTo(groups.top, 0);
+  // Groups adds breathing room beneath the tabs without moving the shared page header.
+  expect(groups.top - frames['/profile'].top).toBeCloseTo(16, 0);
 });
 
 test('every page title sits on the same line', async ({ page }) => {
@@ -994,6 +1037,35 @@ test('every page title sits on the same line', async ({ page }) => {
     expect(title.size).toBe('24px');
     expect(title.weight).toBe(reference.weight);
   }
+});
+
+test('Groups aligns Create with the tabs and separates the list @responsive', async ({ page }) => {
+  await page.goto('/groups');
+  const phone = page.viewportSize().width <= 700;
+  const tabs = page.getByRole('tablist');
+  const tab = tabs.getByRole('tab', { name: 'My groups', exact: true });
+  const create = page.getByRole('button', { name: 'Create a group', exact: true });
+  await expect(page.getByRole('tabpanel').getByText('Test Group', { exact: true })).toBeVisible();
+  await expect(tabs.getByRole('button', { name: 'Create a group' })).toHaveCount(0);
+  const [tabBox, createBox, toolbarBox, panelBox] = await Promise.all([
+    tab.boundingBox(), create.boundingBox(), page.locator('.groups-tab-toolbar').boundingBox(),
+    page.getByRole('tabpanel').locator('.page-frame').boundingBox(),
+  ]);
+  expect(Math.abs(tabBox.y + tabBox.height / 2 - createBox.y - createBox.height / 2)).toBeLessThan(2);
+  expect(panelBox.y - toolbarBox.y - toolbarBox.height).toBeGreaterThanOrEqual(15);
+  expect(createBox.height).toBeGreaterThanOrEqual(phone ? 44 : 40);
+  if (phone) {
+    await expect(create.getByText('Create a group', { exact: true })).toBeHidden();
+    expect(createBox.width).toBeCloseTo(createBox.height, 0);
+  } else {
+    await expect(create.getByText('Create a group', { exact: true })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  await create.click();
+  const dialog = page.getByRole('dialog', { name: 'Create a group' });
+  await expect(dialog.getByRole('textbox', { name: 'Group name' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
 
 test('Groups splits into My groups and Explore tabs', async ({ page }) => {
@@ -1331,7 +1403,7 @@ test('Profile skill filters share the navigation pill geometry', async ({ page }
   expect(skillsType).toEqual({ family: bodyFamily, size: '16px', weight: '600' });
   expect(learnType).toEqual(skillsType);
   const skillPanels = page.locator('.profile-tab-content .grid.items-start > div');
-  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--panel-radius').trim())).toBe('0.625rem');
+  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--panel-radius').trim())).toBe('1rem');
   await expect(skillPanels).toHaveCount(2);
   const [teaching, learning] = await skillPanels.all();
   expect(await teaching.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(30, 27, 58)');
@@ -1875,6 +1947,55 @@ test('all profile sections stay visible at phone width', async ({ page }) => {
   await expect(monthlyFill).toHaveCSS('animation-name', 'capacityFill');
   expect(await weeklyFill.evaluate(element => element.style.width)).toBe('50%');
   expect(await monthlyFill.evaluate(element => element.style.width)).toBe('20%');
+});
+
+test('Availability groups the switch and meters without hiding their controls @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.fixture.capacity = { weekly_limit: 2, monthly_limit: 5, weekly_booked: 1, monthly_booked: 2 };
+  });
+  await page.goto('/profile?tab=availability');
+  const toggle = page.getByRole('switch', { name: 'Accept new requests' });
+  const limits = page.getByRole('region', { name: 'Meeting limits' });
+  const weekly = limits.getByRole('meter', { name: 'Per week' });
+  const monthly = limits.getByRole('meter', { name: 'Per month' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(weekly).toHaveAttribute('aria-valuetext', '1 of 2 booked');
+  await expect(monthly).toHaveAttribute('aria-valuenow', '40');
+  expect((await toggle.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await monthly.boundingBox()).y).toBeGreaterThan((await weekly.boundingBox()).y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('availability-status')).toHaveText('New requests are paused');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await limits.getByRole('spinbutton', { name: 'Weekly meeting limit' }).fill('4');
+  await expect(weekly).toHaveAttribute('aria-valuenow', '25');
+  await limits.getByRole('button', { name: 'Save capacity' }).click();
+  await expect(weekly).toHaveAttribute('aria-valuetext', '1 of 4 booked');
+  await expect.poll(() => page.evaluate(() => window.fixture.capacity.weekly_limit)).toBe(4);
+});
+
+test('Confirmation keeps the safe action focused and becomes a bottom sheet on phones @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() - 86400000).toISOString() });
+  });
+  await page.goto('/conversations?session=1');
+  const didNotMeet = page.getByRole('button', { name: "We didn't meet", exact: true });
+  await didNotMeet.click();
+  const dialog = page.getByRole('dialog');
+  const cancel = dialog.getByRole('button', { name: 'Keep meeting', exact: true });
+  await expect(cancel).toBeFocused();
+  if (page.viewportSize().width <= 700) {
+    const box = await dialog.boundingBox();
+    expect(page.viewportSize().height - box.y - box.height).toBeLessThanOrEqual(14);
+    const commit = dialog.getByRole('button', { name: 'Mark as not held', exact: true });
+    await expect.poll(async () => (await commit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(didNotMeet).toBeVisible();
+  expect(await page.evaluate(() => window.fixture.sessions[0].status)).toBe('scheduled');
 });
 
 test('Route changes do not fade or shift page content', async ({ page }) => {

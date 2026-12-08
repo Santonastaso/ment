@@ -91,8 +91,12 @@
   "conversations.journey.scheduleBody": "Fissa l'orario dopo averlo concordato in chat. Entrambi vedrete il nuovo orario.",
   "conversations.journey.confirmTime": "Fissa per entrambi",
   "conversations.journey.cancelMeeting": "Annulla l'incontro",
-  "conversations.journey.cancelMeetingConfirm": "Annullare l'incontro per entrambi? L'orario e l'invito calendario non saranno più validi.",
+  "conversations.journey.cancelMeetingConfirm": "Annullare l’incontro?",
+  "conversations.journey.cancelMeetingConfirmBody": "L’invito nel calendario non sarà più valido per nessuno dei due.",
   "conversations.journey.didNotMeet": "Non ci siamo incontrati",
-  "conversations.journey.didNotMeetConfirm": "Annullare l'incontro per entrambi? Fallo solo se non si è svolto. Non verrà richiesta una riflessione."
+  "conversations.journey.didNotMeetConfirm": "Indicare che l’incontro non si è svolto?",
+  "conversations.journey.didNotMeetConfirmBody": "Non verrà richiesta una riflessione.",
+  "conversations.journey.markNotHeld": "Segna come non svolto",
+  "conversations.journey.keepMeeting": "Mantieni l’incontro"
 }
 

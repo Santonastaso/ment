@@ -215,21 +215,27 @@ export default function Groups() {
   return (
     <PageShell className="gap-0">
       <h1 className="sr-only">{t('groups.pageTitle')}</h1>
-      <PageHeader
-        as="h2"
-        title={t('groups.list.title')}
-        action={
-        <Button type="button" size="sm" onClick={() => { setError(''); setCreateOpen(true); }}><Plus className="size-4" aria-hidden="true" />{t('groups.create.title')}</Button>
-        }
-      />
-      <PageTabs
-        idPrefix="groups"
-        label={t('groups.tabs.label')}
-        tabs={[{ key: 'mine', label: t('groups.tab.mine') }, { key: 'explore', label: t('groups.tab.explore') }]}
-        value={tab}
-        onChange={setTab}
-      />
-      <div id={`groups-panel-${tab}`} role="tabpanel" aria-labelledby={`groups-tab-${tab}`}>
+      <PageHeader as="h2" title={t('groups.list.title')} />
+      <div className="groups-tab-toolbar">
+        <PageTabs
+          idPrefix="groups"
+          label={t('groups.tabs.label')}
+          tabs={[{ key: 'mine', label: t('groups.tab.mine') }, { key: 'explore', label: t('groups.tab.explore') }]}
+          value={tab}
+          onChange={setTab}
+        />
+        <Button
+          type="button"
+          size="sm"
+          className="groups-create"
+          aria-label={t('groups.create.title')}
+          onClick={() => { setError(''); setCreateOpen(true); }}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          <span className="groups-create-label">{t('groups.create.title')}</span>
+        </Button>
+      </div>
+      <div id={`groups-panel-${tab}`} className="groups-tab-panel" role="tabpanel" aria-labelledby={`groups-tab-${tab}`}>
           {error && !createOpen && !joinTarget && !reviewTarget && <p className="mb-3 text-sm text-destructive" role="alert">{error}</p>}
           {loading ? (
             <div role="status" aria-label={t('common.loading')} className="page-frame page-frame-list">

@@ -47,6 +47,8 @@
   "profile.skillInput.ariaTeach": "Ajouter une compétence à transmettre",
   "profile.skillInput.ariaLearn": "Ajouter une compétence à apprendre",
   "profile.availability.title": "Disponibilité",
+  "profile.availability.acceptRequests": "Accepter les nouvelles demandes",
+  "profile.availability.limits": "Limites de rendez-vous",
   "profile.availability.capacityDesc": "Définissez le nombre de rendez-vous acceptés. Les réservations se mettent à jour automatiquement.",
   "profile.availability.weekly": "Par semaine",
   "profile.availability.monthly": "Par mois",

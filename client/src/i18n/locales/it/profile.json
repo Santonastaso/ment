@@ -47,6 +47,8 @@
   "profile.skillInput.ariaTeach": "Aggiungi una competenza che puoi insegnare",
   "profile.skillInput.ariaLearn": "Aggiungi una competenza che vuoi imparare",
   "profile.availability.title": "Disponibilità",
+  "profile.availability.acceptRequests": "Accetta nuove richieste",
+  "profile.availability.limits": "Limiti degli incontri",
   "profile.availability.capacityDesc": "Imposta quanti incontri accetti. Le prenotazioni si aggiornano automaticamente.",
   "profile.availability.weekly": "A settimana",
   "profile.availability.monthly": "Al mese",

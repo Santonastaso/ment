@@ -82,7 +82,7 @@ function fixtureApi(state, ApiError) {
           person: { ...state.peer, expertise: ['Financial modelling'], reasons: [] } }] : []),
       ] };
       if (path === `/users/${state.peer.id}`) return { ...state.peer, skills: [], career: [] };
-      if (path.startsWith('/discovery/threads')) return [];
+      if (path.startsWith('/discovery/threads')) return state.savedSearches || [];
       if (path.startsWith('/skills/suggest')) return [];
       if (/^\/(sessions|groups)\/\d+\/messages/.test(path)) {
         const [messagePath] = path.split('?');
@@ -206,6 +206,8 @@ function fixtureApi(state, ApiError) {
       if (path === '/users/me') {
         state.user = { ...state.user, ...body };
         if (state.profile) state.profile = { ...state.profile, ...body };
+        if (state.capacity && body.weekly_meeting_limit !== undefined) state.capacity.weekly_limit = body.weekly_meeting_limit;
+        if (state.capacity && body.monthly_meeting_limit !== undefined) state.capacity.monthly_limit = body.monthly_meeting_limit;
         return { ...state.user };
       }
       if (path.startsWith('/discovery/threads')) return {};
