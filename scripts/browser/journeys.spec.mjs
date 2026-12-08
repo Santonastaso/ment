@@ -2196,7 +2196,12 @@ test('Explorer page size drives the request, the page count and the boundaries',
   expect(cappedRequests.some(path => path.includes('offset=100'))).toBe(false);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('combobox', { name: 'Results per page' })).toBeVisible();
+  const phoneFilters = page.getByRole('button', { name: 'More filters' });
+  await phoneFilters.click();
+  const filterPage = page.getByRole('dialog', { name: 'More filters' });
+  await expect(filterPage.getByRole('combobox', { name: 'Results per page' })).toHaveText('50 per page');
+  await filterPage.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(phoneFilters).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
