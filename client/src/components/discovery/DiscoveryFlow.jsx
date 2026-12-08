@@ -594,7 +594,13 @@ export default function DiscoveryFlow() {
   // showing and counting the single representative thread for that peer.
   const connectionThreads = useMemo(() => conversationThreads(connections, user?.id), [connections, user?.id]);
   const selectedConnectionFilter = connectionFilters.find(option => option.key === connectionCategory);
-  const visibleConnections = selectedConnectionFilter ? connectionThreads.filter(session => selectedConnectionFilter.match(peerConversationState(connections, session, user?.id), session)) : [];
+  const connectionStates = connectionThreads.map(session => ({ session, state: peerConversationState(connections, session, user?.id) }));
+  const connectionsByCategory = Object.fromEntries(connectionFilters.map(option => [
+    option.key,
+    connectionStates.filter(({ session, state }) => option.match(state, session)).map(({ session }) => session),
+  ]));
+  const visibleConnections = connectionsByCategory[connectionCategory] || [];
+  const needsCount = connectionsByCategory.needs.length;
   const isConversation = stage !== 'ask';
   // The opening question names the thread, so the header says which search you are in.
   const threadTitle = turns.find(turn => turn.role === 'user')?.content || submittedQuery || copy.placeholder;
@@ -640,7 +646,7 @@ export default function DiscoveryFlow() {
                 <div className="discovery-connection-bubbles" role="group" aria-label={copy.snapshot}>
                   {connectionFilters.map(option => {
                     const active = option.key === connectionCategory;
-                    const count = connectionThreads.filter(session => option.match(peerConversationState(connections, session, user?.id), session)).length;
+                    const count = connectionsByCategory[option.key].length;
                     return <Button
                       key={option.key}
                       id={`connection-category-${option.key}`}
@@ -697,7 +703,14 @@ export default function DiscoveryFlow() {
             {(history.length > 0 || historyCursor || historyLoadError) && <Button ref={historyTrigger} type="button" variant="ghost"
               aria-haspopup="dialog" onClick={() => setMobilePanel('history')}><Clock3 aria-hidden="true" /><span>{copy.history}</span><ChevronRight aria-hidden="true" /></Button>}
             {connections.length > 0 && <Button ref={connectionsTrigger} type="button" variant="ghost"
-              aria-haspopup="dialog" onClick={() => setMobilePanel('connections')}><UsersRound aria-hidden="true" /><span>{copy.snapshot}</span><ChevronRight aria-hidden="true" /></Button>}
+              aria-haspopup="dialog" onClick={() => setMobilePanel('connections')}>
+              <UsersRound aria-hidden="true" />
+              <span className="discovery-mobile-connections-label">
+                {copy.snapshot}
+                {needsCount > 0 && <small>{t('conversations.filter.needsYou')}: {needsCount}</small>}
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </Button>}
             <MobileDetail open={mobilePanel === 'history'} onOpenChange={open => { if (!open) closeMobilePanel(); }} finalFocus={historyTrigger} title={copy.history}>
               {historyContent}
             </MobileDetail>

@@ -1546,7 +1546,8 @@ test('Home holds history and conversation controls in skeletons until both are r
   await expect(page.locator('.discovery-connection-bubble')).toHaveCount(4);
 });
 
-test('Home categories expand into chat cards before opening a conversation', async ({ page }) => {
+test('Home categories expand into chat cards before opening a conversation @responsive', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/conversations?session=1');
   await page.evaluate(() => {
     const base = window.fixture.sessions[0];
@@ -1573,8 +1574,18 @@ test('Home categories expand into chat cards before opening a conversation', asy
   const mainLeft = await page.locator('main').evaluate(element => element.getBoundingClientRect().left);
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
   expect(await page.locator('main').evaluate(element => element.getBoundingClientRect().left)).toBeCloseTo(mainLeft, 0);
-  await page.getByRole('button', { name: 'Your connections', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Your connections' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  const mobileConnections = page.getByRole('button', { name: /Your connections.*Needs you: 1/ });
+  await expect(mobileConnections).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Your connections' })).toBeHidden();
+  await mobileConnections.click();
+  const mobilePanel = page.getByRole('dialog', { name: 'Your connections' });
+  await expect(mobilePanel).toBeVisible();
+  const needsButton = mobilePanel.getByRole('button', { name: 'Needs you 1', exact: true });
+  expect((await needsButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const badge = await needsButton.locator('strong').boundingBox();
+  expect(badge.width).toBeGreaterThanOrEqual(30);
+  expect(badge.height).toBeGreaterThanOrEqual(30);
   await expect(page.getByRole('region', { name: /^Past/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await categories.getByRole('button', { name: /^Past/ }).click();
@@ -1584,6 +1595,19 @@ test('Home categories expand into chat cards before opening a conversation', asy
   await page.getByRole('link', { name: 'Open chat: Peer 1' }).click();
   await expect(page).toHaveURL(/\/conversations\?filter=needs&session=1$/);
   await expect(page.locator('.conversation-header strong')).toHaveText('Peer 1');
+});
+
+test('Home leaves the phone attention badge out when no action is due @responsive', async ({ page }) => {
+  const phone = page.viewportSize().width <= 700;
+  await page.goto('/groups');
+  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.sessions = window.fixture.sessions.slice(0, 1).map(session => ({ ...session, status: 'cancelled', scheduled_at: null }));
+  });
+  if (phone) await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.locator('nav').getByRole('link', { name: 'Home', exact: true }).click();
+  if (phone) await page.getByRole('button', { name: 'Your connections', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Your connections' }).getByRole('button', { name: 'Needs you 0', exact: true })).toBeVisible();
 });
 
 test('onboarding to discovery, request, acceptance, chat and meeting', async ({ page }) => {
