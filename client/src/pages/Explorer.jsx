@@ -166,7 +166,7 @@ export default function Explorer() {
                 ) : !dirError && total > 0 && (
                   <div className="directory-pagination mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm text-muted-foreground">
                     {updatingResults ? <Skeleton className="h-4 w-28" /> : <span>{t('explorer.showing', { from, to, total })}</span>}
-                    <div className="flex flex-wrap items-center gap-2">
+                    {(!phone || pageCount > 1) && <div className="flex flex-wrap items-center gap-2">
                       {!phone && <div className="directory-page-size">{pageSizeField}</div>}
                       <Button type="button" size="sm" variant="outline" disabled={updatingResults || page <= 1} onClick={() => changePage(page - 1)}>
                         {t('explorer.prev')}
@@ -175,7 +175,7 @@ export default function Explorer() {
                       <Button type="button" size="sm" variant="outline" disabled={updatingResults || page >= pageCount} onClick={() => changePage(page + 1)}>
                         {t('explorer.next')}
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 );
 
@@ -269,6 +269,7 @@ function PersonCard({ person, onRequest }) {
   const { t } = useT();
   const initials = (person.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
   const isAlumnus = person.role === 'alumnus';
+  const skillNames = [...new Set((person.skills || []).map(item => (typeof item === 'string' ? item : item?.skill)?.trim()).filter(Boolean))];
 
   return (
     <article className="person-row">
@@ -299,13 +300,13 @@ function PersonCard({ person, onRequest }) {
         )}
       </span>
 
-      {(person.skills || []).length > 0 && (
+      {skillNames.length > 0 && (
         <span className="person-row-meta">
-          {person.skills.slice(0, 4).map(s => (
-            <span key={s.skill} className="person-row-chip">{s.skill}</span>
+          {skillNames.slice(0, 4).map(skill => (
+            <span key={skill} className="person-row-chip">{skill}</span>
           ))}
-          {person.skills.length > 4 && (
-            <span className="person-row-note">+{person.skills.length - 4}</span>
+          {skillNames.length > 4 && (
+            <span className="person-row-note">+{skillNames.length - 4}</span>
           )}
         </span>
       )}
