@@ -673,7 +673,12 @@ export default function Conversations() {
   }
 
   async function cancelUnheldMeeting(sessionId, future = false) {
-    if (!(await confirm(t(future ? 'conversations.journey.cancelMeetingConfirm' : 'conversations.journey.didNotMeetConfirm')))) return;
+    if (!(await confirm({
+      title: t(future ? 'conversations.journey.cancelMeetingConfirm' : 'conversations.journey.didNotMeetConfirm'),
+      description: t(future ? 'conversations.journey.cancelMeetingConfirmBody' : 'conversations.journey.didNotMeetConfirmBody'),
+      confirmLabel: t(future ? 'conversations.journey.cancelMeeting' : 'conversations.journey.markNotHeld'),
+      cancelLabel: t('conversations.journey.keepMeeting'),
+    }))) return;
     try { await mutateSession({ status: 'cancelled' }, sessionId); }
     catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
   }

@@ -47,6 +47,8 @@
   "profile.skillInput.ariaTeach": "Add a skill you can teach",
   "profile.skillInput.ariaLearn": "Add a skill you want to learn",
   "profile.availability.title": "Availability",
+  "profile.availability.acceptRequests": "Accept new requests",
+  "profile.availability.limits": "Meeting limits",
   "profile.availability.capacityDesc": "Set how many meetings you accept. Booked slots update automatically.",
   "profile.availability.weekly": "Per week",
   "profile.availability.monthly": "Per month",

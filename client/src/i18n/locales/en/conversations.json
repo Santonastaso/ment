@@ -91,8 +91,12 @@
   "conversations.journey.scheduleBody": "Set this after agreeing in chat. Both people will see the new time.",
   "conversations.journey.confirmTime": "Set time for both",
   "conversations.journey.cancelMeeting": "Cancel meeting",
-  "conversations.journey.cancelMeetingConfirm": "Cancel this meeting for both people? The time and calendar invite will no longer be valid.",
+  "conversations.journey.cancelMeetingConfirm": "Cancel this meeting?",
+  "conversations.journey.cancelMeetingConfirmBody": "The calendar invite will no longer be valid for either person.",
   "conversations.journey.didNotMeet": "We didn't meet",
-  "conversations.journey.didNotMeetConfirm": "Cancel this meeting for both people? Use this only if it did not happen. Neither person will be asked to reflect."
+  "conversations.journey.didNotMeetConfirm": "Mark the meeting as not held?",
+  "conversations.journey.didNotMeetConfirmBody": "Neither person will be asked to reflect.",
+  "conversations.journey.markNotHeld": "Mark as not held",
+  "conversations.journey.keepMeeting": "Keep meeting"
 }
 

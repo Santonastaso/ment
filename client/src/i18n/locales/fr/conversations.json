@@ -91,8 +91,12 @@
   "conversations.journey.scheduleBody": "Fixez l'horaire après vous être mis d'accord ici. Vous le verrez tous les deux.",
   "conversations.journey.confirmTime": "Fixer pour vous deux",
   "conversations.journey.cancelMeeting": "Annuler la rencontre",
-  "conversations.journey.cancelMeetingConfirm": "Annuler cette rencontre pour vous deux ? L'horaire et l'invitation calendrier ne seront plus valables.",
+  "conversations.journey.cancelMeetingConfirm": "Annuler cette rencontre ?",
+  "conversations.journey.cancelMeetingConfirmBody": "L’invitation calendrier ne sera plus valable pour vous deux.",
   "conversations.journey.didNotMeet": "La rencontre n'a pas eu lieu",
-  "conversations.journey.didNotMeetConfirm": "Annuler cette rencontre pour vous deux ? À utiliser seulement si elle n'a pas eu lieu. Aucun bilan ne sera demandé."
+  "conversations.journey.didNotMeetConfirm": "Indiquer que la rencontre n’a pas eu lieu ?",
+  "conversations.journey.didNotMeetConfirmBody": "Aucun bilan ne sera demandé.",
+  "conversations.journey.markNotHeld": "Marquer comme non tenue",
+  "conversations.journey.keepMeeting": "Garder la rencontre"
 }
 

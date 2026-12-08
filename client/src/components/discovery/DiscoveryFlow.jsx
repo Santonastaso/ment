@@ -20,7 +20,7 @@ import { avatarTint } from '../../lib/avatarTint.js';
 const COPY = {
   en: {
     history: 'History', loadMore: 'Load more searches', retryHistory: 'Retry loading history', historyLoadError: 'We could not load your search history. Please try again.', archivedSearch: 'Archived', activeSearch: 'Active',
-    greeting: 'Hi {name}, what would you like help with today?', placeholder: 'Describe who could help', examples: ['Someone to help me prepare for consulting interviews', 'A finance professional who has worked in M&A', 'Alumni working in marketing in Paris'], resume: 'Resume search',
+    greeting: 'Hi {name}', searchHeading: 'Find the right person', exampleLabel: 'Try an example', placeholder: 'Describe who could help', examples: ['Someone to help me prepare for consulting interviews', 'A finance professional who has worked in M&A', 'Alumni working in marketing in Paris'], resume: 'Resume search',
     finding: 'Having a look', chooseLead: 'Here are the people who fit.', chooseBold: 'Pick one and I will write the message.',
     why: 'Why this match', choose: 'Choose', selected: 'Selected', different: 'Ask for different people', browse: 'browse the full directory', notRight: 'Not quite right?', or: 'or',
     to: 'To', intro: "Here's a suggested intro. Edit anything, then send when it feels like you.", aiNote: 'Ment is an AI assistant and can make mistakes. You choose who to contact and what to send.', draftNote: 'Drafted by AI. Read it and make it yours before sending.', suggested: 'Suggested draft', send: 'Send request', regenerate: 'Regenerate',
@@ -28,7 +28,7 @@ const COPY = {
   },
   it: {
     history: 'Cronologia', loadMore: 'Carica altre ricerche', retryHistory: 'Riprova a caricare la cronologia', historyLoadError: 'Non è stato possibile caricare la cronologia delle ricerche. Riprova.', archivedSearch: 'Archiviata', activeSearch: 'Attiva',
-    greeting: 'Ciao {name}, su cosa vorresti un aiuto oggi?', placeholder: 'Descrivi chi potrebbe aiutarti', examples: ['Qualcuno che mi aiuti a preparare i colloqui in consulenza', 'Un professionista della finanza con esperienza in M&A', 'Alumni che lavorano nel marketing a Parigi'], resume: 'Riprendi la ricerca',
+    greeting: 'Ciao {name}', searchHeading: 'Trova la persona giusta', exampleLabel: 'Prova un esempio', placeholder: 'Descrivi chi potrebbe aiutarti', examples: ['Qualcuno che mi aiuti a preparare i colloqui in consulenza', 'Un professionista della finanza con esperienza in M&A', 'Alumni che lavorano nel marketing a Parigi'], resume: 'Riprendi la ricerca',
     finding: 'Do un’occhiata', chooseLead: 'Ecco le persone adatte.', chooseBold: 'Scegline una e scrivo io il messaggio.',
     why: 'Perché è adatto', choose: 'Scegli', selected: 'Scelto', different: 'Mostra altre persone', browse: 'sfoglia la directory', notRight: 'Non è quello che cercavi?', or: 'oppure',
     to: 'A', intro: 'Ecco un messaggio proposto. Modifica tutto quello che vuoi, poi invialo quando ti sembra giusto.', aiNote: 'Ment è un assistente basato sull’IA e può sbagliare. Sei tu a scegliere chi contattare e cosa inviare.', draftNote: 'Scritto dall’IA. Rileggilo e rendilo tuo prima di inviarlo.', suggested: 'Messaggio proposto', send: 'Invia richiesta', regenerate: 'Rigenera',
@@ -36,7 +36,7 @@ const COPY = {
   },
   fr: {
     history: 'Historique', loadMore: 'Charger plus de recherches', retryHistory: 'Réessayer de charger l’historique', historyLoadError: 'Impossible de charger l’historique de vos recherches. Réessayez.', archivedSearch: 'Archivée', activeSearch: 'Active',
-    greeting: 'Bonjour {name}, sur quoi aimeriez-vous être aidé aujourd’hui ?', placeholder: 'Décrivez qui pourrait vous aider', examples: ['Quelqu’un pour m’aider à préparer des entretiens en conseil', 'Un professionnel de la finance passé par le M&A', 'Des alumni qui travaillent en marketing à Paris'], resume: 'Reprendre la recherche',
+    greeting: 'Bonjour {name}', searchHeading: 'Trouvez la bonne personne', exampleLabel: 'Essayez un exemple', placeholder: 'Décrivez qui pourrait vous aider', examples: ['Quelqu’un pour m’aider à préparer des entretiens en conseil', 'Un professionnel de la finance passé par le M&A', 'Des alumni qui travaillent en marketing à Paris'], resume: 'Reprendre la recherche',
     finding: 'Je regarde', chooseLead: 'Voici les personnes qui conviennent.', chooseBold: 'Choisissez-en une et j’écris le message.',
     why: 'Pourquoi ce profil', choose: 'Choisir', selected: 'Sélectionné', different: 'Voir d’autres personnes', browse: 'parcourir l’annuaire', notRight: 'Pas tout à fait ?', or: 'ou',
     to: 'À', intro: 'Voici un message proposé. Modifiez ce que vous voulez, puis envoyez-le lorsqu’il vous convient.', aiNote: 'Ment est un assistant fondé sur l’IA et peut se tromper. C’est vous qui choisissez qui contacter et quoi envoyer.', draftNote: 'Rédigé par l’IA. Relisez-le et adaptez-le avant de l’envoyer.', suggested: 'Message proposé', send: 'Envoyer la demande', regenerate: 'Régénérer',
@@ -582,8 +582,8 @@ export default function DiscoveryFlow() {
     ? pickWord(progressWords.filler, progressTick.line * 3 + progressTick.filler)
     : progressLines[Math.min(progressTick.line, progressLines.length - 1)];
 
-  function composer({ showAiNote = false } = {}) {
-    return <><form className="discovery-composer" onSubmit={submit}><textarea data-control-radius-exempt ref={composerInputRef} value={query} enterKeyHint="send" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={2000} rows={1} placeholder={copy.placeholder} aria-label={copy.placeholder} disabled={stage === 'matching' || stage === 'drafting' || sending} /><Button size="icon" type="submit" className="send-spark" disabled={!query.trim() || stage === 'matching' || stage === 'drafting' || sending} aria-label={t('conversations.send')}><ArrowUp /></Button></form>
+  function composer({ showAiNote = false, home = false } = {}) {
+    return <><form className={home ? "discovery-composer discovery-home-composer" : "discovery-composer"} onSubmit={submit}><textarea data-control-radius-exempt ref={composerInputRef} value={query} enterKeyHint="send" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={2000} rows={1} placeholder={copy.placeholder} aria-label={copy.placeholder} disabled={stage === 'matching' || stage === 'drafting' || sending} /><Button size="icon" type="submit" className="send-spark" data-control-radius-exempt={home ? "" : undefined} disabled={!query.trim() || stage === 'matching' || stage === 'drafting' || sending} aria-label={t('conversations.send')}><ArrowUp /></Button></form>
       {/* AI Act Art. 50: people are told they are talking to an AI. */}
       {showAiNote && <p className="discovery-ai-note" data-testid="discovery-ai-note">{copy.aiNote}</p>}</>;
   }
@@ -687,10 +687,16 @@ export default function DiscoveryFlow() {
   return <section className={`discovery-flow ${isConversation ? 'is-conversation' : ''}`} aria-label="Ment discovery">{stage === 'ask' && <div className="discovery-page-title"><MobileNavigationButton /><span>{t('nav.home')}</span></div>}<div className="discovery-thread">
     {stage === 'ask' && (
       <div className="discovery-ask-block">
-        <h1 className="discovery-greeting-scene">{copy.greeting.replace('{name}', firstName)}</h1>
-        {composer()}
+        <div className="discovery-search-hero">
+          {firstName && <p className="discovery-home-salutation">{copy.greeting.replace('{name}', firstName)}</p>}
+          <h1 className="discovery-greeting-scene">{copy.searchHeading}</h1>
+          {composer({ home: true })}
+          <details className="discovery-example-picker">
+            <summary>{copy.exampleLabel}<ChevronRight aria-hidden="true" /></summary>
+            <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => findMatches(example)}>{example}</button>)}</div>
+          </details>
+        </div>
         <div className="discovery-home-row">
-        {(phone || !selectedConnectionFilter) && <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => findMatches(example)}>{example}</button>)}</div>}
         {(!historyReady || !connectionsReady) ? (
           <div className="discovery-meta-row discovery-home-skeleton" role="status" aria-label={t('common.loading')}>
             <div className="discovery-recent-row"><Skeleton className="size-[var(--connection-control-size)] rounded-full" /></div>
@@ -701,7 +707,7 @@ export default function DiscoveryFlow() {
         ) : phone ? (
           <div className="discovery-mobile-links">
             {(history.length > 0 || historyCursor || historyLoadError) && <Button ref={historyTrigger} type="button" variant="ghost"
-              aria-haspopup="dialog" onClick={() => setMobilePanel('history')}><Clock3 aria-hidden="true" /><span>{copy.history}</span><ChevronRight aria-hidden="true" /></Button>}
+              aria-haspopup="dialog" onClick={() => setMobilePanel('history')}><Clock3 aria-hidden="true" /><span>{copy.history}</span></Button>}
             {connections.length > 0 && <Button ref={connectionsTrigger} type="button" variant="ghost"
               aria-haspopup="dialog" onClick={() => setMobilePanel('connections')}>
               <UsersRound aria-hidden="true" />
@@ -709,7 +715,6 @@ export default function DiscoveryFlow() {
                 {copy.snapshot}
                 {needsCount > 0 && <small>{t('conversations.filter.needsYou')}: {needsCount}</small>}
               </span>
-              <ChevronRight aria-hidden="true" />
             </Button>}
             <MobileDetail open={mobilePanel === 'history'} onOpenChange={open => { if (!open) closeMobilePanel(); }} finalFocus={historyTrigger} title={copy.history}>
               {historyContent}

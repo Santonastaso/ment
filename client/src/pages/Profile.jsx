@@ -796,47 +796,66 @@ export default function Profile() {
       )}
 
       {isOwnProfile && tab === 'availability' && (
-        <Surface className="profile-section overflow-visible">
-          <SurfaceBody className="px-0 pt-0 sm:px-0">
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <p className="text-sm font-medium" data-testid="availability-status">
-                {profile.mentorship_paused
-                  ? t('profile.availability.paused')
-                  : t('profile.availability.available')}
-              </p>
-              <button
-                type="button"
-                role="switch"
-                className="availability-switch"
-                data-testid="toggle-availability"
-                aria-checked={!profile.mentorship_paused}
-                aria-label={profile.mentorship_paused ? t('profile.availability.resume') : t('profile.availability.pause')}
-                disabled={availabilitySaving}
-                onClick={() => setAvailability({ paused: !profile.mentorship_paused })}
-              />
-            </div>
-            {capacityError && <p role="alert" className="mb-4 text-sm text-destructive">{capacityError}</p>}
-            {capacity && <div className="mt-6 grid gap-x-8 gap-y-6 border-t border-[var(--border-subtle)] pt-6 sm:grid-cols-2">
+        <div className="settings-stack">
+          <section className="settings-panel settings-switch-row" aria-label={t('profile.availability.title')}>
+            <p className="settings-heading" data-testid="availability-status" aria-live="polite">
+              {t(profile.mentorship_paused ? 'profile.availability.paused' : 'profile.availability.acceptRequests')}
+            </p>
+            <button
+              type="button"
+              role="switch"
+              className="availability-switch"
+              data-testid="toggle-availability"
+              aria-checked={!profile.mentorship_paused}
+              aria-label={t('profile.availability.acceptRequests')}
+              disabled={availabilitySaving}
+              onClick={() => setAvailability({ paused: !profile.mentorship_paused })}
+            />
+          </section>
+          {capacityError && <p role="alert" className="text-sm text-destructive">{capacityError}</p>}
+          {capacity && (
+            <section className="settings-panel settings-capacity" aria-labelledby="profile-limits-title">
+              <header className="settings-panel-intro">
+                <h3 id="profile-limits-title" className="settings-heading">{t('profile.availability.limits')}</h3>
+                <p className="settings-hint">{t('profile.availability.capacityDesc')}</p>
+              </header>
               {[
                 { period: 'weekly', limit: capacityDraft.weekly_limit, booked: capacity.weekly_booked, max: 50 },
                 { period: 'monthly', limit: capacityDraft.monthly_limit, booked: capacity.monthly_booked, max: 200 },
-              ].map(item => (
-                <section key={item.period}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div><h3 className="text-section font-semibold">{t(`profile.availability.${item.period}`)}</h3><p className="mt-0.5 text-xs text-muted-foreground">{t('profile.availability.booked', { booked: item.booked, limit: item.limit })}</p></div>
-                    <input type="number" min="1" max={item.max} className="input w-20 text-center" aria-label={t(`profile.availability.${item.period}Limit`)} value={item.limit} disabled={availabilitySaving} onChange={event => setCapacityDraft(previous => ({ ...previous, [`${item.period}_limit`]: event.target.value }))} />
-                  </div>
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--control-surface)]"><div data-testid={`capacity-fill-${item.period}`} className="capacity-fill h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (item.booked / Math.max(1, Number(item.limit))) * 100)}%` }} /></div>
-                </section>
-              ))}
-            </div>}
-            {capacity && <div className="mt-4 flex justify-end"><Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>{availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}</Button></div>}
-            <section className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-              <div className="flex items-center gap-1">
-                <h3 className="text-section font-semibold">{t('profile.notifyEmail.title')}</h3>
+              ].map(item => {
+                const percent = Math.max(0, Math.min(100, ((Number(item.booked) || 0) / Math.max(1, Number(item.limit) || 1)) * 100));
+                const booked = t('profile.availability.booked', { booked: item.booked ?? 0, limit: item.limit });
+                return (
+                  <section key={item.period} className="settings-meter-row">
+                    <div className="settings-meter-heading">
+                      <div>
+                        <h4 id={`capacity-label-${item.period}`} className="settings-heading">{t(`profile.availability.${item.period}`)}</h4>
+                        <p className="settings-hint">{booked}</p>
+                      </div>
+                      <input type="number" min="1" max={item.max} className="input settings-limit"
+                        aria-label={t(`profile.availability.${item.period}Limit`)} value={item.limit} disabled={availabilitySaving}
+                        onChange={event => setCapacityDraft(previous => ({ ...previous, [`${item.period}_limit`]: event.target.value }))} />
+                    </div>
+                    <div className="settings-meter-track" role="meter" aria-labelledby={`capacity-label-${item.period}`}
+                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={booked}>
+                      <div data-testid={`capacity-fill-${item.period}`} className="capacity-fill settings-meter-fill" style={{ width: `${percent}%` }} />
+                    </div>
+                  </section>
+                );
+              })}
+              <div className="settings-panel-actions">
+                <Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>
+                  {availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}
+                </Button>
+              </div>
+            </section>
+          )}
+          <section className="settings-panel settings-notifications">
+              <div className="settings-title-row">
+                <h3 className="settings-heading">{t('profile.notifyEmail.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('notifications')} aria-label={t('profile.notifyEmail.help')} title={t('profile.notifyEmail.help')}><Info aria-hidden="true" /></Button>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="settings-email-form">
                 <Field
                   label={t('profile.notifyEmail.label')}
                   type="email"
@@ -845,9 +864,9 @@ export default function Profile() {
                   value={notifyEmail}
                   onChange={e => { setNotifyEmail(e.target.value); setNotifyError(''); }}
                   placeholder={profile.email || ''}
-                  className="min-w-0 max-w-md flex-1 basis-72 bg-background"
+                  className="min-w-0"
                 />
-                <Button onClick={handleSaveNotifyEmail} disabled={notifySaving || notifyEmail === (profile.notification_email || '')}>
+                <Button variant="ghost" onClick={handleSaveNotifyEmail} disabled={notifySaving || notifyEmail === (profile.notification_email || '')}>
                   {notifySaving ? t('profile.btn.saving') : t('profile.btn.save')}
                 </Button>
               </div>
@@ -856,28 +875,25 @@ export default function Profile() {
               {!notifyEmail && profile.email && (
                 <p className="mt-2 text-xs text-muted-foreground">{t('profile.notifyEmail.usingLogin', { email: profile.email })}</p>
               )}
-            </section>
-          </SurfaceBody>
-        </Surface>
+          </section>
+        </div>
       )}
 
       {isOwnProfile && tab === 'data' && (
-        <Surface className="profile-section overflow-visible">
-          <SurfaceBody className="px-0 pt-0 sm:px-0">
-            <div className="flex flex-col gap-6">
-            <section>
+        <div className="settings-stack">
+            <section className="settings-panel settings-data-section">
               <div className="flex items-center gap-1">
-                <h3 className="text-section font-semibold">{t('profile.data.title')}</h3>
+                <h3 className="settings-heading">{t('profile.data.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
               </div>
               <Button type="button" variant="outline" className="mt-3" data-testid="export-my-data" onClick={handleExportData} disabled={exporting}>
                 <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
               </Button>
             </section>
-            <section>
+            <section className="settings-panel settings-data-section">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-1">
-                  <h3 className="text-section font-semibold">{t('profile.ai.title')}</h3>
+                  <h3 className="settings-heading">{t('profile.ai.title')}</h3>
                   <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
                 </div>
                 <button
@@ -897,18 +913,16 @@ export default function Profile() {
               </Button>
               {cvWithdrawalError && <p role="alert" className="mt-2 text-xs text-destructive">{t(cvWithdrawalError)}</p>}
             </section>
-            <section>
+            <section className="settings-panel settings-data-section">
               <div className="flex items-center gap-1">
-                <h3 className="text-section font-semibold">{t('profile.delete.title')}</h3>
+                <h3 className="settings-heading">{t('profile.delete.title')}</h3>
                 <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
               </div>
               <Button type="button" variant="outline" className="mt-3 text-destructive hover:text-destructive" data-testid="delete-account" onClick={() => { setDeleteWord(''); setDeleteError(''); setDeleteOpen(true); }}>
                 <Trash2 />{t('profile.delete.button')}
               </Button>
             </section>
-            </div>
-          </SurfaceBody>
-        </Surface>
+        </div>
       )}
 
       {tab === 'experience' && (

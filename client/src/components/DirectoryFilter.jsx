@@ -11,7 +11,7 @@ export function Dropdown({ value, onChange, children, disabled, id, 'aria-label'
 
 export default function DirectoryFilter({ label, placeholder = label, value, onChange, options, renderValue, multiple = false, disabled = false, id }) {
   return <Select.Root multiple={multiple} value={value} onValueChange={onChange} items={options} disabled={disabled}>
-    <Select.Trigger className={buttonVariants({ variant: 'ghost', className: 'filter-control directory-filter w-full min-w-0 justify-between px-3 font-normal' })} aria-label={label} id={id}>
+    <Select.Trigger className={buttonVariants({ variant: 'outline', className: 'filter-control directory-filter w-full min-w-0 justify-between px-3 font-normal' })} aria-label={label} id={id}>
       <Select.Value className="min-w-0 truncate" placeholder={placeholder}>
         {selected => {
           // With nothing chosen the chip names what it filters ("Programme"),
