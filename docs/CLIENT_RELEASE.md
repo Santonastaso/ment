@@ -18,9 +18,15 @@ member records.
 - Populate real `profiles.notification_email` values for pilot identities using
   placeholder login addresses. Verify recipients before enabling dispatch.
 - Configure the GitHub `production` environment with required reviewers.
-  Vercel's production Deployment Check must require the GitHub
-  `release-supabase` job. This gate is configured on the Ment project;
-  preserve the job name so website promotion waits for database and RLS checks.
+  Require GitHub Actions checks `merge-readiness` and `recovery-drill`
+  on protected `main`. Require the branch to be up to date and disallow
+  bypasses; do not treat missing, skipped, pending or failed checks as green.
+- In Vercel's Deployment Checks, require the GitHub Actions
+  `production-readiness` check for production. Do not remove any existing
+  check until this one is configured. The conditional `release-supabase`
+  job alone is not a fail-closed gate: it can be skipped. Verify the dashboard
+  settings and confirm a pending or failed check cannot move the production
+  alias before treating this setup as enforced.
 - Notification delivery runs from a five-minute database cron. After applying
   migrations in each project, call the service-role-only
   `configure_notification_worker_url` RPC with that project's own HTTPS
@@ -67,10 +73,11 @@ member records.
    Supabase migration replay and function lint before touching production.
 3. `release-supabase` applies migrations, deploys only changed Edge Functions
    (all functions when shared code changes), and checks production RLS. Vercel
-   promotes the matching website deployment only after that job succeeds.
-   Check both systems report success for the same commit.
-   When several merges land close together, only the newest commit is
-   released: the older runs end green with `release-supabase` skipped.
+   should promote the matching website deployment only after
+   `production-readiness` succeeds. Check both systems report success for
+   the same commit. When merges land close together, older runs skip
+   `release-supabase` and fail the production readiness check; use the
+   newest commit's run to verify the release.
 4. Trigger `notification-outbox` once and inspect sent/failed counts. Rows older
    than two days (seven for reflections) are marked failed rather than mailed.
    Investigate any stale queue before broad invitations; the database clock

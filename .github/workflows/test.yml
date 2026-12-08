@@ -306,6 +306,42 @@ jobs:
           fi
           echo 'Production RLS verification passed.'
 
+  # Require this status and recovery-drill on protected main. Unlike a
+  # skipped dependency, a missing successful prerequisite fails this check.
+  merge-readiness:
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: [changed-functions, gitleaks, build, edge-functions, database]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every pre-merge CI job to succeed
+        env:
+          ALL_GREEN: ${{ needs.changed-functions.result == 'success' && needs.gitleaks.result == 'success' && needs.build.result == 'success' && needs.edge-functions.result == 'success' && needs.database.result == 'success' }}
+        run: |
+          if [ "$ALL_GREEN" != 'true' ]; then
+            echo '::error::A required pre-merge CI job did not succeed.'
+            exit 1
+          fi
+
+  # Vercel must require this production-only status, not the conditional
+  # release-supabase job alone. An older, blocked or skipped release cannot
+  # accidentally satisfy the production deployment check.
+  production-readiness:
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [newest-on-main, release-supabase]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the current main commit and a successful release
+        env:
+          NEWEST: ${{ needs.newest-on-main.outputs.newest }}
+          RELEASE_RESULT: ${{ needs.release-supabase.result }}
+        run: |
+          if [ "$NEWEST" != 'true' ] || [ "$RELEASE_RESULT" != 'success' ]; then
+            echo '::error::Production release did not succeed for the newest commit on main.'
+            exit 1
+          fi
+
   verification-evidence:
     if: always()
     needs: [changed-functions, gitleaks, build, edge-functions, database, newest-on-main, release-supabase]
