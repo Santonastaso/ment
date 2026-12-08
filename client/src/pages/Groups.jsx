@@ -12,6 +12,7 @@ import { Ellipsis, Plus, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { supabase } from '../lib/supabase.js';
 import { useConfirm } from '../components/ui/confirm.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 function requestExpiryLabel(value, t) {
   const days = Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
@@ -24,6 +25,7 @@ export default function Groups() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { t } = useT();
+  const { refreshGroupRequests } = useAuth();
   const [confirm, confirmDialog] = useConfirm();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -178,7 +180,7 @@ export default function Groups() {
     try {
       await api.post(`/groups/${reviewTarget.id}/requests`, { user_id: request.user_id, accept });
       setRequests(current => current.filter(item => item.user_id !== request.user_id));
-      await load();
+      await Promise.all([load(), refreshGroupRequests().catch(() => {})]);
     } catch { setError(t('groups.error.save')); }
     finally { setSaving(false); }
   }
@@ -266,6 +268,14 @@ export default function Groups() {
                   </span>
 
                   <span className="person-row-actions">
+                    {isManager(group) && group.pending_count > 0 && (
+                      <Button type="button" size="sm" variant="outline" aria-haspopup="dialog"
+                        aria-label={`${group.name} · ${t('groups.requests', { count: group.pending_count })}`}
+                        onClick={() => openReview(group)}
+                      >
+                        {t('groups.requests', { count: group.pending_count })}
+                      </Button>
+                    )}
                     {group.joined && (
                       <Button variant="ghost" size="sm"
                         type="button"
@@ -312,7 +322,6 @@ export default function Groups() {
             <DialogDescription>{groupActionsTarget?.description || t('groups.members', { count: groupActionsTarget?.member_count || 0 })}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            {isManager(groupActionsTarget) && groupActionsTarget?.pending_count > 0 && <Button type="button" variant="outline" onClick={() => { setGroupActionsTarget(null); openReview(groupActionsTarget); }}>{t('groups.requests', { count: groupActionsTarget.pending_count })}</Button>}
             {isManager(groupActionsTarget) && <Button type="button" variant="outline" onClick={() => { setGroupActionsTarget(null); setManageTarget(groupActionsTarget); setMemberSearch(''); setManageError(''); }}>{t('groups.manageMembers')}</Button>}
             {!groupActionsTarget?.is_owner && <Button type="button" variant={groupActionsTarget?.joined ? 'danger' : 'outline'} disabled={saving} onClick={() => { const target = groupActionsTarget; setGroupActionsTarget(null); toggleMembership(target); }}>{groupActionsTarget?.joined ? t('groups.leave') : groupActionsTarget?.join_status === 'pending' ? t('groups.withdraw') : t('groups.requestJoin')}</Button>}
           </div>

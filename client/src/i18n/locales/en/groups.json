@@ -4,7 +4,7 @@
   "groups.reason": "Why would you like to join?",
   "groups.sendRequest": "Send request",
   "groups.withdraw": "Withdraw request",
-  "groups.requests": "Requests ({count})",
+  "groups.requests": "Review requests ({count})",
   "groups.reviewDescription": "Approve or decline requests to join your group.",
   "groups.noRequests": "No pending requests.",
   "groups.approve": "Approve",
