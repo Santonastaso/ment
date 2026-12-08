@@ -1118,9 +1118,9 @@ test('buttons and fields on a page share one height', async ({ page }) => {
     expect(heights.length).toBeGreaterThan(0);
     expect([...new Set(heights)], route).toEqual([40]);
   }
-  // The name opens the profile; the row keeps only one prominent action.
+  // The identity opens the profile; the row keeps only one prominent action.
   await page.goto('/explorer');
-  const profile = page.locator('.directory-results .person-row-name').first();
+  const profile = page.locator('.directory-results .directory-profile-link').first();
   const action = page.locator('.directory-results .person-row-actions > :first-child').first();
   await expect(profile).toHaveAttribute('href', /\/profile\//);
   await expect(page.locator('.directory-results .person-row').first().locator('.person-row-actions > *')).toHaveCount(1);
