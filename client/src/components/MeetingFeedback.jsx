@@ -8,20 +8,27 @@ import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
 
-export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionLabel }) {
+export default function MeetingFeedback({ session, onSaved, compact = false, actionClassName = '', actionLabel, onClose }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
-  const [reflection, setReflection] = useState('');
-  const [rating, setRating] = useState(null);
+  const savedReflection = (session.isMentor ? session.mentor_reflection : session.reflection) || '';
+  const savedRating = (session.isMentor ? session.mentor_rating : session.mentee_rating) ?? null;
+  const [open, setOpen] = useState(Boolean(onClose));
+  const [reflection, setReflection] = useState(savedReflection);
+  const [rating, setRating] = useState(savedRating);
   const [benefit, setBenefit] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const completed = !!session.viewer_completed;
   if (!completed && !canCompleteMeeting(session)) return null;
 
+  function close() {
+    setOpen(false);
+    onClose?.();
+  }
+
   function edit() {
-    setReflection((session.isMentor ? session.mentor_reflection : session.reflection) || '');
-    setRating((session.isMentor ? session.mentor_rating : session.mentee_rating) ?? null);
+    setReflection(savedReflection);
+    setRating(savedRating);
     setBenefit(null);
     setError('');
     setOpen(true);
@@ -37,7 +44,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
       // The student's answer to "did it help?" feeds the school's impact figure; optional.
       if (!session.isMentor && benefit) await api.post(`/sessions/${session.id}/benefit`, { answer: benefit });
       await onSaved();
-      setOpen(false);
+      close();
     } catch (err) {
       setError(errorMessage(err, t, t('conversations.error')));
     } finally { setSaving(false); }
@@ -46,11 +53,11 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
   const buttonLabel = actionLabel || t(completed ? 'components.meeting.edit' : 'components.session.markCompleted');
 
   return <>
-    <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? buttonLabel : undefined} title={compact ? buttonLabel : undefined}>
+    {!onClose && <Button size={compact ? 'icon-sm' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={[compact ? 'conversation-icon-action' : '', actionClassName].filter(Boolean).join(' ')} onClick={edit} aria-label={compact ? buttonLabel : undefined} title={compact ? buttonLabel : undefined}>
       {compact && (completed ? <Pencil aria-hidden="true" /> : <Check aria-hidden="true" />)}
       {!compact && buttonLabel}
-    </Button>
-    <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value); }}>
+    </Button>}
+    <Dialog open={open} onOpenChange={value => { if (!value && !saving) close(); }}>
       <DialogContent>
         <DialogTitle>{t(completed ? 'components.meeting.yourReflectionPrivate' : 'components.session.markCompleted')}</DialogTitle>
         <DialogDescription>{t(session.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</DialogDescription>
@@ -76,7 +83,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
           )}
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={saving}>{t(saving ? 'components.meeting.saving' : 'common.save')}</Button>
           </div>
         </form>

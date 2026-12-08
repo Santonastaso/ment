@@ -4,16 +4,16 @@ import { Button } from './button.jsx';
 import { cn } from '@/lib/utils';
 
 /** Shared, keyboard-accessible row menu. The portal avoids table scroll clipping. */
-export function ActionMenu({ label, items, testId }) {
+export function ActionMenu({ label, items, testId, side = 'bottom', icon: Icon = MoreHorizontal, iconOnly = false }) {
   if (!items.length) return null;
 
   return (
     <Menu.Root>
-      <Menu.Trigger render={<Button type="button" variant="outline" size="xs" data-testid={testId} />}>
-        <MoreHorizontal aria-hidden="true" />{label}
+      <Menu.Trigger render={<Button type="button" variant="outline" size={iconOnly ? 'icon' : 'xs'} aria-label={iconOnly ? label : undefined} data-testid={testId} />}>
+        <Icon aria-hidden="true" />{!iconOnly && label}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
+        <Menu.Positioner side={side} align={iconOnly ? 'start' : 'end'} sideOffset={6} className="z-50">
           <Menu.Popup className="min-w-48 rounded-2xl border border-[var(--border)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)] outline-none">
             {items.map(item => (
               <Menu.Item

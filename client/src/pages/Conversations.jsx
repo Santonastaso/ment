@@ -1,13 +1,14 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Plus, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { formatChatClock, formatDayTime } from '../lib/utils.js';
 import { Button, ButtonLink } from '../components/ui/button.jsx';
+import { ActionMenu } from '../components/ui/action-menu.jsx';
 import { Avatar, AvatarFallback } from '../components/ui/avatar.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import IcsDownloadButton from '../components/IcsDownloadButton.jsx';
@@ -18,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, canCompleteMeeting, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
@@ -259,6 +260,7 @@ export default function Conversations() {
   const sending = !!sendingThreads[threadKey];
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [newRequestOpen, setNewRequestOpen] = useState(false);
+  const [reflectionTarget, setReflectionTarget] = useState(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [groupOverviewOpen, setGroupOverviewOpen] = useState(false);
   const [groupMembers, setGroupMembers] = useState([]);
@@ -289,8 +291,20 @@ export default function Conversations() {
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? sessionJourney(lifecycleSession) : null;
   const compactStatus = !selectedGroup && compactMeetingStages.has(lifecycleStage);
-  const canRequestAgain = lifecycleSession?.id === selected?.id && !selectedConversationSessions.some(session =>
+  const canRequestAgain = !selectedConversationSessions.some(session =>
     (session.status === 'pending' && !isExpired(session)) || session.status === 'scheduled');
+  const menuReflection = selectedConversationSessions.find(session => canCompleteMeeting(session))
+    || selectedConversationSessions.find(session => session.viewer_completed);
+  const composerActions = [];
+  if (!selectedGroup && selected?.isMentee && person?.id && canRequestAgain) {
+    composerActions.push({ label: t('conversations.newRequest'), onSelect: () => setNewRequestOpen(true) });
+  }
+  if (!selectedGroup && menuReflection) {
+    composerActions.push({
+      label: t(menuReflection.viewer_completed ? 'components.meeting.edit' : 'components.meeting.reflectNow'),
+      onSelect: () => setReflectionTarget(menuReflection),
+    });
+  }
 
   async function finishMeetingReflection() {
     await loadSessions();
@@ -632,6 +646,7 @@ export default function Conversations() {
     setOverviewOpen(false);
     setWithdrawOpen(false);
     setNewRequestOpen(false);
+    setReflectionTarget(null);
   }, [threadKey]);
   useEffect(() => {
     if (selectedGroupId) return;
@@ -966,6 +981,7 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
+                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
                 <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>
@@ -973,7 +989,8 @@ export default function Conversations() {
         )}
         {error && <p className="conversation-error" role="alert">{error}</p>}
       </div>
-      {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); await loadSessions(); selectThread('session', session.id); }} />}
+      {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); const refreshed = await loadSessions(); navigate(sessionPath(refreshed.find(item => item.id === session.id) || session)); }} />}
+      {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={loadSessions} onClose={() => setReflectionTarget(null)} />}
       {selected && <Dialog open={overviewOpen} onOpenChange={setOverviewOpen}>
         <DialogContent mobilePage className="conversation-overview conversation-request-overview">
           <DialogHeader>

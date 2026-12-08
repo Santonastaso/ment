@@ -263,7 +263,8 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await headerDeleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
   await expect(earlierRequest).toBeVisible();
-  await page.getByRole('button', { name: 'Reflect now' }).click();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: 'Reflect now' }).click();
   await expect(page.getByRole('dialog')).toContainText('What is one thing you will do differently based on this conversation?');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
@@ -557,11 +558,11 @@ test('profile overview shows saved skills before the first session and CV can up
 
 test('profile biography is readable without a popup and its identity uses the app type scale', async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(() => { window.fixture.profile = { ...window.fixture.user, bio: 'I help students connect their ideas to real work.', department: 'Engineering', linkedin_url: 'https://www.linkedin.com/in/viewer' }; });
+  await page.evaluate(() => { window.fixture.profile = { ...window.fixture.user, bio: 'I help students connect their ideas to real work.', department: 'Engineering', linkedin_url: 'www.linkedin.com/in/viewer' }; });
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   const about = page.getByRole('region', { name: 'About' });
   await expect(about).toContainText('I help students connect their ideas to real work.');
-  await expect(about.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/viewer');
+  await expect(page.getByRole('tabpanel').getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/viewer');
   await expect(page.locator('.profile-identity-meta').getByRole('link', { name: 'LinkedIn' })).toHaveCount(0);
   await expect(page.locator('.profile-identity-row').getByRole('button', { name: 'Viewer Student' })).toHaveCount(0);
   const factSize = await page.locator('.profile-identity-facts > span').first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
@@ -2043,8 +2044,12 @@ test('chat rail previews the latest message after send and reload', async ({ pag
 test('a closed request offers a fresh request from the chat', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await page.evaluate(() => { window.fixture.sessions[0].status = 'cancelled'; window.dispatchEvent(new Event('focus')); });
-  await page.getByTestId('meeting-next-step').getByRole('button', { name: 'Cancelled', exact: true }).click();
-  await page.getByRole('button', { name: 'Request another session' }).click();
+  const trigger = page.getByRole('button', { name: 'Meeting actions' });
+  await trigger.click();
+  const requestItem = page.getByRole('menuitem', { name: 'Request another session' });
+  await expect(requestItem).toBeVisible();
+  expect((await requestItem.boundingBox()).y).toBeLessThan((await trigger.boundingBox()).y);
+  await requestItem.click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
 });

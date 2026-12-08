@@ -12,6 +12,7 @@
   "conversations.requestTitle": "Nouvelle demande de rencontre",
   "conversations.requestCard": "Demande de rencontre",
   "conversations.newRequest": "Demander une autre rencontre",
+  "conversations.composerActions": "Actions de la rencontre",
   "conversations.requestDetails": "Aperçu de la demande",
   "conversations.accept": "Accepter",
   "conversations.decline": "Refuser",

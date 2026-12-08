@@ -12,6 +12,7 @@
   "conversations.requestTitle": "New session request",
   "conversations.requestCard": "Session request",
   "conversations.newRequest": "Request another session",
+  "conversations.composerActions": "Meeting actions",
   "conversations.requestDetails": "Request overview",
   "conversations.accept": "Accept",
   "conversations.decline": "Decline",
