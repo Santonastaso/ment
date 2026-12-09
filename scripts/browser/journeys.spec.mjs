@@ -409,8 +409,8 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
   const step = page.getByTestId('meeting-next-step');
-  await expect(step).toContainText('Step 1 of 4');
-  await expect(step).toContainText('Waiting for Peer 1');
+  await expect(step).toContainText('Request sent');
+  await expect(step).toContainText('You suggested');
   await expect(step).toContainText('It becomes a meeting only if they accept.');
 
   await page.evaluate(() => window.fixture.setUser({ id: 'peer-1', name: 'Peer 1', role: 'alumnus', onboarding_complete: true }));
@@ -419,15 +419,15 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
   await expect(step).toContainText('Accepting confirms this time for both of you.');
   await step.getByRole('button', { name: 'Accept proposed time' }).click();
-  await expect(step).toContainText('Step 3 of 4');
-  await expect(step).toContainText('The time is set for both of you.');
+  await expect(step).toContainText('Meeting ·');
+  await expect(step).toContainText('Meeting ·');
 
   await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
   await page.evaluate(() => window.fixture.setUser({ id: 'viewer', name: 'Viewer Student', role: 'student', onboarding_complete: true }));
   await page.getByRole('link', { name: 'Groups', exact: true }).click();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
-  await expect(step).toContainText('Step 4 of 4');
+  await expect(step).toContainText('Did you meet?');
   await expect(step).toContainText('Did you meet?');
   await step.getByRole('button', { name: 'Reflect now' }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('I will follow up.');
@@ -457,7 +457,8 @@ test('a meeting that did not happen can close without asking for a reflection', 
   await page.goto('/conversations?session=1');
   const step = page.getByTestId('meeting-next-step');
   await expect(step).toContainText('Did you meet?');
-  await step.getByRole('button', { name: "We didn't meet" }).click();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: /We didn't meet/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Mark as not held' }).click();
   await expect(step).toContainText('Cancelled');
   await expect(step.getByRole('button', { name: 'Reflect now' })).toHaveCount(0);
@@ -787,7 +788,7 @@ test('Group management keeps long names and both admin actions reachable @respon
   await expect(manager).toBeHidden();
 });
 
-test('scheduled meeting controls disclose without covering the transcript @responsive', async ({ page }) => {
+test('scheduled meeting state and actions stay above the transcript @responsive', async ({ page }) => {
   await page.goto('/groups');
   await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
   await page.evaluate(() => {
@@ -796,17 +797,18 @@ test('scheduled meeting controls disclose without covering the transcript @respo
   });
   await page.goto('/conversations?session=1');
   const state = page.getByTestId('meeting-next-step');
-  const summary = state.getByRole('button', { name: /^Meeting/ });
-  const change = state.getByRole('button', { name: 'Change time', exact: true });
-  await expect(summary).toHaveAttribute('aria-expanded', 'false');
-  await expect(change).toBeHidden();
-  await summary.click();
-  await expect(change).toBeVisible();
+  await expect(state).toContainText('Meeting ·');
   const card = await page.locator('.conversation-lifecycle-dock').boundingBox();
   const messages = await page.locator('.conversation-messages').boundingBox();
   expect(card.y + card.height).toBeLessThanOrEqual(messages.y + 1);
-  await summary.click();
-  await expect(change).toBeHidden();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: 'Change time' }).click();
+  await expect(state.getByLabel('Set meeting time')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 780 });
+  const mobileCard = await page.locator('.conversation-lifecycle-dock').boundingBox();
+  const mobileMessages = await page.locator('.conversation-messages').boundingBox();
+  expect(mobileCard.y + mobileCard.height).toBeLessThanOrEqual(mobileMessages.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('phone composer stays in the shortened visual viewport and keeps drafts @responsive', async ({ page }) => {

@@ -155,6 +155,36 @@ export function threadReflectionSession(sessions, session, viewerId, now = Date.
   return peerConversationSessions(sessions, session, viewerId).find(item => needsMeetingReflection(item, now)) || null;
 }
 
+// One participant-facing state and one set of allowed transitions for a chat.
+// A chat can contain older sessions, but an unfinished reflection or active
+// request takes precedence over its latest historical session.
+export function peerSessionFlow(sessions, session, viewerId, mentorAvailable = true, now = Date.now()) {
+  const history = peerConversationSessions(sessions, session, viewerId);
+  const reflection = history.find(item => needsMeetingReflection(item, now));
+  const active = history.find(item => (item.status === 'pending' && !isExpired(item, now)) || item.status === 'scheduled');
+  const current = reflection || active || history[0] || session || null;
+  const stage = sessionJourney(current, now);
+  const requestBlock = reflection ? 'reflect' : active
+    ? active.status === 'pending' ? 'pending'
+      : active.viewer_completed ? 'waiting_for_other_reflection'
+        : sessionJourney(active, now) === 'reflect' ? 'reflect' : 'meeting'
+    : !mentorAvailable ? 'unavailable' : null;
+  const canEditRequest = !!current?.isMentee && stage === 'request_sent';
+  const canCancelMeeting = current?.status === 'scheduled' && !current.mentor_completed_at && !current.mentee_completed_at;
+  const reflectionTarget = history.find(item => canCompleteMeeting(item, now))
+    || history.find(item => ['scheduled', 'completed'].includes(item.status) && item.viewer_completed)
+    || null;
+  return {
+    current, stage, requestBlock,
+    canRequestAgain: !requestBlock,
+    canEditRequest,
+    canWithdraw: canEditRequest,
+    canCancelMeeting,
+    canSchedule: ['agree_time', 'meeting_set'].includes(stage),
+    reflectionTarget,
+  };
+}
+
 export function meetingFeedback(session, reflection, rating) {
   return {
     ...(!session.viewer_completed ? { status: 'completed' } : {}),
