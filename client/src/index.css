@@ -1396,8 +1396,7 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
   .discovery-ask-block .discovery-history-list { position: static; width: 100%; margin-top: 6px; }
 
   /* Back replaces the global menu in a phone thread; the inbox restores it.
-     Delete remains in the details dialog and in the desktop toolbar. */
-  .conversation-header .conversation-header-delete { display: none; }
+     Destructive actions stay in request details. */
   .conversation-header { margin-inline: 12px; }
   .conversation-header-person strong {
     display: -webkit-box;

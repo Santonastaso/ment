@@ -257,10 +257,7 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await expect(page.getByTestId('meeting-completion-banner')).toHaveCount(0);
   const headerActions = page.locator('.conversation-header-actions');
   await expect(headerActions.getByRole('button', { name: 'Request overview' })).toBeVisible();
-  await headerActions.getByRole('button', { name: 'Delete conversation' }).click();
-  const headerDeleteDialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
-  await expect(headerDeleteDialog).toBeVisible();
-  await headerDeleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(headerActions.getByRole('button', { name: 'Delete conversation' })).toHaveCount(0);
   const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
   await expect(earlierRequest).toBeVisible();
   await page.getByRole('button', { name: 'Meeting actions' }).click();
@@ -386,7 +383,8 @@ test('a removed conversation link never opens another person\'s thread', async (
 test('deleting a conversation removes only the viewer\'s inbox copy', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await expect(page.locator('.conversation-header strong')).toHaveText('Peer 1');
-  await page.getByRole('button', { name: 'Delete conversation' }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: 'Delete conversation' }).click();
   const dialog = page.getByRole('dialog').filter({ hasText: 'Delete this conversation from your inbox?' });
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Choose a conversation')).toBeVisible();
@@ -432,8 +430,8 @@ test('both people see the same meeting stages and each finishes their own reflec
   await step.getByRole('button', { name: 'Reflect now' }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('I will follow up.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expect(step).toContainText('Your reflection is saved');
-  await expect(step).not.toContainText('Change time');
+  await expect(step).toHaveCount(0);
+  await expect(page.locator('.conversation-header-person')).toContainText('Waiting for their reflection');
 
   await page.evaluate(() => window.fixture.setUser({ id: 'peer-1', name: 'Peer 1', role: 'alumnus', onboarding_complete: true }));
   await page.getByRole('link', { name: 'Groups', exact: true }).click();
@@ -444,7 +442,8 @@ test('both people see the same meeting stages and each finishes their own reflec
   await step.getByRole('button', { name: 'Reflect now' }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('Happy to help.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expect(step).toContainText('Meeting complete');
+  await expect(step).toHaveCount(0);
+  await expect(page.locator('.conversation-header-person')).toContainText('Meeting complete');
   expect(await page.evaluate(() => window.fixture.sessions.find(item => item.id === 1).status)).toBe('completed');
 });
 
@@ -460,8 +459,8 @@ test('a meeting that did not happen can close without asking for a reflection', 
   await page.getByRole('button', { name: 'Meeting actions' }).click();
   await page.getByRole('menuitem', { name: /We didn't meet/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Mark as not held' }).click();
-  await expect(step).toContainText('Cancelled');
-  await expect(step.getByRole('button', { name: 'Reflect now' })).toHaveCount(0);
+  await expect(step).toHaveCount(0);
+  await expect(page.locator('.conversation-header-person')).toContainText('Cancelled');
   expect(await page.evaluate(() => window.fixture.sessions.find(item => item.id === 1).status)).toBe('cancelled');
 });
 
@@ -652,10 +651,10 @@ test('conversation header keeps names readable and actions reachable @responsive
   if (isPhone) {
     await expect(back).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
-    await expect(remove).toBeHidden();
+    await expect(remove).toHaveCount(0);
   } else {
     await expect(back).toBeHidden();
-    await expect(remove).toBeVisible();
+    await expect(remove).toHaveCount(0);
   }
   await info.click();
   const dialog = page.getByRole('dialog', { name: 'Request overview' });
