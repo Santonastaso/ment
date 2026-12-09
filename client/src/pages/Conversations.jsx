@@ -11,18 +11,17 @@ import { Button, ButtonLink } from '../components/ui/button.jsx';
 import { ActionMenu } from '../components/ui/action-menu.jsx';
 import { Avatar, AvatarFallback } from '../components/ui/avatar.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
-import IcsDownloadButton from '../components/IcsDownloadButton.jsx';
 import MeetingFeedback from '../components/MeetingFeedback.jsx';
+import SessionLifecycleCard from '../components/conversations/SessionLifecycleCard.jsx';
 import { MobileDetail } from '../components/MobileDetail.jsx';
 import { MobileNavigationButton, usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, localDateTime, conversationStatusLabel } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
-import TimeSlotSelect from '../components/TimeSlotSelect.jsx';
 import { groupPath, sessionPath } from '../lib/conversationLinks.mjs';
 import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../lib/pendingMessage.mjs';
 
@@ -56,16 +55,14 @@ function expiryLabel(days, t) {
   return t('conversations.expiresIn', { days });
 }
 
-function statusLabel(session, t) {
-  return isExpired(session) ? t('conversations.status.expired') : t(`conversations.status.${session.status}`, session.status);
-}
-
 // Short enough to sit inline beside the name.
 function stateLabel(session, state, t, lang) {
   const stage = sessionJourney(session);
   if (stage === 'request_received') return t('conversations.journey.requestReceivedShort');
   if (stage === 'request_sent') return t('conversations.journey.requestSentShort');
   if (stage === 'agree_time') return t('conversations.journey.agreeTimeShort');
+  if (stage === 'time_proposed') return t('conversations.journey.timeProposedShort');
+  if (stage === 'time_waiting') return t('conversations.journey.timeWaitingShort');
   if (stage === 'reflect') return t('conversations.state.markComplete');
   if (stage === 'waiting_for_other_reflection') return t('conversations.journey.waitingReflectionShort');
   if (stage === 'complete') return t('conversations.journey.completeShort');
@@ -74,13 +71,7 @@ function stateLabel(session, state, t, lang) {
   }
   if (state === 'waiting') return t('conversations.state.awaitingReply');
   if (state === 'scheduled') return formatDayTime(session.scheduled_at, lang);
-  return statusLabel(session, t);
-}
-
-function localDateTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return conversationStatusLabel(session, t);
 }
 
 function chatDayKey(value) {
@@ -118,54 +109,6 @@ function sessionPreview(session, t) {
       : session.latest_message;
   const singleLine = String(source || '').replace(/\s+/g, ' ').trim();
   return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
-}
-
-function SessionLifecycleCard({ session, olderReflection, onAccept, onEdit, onSchedule, onSaved, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
-  const stage = sessionJourney(session);
-  const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
-  const proposedTimeIsFuture = !!session.scheduled_at && new Date(session.scheduled_at).getTime() > Date.now();
-  const titles = {
-    request_received: t('conversations.journey.requestReceivedTitle'),
-    request_sent: t('conversations.journey.requestSentTitle'),
-    agree_time: t('conversations.journey.agreeTimeTitle'),
-    meeting_set: t('conversations.journey.meetingSetTitle', { date: time }),
-    reflect: t(olderReflection ? 'conversations.journey.earlierReflectionTitle' : 'conversations.journey.reflectTitle'),
-  };
-  const descriptions = {
-    request_received: proposedTimeIsFuture
-      ? t('conversations.journey.requestReceivedWithTime', { date: time })
-      : t('conversations.journey.requestReceivedBody'),
-    request_sent: proposedTimeIsFuture
-      ? t('conversations.journey.requestSentWithTime', { date: time })
-      : t('conversations.journey.requestSentBody'),
-    agree_time: t('conversations.journey.agreeTimeBody'),
-    reflect: t('conversations.journey.reflectBody'),
-  };
-  return (
-    <section className={cn('conversation-lifecycle-card', `is-${stage}`)} aria-label={t('conversations.statusLabel')} aria-live="polite" data-testid="meeting-next-step">
-      <div className="conversation-lifecycle-details">
-      <div className="conversation-lifecycle-copy">
-        <strong>{titles[stage] || statusLabel(session, t)}</strong>
-        {descriptions[stage] && <span>{descriptions[stage]}</span>}
-      </div>
-      <div className="conversation-lifecycle-actions">
-        {stage === 'request_received' && <Button type="button" size="sm" disabled={busy} onClick={onAccept}>{t(proposedTimeIsFuture ? 'conversations.journey.acceptTime' : 'conversations.accept')}</Button>}
-        {stage === 'request_sent' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t('conversations.editRequest')}</Button>}
-        {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}
-        {stage === 'meeting_set' && <IcsDownloadButton sessionId={session.id} session={session} meetingUrl={session.meeting_url} label={t('components.ics.addToCalendar')} />}
-        {stage === 'reflect' && <MeetingFeedback session={session} onSaved={onSaved} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />}
-      </div>
-      {scheduleOpen && ['agree_time', 'meeting_set'].includes(stage) && <div className="conversation-lifecycle-scheduler" aria-label={t('conversations.journey.setTime')}>
-        <p>{t('conversations.journey.scheduleBody')}</p>
-        <div className="conversation-lifecycle-scheduler-fields">
-          <Field label={t('conversations.newTime')} type="date" value={scheduledAt.slice(0, 10)} min={localDateTime(new Date(Date.now() + 3600000)).slice(0, 10)} onChange={event => setScheduledAt(`${event.target.value}T${scheduledAt.slice(11, 16) || '14:00'}`)} />
-          <TimeSlotSelect label={t('components.sessionRequest.time')} value={scheduledAt} min={localDateTime(new Date(Date.now() + 3600000))} onChange={setScheduledAt} />
-        </div>
-        <div className="conversation-lifecycle-scheduler-actions"><Button type="button" size="sm" onClick={saveSchedule} disabled={!scheduledAt || savingSchedule}>{t(savingSchedule ? 'components.meeting.saving' : 'conversations.journey.confirmTime')}</Button><Button type="button" size="sm" variant="ghost" disabled={savingSchedule} onClick={cancelSchedule}>{t('common.cancel')}</Button></div>
-      </div>}
-      </div>
-    </section>
-  );
 }
 
 export default function Conversations() {
@@ -266,7 +209,7 @@ export default function Conversations() {
   const lifecycleSession = selectedGroup ? null : flow.current;
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
-  const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'meeting_set', 'reflect'].includes(lifecycleStage);
+  const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'reflect'].includes(lifecycleStage);
   const canRequestAgain = flow.canRequestAgain;
   const requestBlockReason = flow.requestBlock === 'pending' ? t('conversations.action.requestPending')
     : flow.requestBlock === 'meeting' ? t('conversations.action.finishMeeting')
@@ -807,6 +750,11 @@ export default function Conversations() {
     } finally { setSavingSchedule(false); }
   }
 
+  async function respondTime(accept) {
+    try { await mutateSession({ respond_time: accept }, lifecycleSession?.id); }
+    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
+  }
+
   const timelineItems = selected
     ? [
         ...selectedConversationSessions.map(session => ({ id: `request-${session.id}`, kind: 'request-card', created_at: session.created_at, session })),
@@ -831,10 +779,11 @@ export default function Conversations() {
 
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
-                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} busy={transitioning}
+                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} earlierReflectionSession={reflectionGateSession?.id !== lifecycleSession.id ? reflectionGateSession : null} busy={transitioning}
                 onAccept={() => mutateSession({ status: 'scheduled' }, lifecycleSession.id).catch(() => setError(t('conversations.error')))}
                 onEdit={openEditRequest}
                 onSchedule={() => setScheduleOpen(true)}
+                onRespondTime={respondTime}
                 onSaved={finishMeetingReflection} scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
               />
   ) : null;
@@ -903,7 +852,7 @@ export default function Conversations() {
             const threadSessions = peerConversationSessions(sessions, session, user?.id);
             const rowFlow = peerSessionFlow(sessions, session, user?.id);
             const state = rowState(rowFlow.current);
-            const reflectionSession = needsMeetingReflection(rowFlow.current) ? rowFlow.current : null;
+            const reflectionSession = threadReflectionSession(sessions, session, user?.id);
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
@@ -958,7 +907,7 @@ export default function Conversations() {
               {person?.id ? <Link to={`/profile/${person.id}`} className="conversation-peer-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label={`${t('conversations.profile')}: ${person.name || ''}`} title={t('conversations.profile')}>
                 <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
               </Link> : <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>}
-              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{reflectionGateSession && reflectionGateSession.id !== selected.id ? t('conversations.journey.earlierReflectionTitle') : stateLabel(lifecycleSession, rowState(lifecycleSession), t, lang)}</span></div>
+              <div className="conversation-header-person"><strong>{person?.name}</strong><span>{stateLabel(lifecycleSession, rowState(lifecycleSession), t, lang)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>
               </div>
@@ -1004,7 +953,7 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-                <ActionMenu label={t(selectedGroup ? 'groups.info' : 'conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
+                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
                 <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>

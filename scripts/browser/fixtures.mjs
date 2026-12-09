@@ -222,6 +222,13 @@ function fixtureApi(state, ApiError) {
           Object.assign(session, body, { [session.mentor_id === state.user.id ? 'mentor_completed_at' : 'mentee_completed_at']: completedAt });
           session.status = session.mentor_completed_at && session.mentee_completed_at ? 'completed' : 'scheduled';
           delete session.viewer_completed;
+        } else if (body.scheduled_at) {
+          session.proposed_time_at = body.scheduled_at;
+          session.proposed_time_by = state.user.id;
+        } else if (body.respond_time !== undefined) {
+          if (body.respond_time) session.scheduled_at = session.proposed_time_at;
+          session.proposed_time_at = null;
+          session.proposed_time_by = null;
         } else Object.assign(session, body);
         if (body.status === 'cancelled' || body.status === 'declined') {
           const messagePath = `${path}/messages`;

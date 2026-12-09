@@ -2,10 +2,20 @@ export function isExpired(session, now = Date.now()) {
   return !!session.expired_at || (session.status === 'pending' && !!session.request_expires_at && new Date(session.request_expires_at).getTime() <= now);
 }
 
+export function localDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+export function conversationStatusLabel(session, t) {
+  return isExpired(session) ? t('conversations.status.expired') : t(`conversations.status.${session.status}`, session.status);
+}
+
 export function conversationState(session, now = Date.now()) {
   const stage = sessionJourney(session, now);
-  if (['request_received', 'agree_time', 'reflect'].includes(stage)) return 'needs';
-  if (['request_sent', 'waiting_for_other_reflection'].includes(stage)) return 'waiting';
+  if (['request_received', 'agree_time', 'time_proposed', 'reflect'].includes(stage)) return 'needs';
+  if (['request_sent', 'time_waiting', 'waiting_for_other_reflection'].includes(stage)) return 'waiting';
   if (stage === 'meeting_set') return 'scheduled';
   return ['complete', 'closed'].includes(stage) ? 'past' : 'closed';
 }
@@ -128,13 +138,20 @@ export function sessionJourney(session, now = Date.now()) {
   if (!['scheduled', 'completed'].includes(session.status)) return 'closed';
   if (session.viewer_completed) return session.status === 'completed' ? 'complete' : 'waiting_for_other_reflection';
   if (session.status === 'completed') return 'reflect'; // legacy rows with only the other party stamped
+  if (session.scheduled_at && new Date(session.scheduled_at).getTime() <= now) return 'reflect';
+  if (session.proposed_time_at) {
+    const proposedByViewer = session.isMentor
+      ? session.proposed_time_by === session.mentor_id
+      : session.proposed_time_by === session.mentee_id;
+    return proposedByViewer ? 'time_waiting' : 'time_proposed';
+  }
   if (!session.scheduled_at) return 'agree_time';
   return new Date(session.scheduled_at).getTime() <= now ? 'reflect' : 'meeting_set';
 }
 
 export function sessionJourneyStep(stage) {
   if (['request_received', 'request_sent'].includes(stage)) return 1;
-  if (stage === 'agree_time') return 2;
+  if (['agree_time', 'time_proposed', 'time_waiting'].includes(stage)) return 2;
   if (stage === 'meeting_set') return 3;
   if (['reflect', 'waiting_for_other_reflection', 'complete'].includes(stage)) return 4;
   return null;
@@ -161,13 +178,15 @@ export function threadReflectionSession(sessions, session, viewerId, now = Date.
 export function peerSessionFlow(sessions, session, viewerId, mentorAvailable = true, now = Date.now()) {
   const history = peerConversationSessions(sessions, session, viewerId);
   const reflection = history.find(item => needsMeetingReflection(item, now));
-  const active = history.find(item => (item.status === 'pending' && !isExpired(item, now)) || item.status === 'scheduled');
-  const current = reflection || active || history[0] || session || null;
+  const active = history.find(item => (item.status === 'pending' && !isExpired(item, now))
+    || (item.status === 'scheduled' && !item.viewer_completed));
+  // A new request must remain actionable even when an older meeting still
+  // needs one person's private reflection.
+  const current = active || reflection || history[0] || session || null;
   const stage = sessionJourney(current, now);
   const requestBlock = reflection ? 'reflect' : active
     ? active.status === 'pending' ? 'pending'
-      : active.viewer_completed ? 'waiting_for_other_reflection'
-        : sessionJourney(active, now) === 'reflect' ? 'reflect' : 'meeting'
+      : sessionJourney(active, now) === 'reflect' ? 'reflect' : 'meeting'
     : !mentorAvailable ? 'unavailable' : null;
   const canEditRequest = !!current?.isMentee && stage === 'request_sent';
   const canCancelMeeting = current?.status === 'scheduled' && !current.mentor_completed_at && !current.mentee_completed_at;
@@ -180,7 +199,7 @@ export function peerSessionFlow(sessions, session, viewerId, mentorAvailable = t
     canEditRequest,
     canWithdraw: canEditRequest,
     canCancelMeeting,
-    canSchedule: ['agree_time', 'meeting_set'].includes(stage),
+    canSchedule: ['agree_time', 'meeting_set', 'time_proposed', 'time_waiting'].includes(stage),
     reflectionTarget,
   };
 }

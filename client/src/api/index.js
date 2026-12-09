@@ -1327,6 +1327,12 @@ async function put(url, body = {}) {
       });
       if (error) throw new ApiError(error.message);
       session = data;
+    } else if (body.respond_time !== undefined) {
+      const { data, error } = await supabase.rpc('respond_session_time', {
+        p_session_id: id, p_accept: body.respond_time,
+      });
+      if (error) throw new ApiError(error.message);
+      session = data;
     } else if (body.scheduled_at !== undefined) {
       const { data, error } = await supabase.rpc('reschedule_session', {
         p_session_id: id, p_scheduled_at: body.scheduled_at,
@@ -1354,7 +1360,7 @@ async function put(url, body = {}) {
       session = data;
     }
     let calendarSyncWarning = false;
-    const syncCalendar = body.scheduled_at !== undefined
+    const syncCalendar = body.respond_time === true
       || body.status === 'scheduled'
       || (body.status === 'cancelled' && Boolean(session.scheduled_at));
     if (syncCalendar) {

@@ -102,6 +102,18 @@ export function messageFor(topic, payload, origin, routeToken) {
       'Open the conversation', sessionLink, origin,
     );
   }
+  if (topic === 'session_meeting_time_proposed') {
+    const time = typeof payload.proposed_time_at === 'string' ? new Date(payload.proposed_time_at) : null;
+    if (!time || Number.isNaN(time.getTime())) return null;
+    return email('Confirm a proposed MENT meeting time',
+      [`The other person proposed ${formatMeetingTime(time)}. Confirm or decline it in your conversation. The calendar changes only after you confirm.`],
+      'Review the time', sessionLink, origin);
+  }
+  if (topic === 'session_meeting_time_declined') return email(
+    'Your proposed MENT meeting time was declined',
+    ['The other person declined your proposed time. You can suggest another in the conversation.'],
+    'Open the conversation', sessionLink, origin,
+  );
   if (topic === 'session_message_received') return email(
     'You have a new message on MENT',
     ['You have a new message waiting in one of your MENT conversations.'],
@@ -166,6 +178,17 @@ export function isDeliverable(
   }
   if (row.topic === 'session_request_accepted') {
     return session.status === 'scheduled' && session.mentee_id === row.user_id;
+  }
+  if (['session_meeting_time_proposed', 'session_meeting_time_declined'].includes(row.topic)) {
+    const actor = payload.actor_id;
+    if (actor !== session.mentor_id && actor !== session.mentee_id) return false;
+    if (row.user_id !== (actor === session.mentor_id ? session.mentee_id : session.mentor_id)) return false;
+    if (session.status !== 'scheduled') return false;
+    if (row.topic === 'session_meeting_time_declined') return session.proposed_time_at == null;
+    return session.proposed_time_by === actor
+      && new Date(session.proposed_time_at).getTime() > now
+      && (!session.scheduled_at || new Date(session.scheduled_at).getTime() > now)
+      && new Date(payload.proposed_time_at).getTime() === new Date(session.proposed_time_at).getTime();
   }
   if (['session_request_declined', 'session_request_withdrawn',
     'session_meeting_cancelled', 'session_meeting_time_confirmed',

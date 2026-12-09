@@ -638,6 +638,7 @@ test('career actions sit below descriptive text and Home greeting clears the hea
 
 test('conversation header keeps names readable and actions reachable @responsive', async ({ page }) => {
   const isPhone = page.viewportSize().width <= 700;
+  const isCompact = page.viewportSize().width <= 1000;
   await page.goto('/conversations?session=1');
   const header = page.locator('.conversation-header');
   const back = header.locator('.conversation-back');
@@ -648,22 +649,23 @@ test('conversation header keeps names readable and actions reachable @responsive
   const info = header.getByRole('button', { name: 'Request overview' });
   const infoRect = await info.boundingBox();
   expect(infoRect.width).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
-  if (isPhone) {
+  if (isCompact) {
     await expect(back).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
     await expect(remove).toHaveCount(0);
   } else {
     await expect(back).toBeHidden();
     await expect(remove).toHaveCount(0);
   }
+  if (isPhone) await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
   await info.click();
   const dialog = page.getByRole('dialog', { name: 'Request overview' });
   await expect(dialog.getByRole('button', { name: 'Delete conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  if (isPhone) {
+  if (isCompact) {
     await back.click();
-    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+    if (isPhone) await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+    else await expect(page.locator('.conversation-list')).toBeVisible();
   }
 });
 
@@ -774,7 +776,7 @@ test('Group management keeps long names and both admin actions reachable @respon
     window.fixture.groupProfiles['another-peer'].name = 'Alexandria Longname Montgomery';
     window.fixture.groupMembers[1].find(member => member.user_id === 'another-peer').role = 'admin';
   });
-  await page.getByRole('button', { name: 'Group info' }).click();
+  await page.locator('.conversation-header').getByRole('button', { name: 'Group info' }).click();
   await page.getByRole('button', { name: 'Manage members', exact: true }).click();
   const manager = page.getByRole('dialog', { name: /Manage members/ });
   const groupBack = phone ? await checkPhoneDetail(page, manager) : manager.getByRole('button', { name: 'Close', exact: true });
@@ -1754,7 +1756,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect(page.getByRole('dialog')).toContainText('Financial modelling');
   await page.screenshot({ path: test.info().outputPath('request-overview.png'), animations: 'disabled' });
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Withdraw request' }).click();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: /^Withdraw request/ }).click();
   const withdrawDialog = page.getByRole('dialog');
   await expect(withdrawDialog.getByText('This will cancel the pending session request. You can start a new request later.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.fixture.calls.some(call => call.method === 'put' && call.path === '/sessions/3' && call.body.status === 'cancelled'))).toBe(false);
@@ -1774,18 +1777,20 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   const scheduledAt = await page.evaluate(value => new Date(`${value}T14:00`).toISOString(), future);
   await page.getByLabel('New time', { exact: true }).fill(future);
   await page.getByLabel('Time', { exact: true }).selectOption('14:00');
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Set time for both' }).click();
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Propose time' }).click();
+  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Time proposed');
+  await page.evaluate(student => window.fixture.setUser(student), student);
+  await page.getByRole('link', { name: 'Groups', exact: true }).click();
+  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /Peer Mentor/ }).click();
+  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Proposed ·');
+  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Accept time' }).click();
   await expect(page.getByRole('region', { name: 'Status' })).toContainText('Meeting ·');
   const message = page.getByRole('textbox', { name: 'Message', exact: true });
   await message.fill('Happy to help.');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   await expect(page.locator('.conversation-message').getByText('Happy to help.', { exact: true })).toBeVisible();
   await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
-  await page.evaluate(student => window.fixture.setUser(student), student);
-  await page.getByRole('link', { name: 'Groups', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Groups', level: 2 })).toBeVisible();
-  await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.getByRole('button', { name: /Peer Mentor/ }).click();
   await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Reflect now' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('Useful conversation');
@@ -1796,14 +1801,14 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect.poll(() => page.evaluate(() => window.fixture.benefits)).toEqual([{ path: '/sessions/3/benefit', answer: 'yes' }]);
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('region', { name: 'Status' })).toContainText('Your reflection is saved');
-  await page.getByRole('button', { name: 'Your reflection is saved', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.conversation-header')).toContainText('Waiting for their reflection');
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(dialog.getByRole('textbox')).toHaveValue('Useful conversation');
   await dialog.getByRole('textbox').fill('Updated reflection');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const saves = await page.evaluate(() => window.fixture.calls.filter(c => c.method === 'put' && c.path === '/sessions/3').map(c => c.body));
-  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4 }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
+  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { respond_time: true }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4 }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
 });
 
 test('delayed direct and group sends cannot corrupt another thread', async ({ page }) => {
@@ -1849,7 +1854,7 @@ test('groups, unread badges and mobile back navigation', async ({ page }) => {
   await expect(group.getByLabel('2 unread messages')).toBeVisible();
   await group.click();
   await expect(page.locator('.conversation-header strong')).toHaveText('Test Group');
-  await page.getByRole('button', { name: 'Group info' }).click();
+  await page.locator('.conversation-header').getByRole('button', { name: 'Group info' }).click();
   const groupInfo = page.getByRole('dialog', { name: 'Test Group' });
   await expect(groupInfo.getByText('3 members')).toBeVisible();
   await expect(groupInfo.getByText('Peer Mentor')).toBeVisible();
@@ -1994,7 +1999,9 @@ test('Confirmation keeps the safe action focused and becomes a bottom sheet on p
     Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() - 86400000).toISOString() });
   });
   await page.goto('/conversations?session=1');
-  const didNotMeet = page.getByRole('button', { name: "We didn't meet", exact: true });
+  const actions = page.getByRole('button', { name: 'Meeting actions' });
+  await actions.click();
+  const didNotMeet = page.getByRole('menuitem', { name: /^We didn't meet/ });
   await didNotMeet.click();
   const dialog = page.getByRole('dialog');
   const cancel = dialog.getByRole('button', { name: 'Keep meeting', exact: true });
@@ -2007,7 +2014,7 @@ test('Confirmation keeps the safe action focused and becomes a bottom sheet on p
   }
   await cancel.click();
   await expect(dialog).toBeHidden();
-  await expect(didNotMeet).toBeVisible();
+  await expect(actions).toBeVisible();
   expect(await page.evaluate(() => window.fixture.sessions[0].status)).toBe('scheduled');
 });
 
@@ -2207,7 +2214,8 @@ test('request history survives a missed reply and cancellation without reloading
   });
   await expect(timeline.getByText('I have a few ideas.')).toBeVisible();
 
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Withdraw request' }).click();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: /^Withdraw request/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw request' }).click();
   await expect(timeline.locator('.conversation-event')).toContainText('Cancelled');
   await expect(timeline.locator('.conversation-request-card')).toContainText('Supplier sourcing');
@@ -2232,7 +2240,8 @@ test('declining a pending request keeps the mentor signed in', async ({ page }) 
   });
 
   await page.goto('/conversations?session=3');
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Decline', exact: true }).click();
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  await page.getByRole('menuitem', { name: /^Decline/ }).click();
   await expect.poll(() => page.evaluate(() => window.fixture.sessions.find(session => session.id === 3)?.status)).toBe('declined');
   await expect.poll(() => page.evaluate(() => window.fixture.user?.id)).toBe('viewer');
   await expect(page).not.toHaveURL(/\/login/);
