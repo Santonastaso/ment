@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, ChevronDown, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, Plus, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronDown, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, NotebookPen, Plus, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -297,13 +297,29 @@ export default function Conversations() {
     || selectedConversationSessions.find(session => session.viewer_completed);
   const composerActions = [];
   if (!selectedGroup && selected?.isMentee && person?.id && canRequestAgain) {
-    composerActions.push({ label: t('conversations.newRequest'), onSelect: () => setNewRequestOpen(true) });
+    composerActions.push({ icon: CalendarPlus, label: t('conversations.newRequest'), onSelect: () => setNewRequestOpen(true) });
+  }
+  if (!selectedGroup && ['agree_time', 'meeting_set'].includes(lifecycleStage)) {
+    composerActions.push({
+      icon: CalendarClock,
+      label: t(lifecycleStage === 'meeting_set' ? 'conversations.reschedule' : 'conversations.journey.setTime'),
+      onSelect: () => setScheduleOpen(true),
+    });
   }
   if (!selectedGroup && menuReflection) {
     composerActions.push({
+      icon: NotebookPen,
       label: t(menuReflection.viewer_completed ? 'components.meeting.edit' : 'components.meeting.reflectNow'),
       onSelect: () => setReflectionTarget(menuReflection),
     });
+  }
+  if (selectedGroup) {
+    composerActions.push({ icon: UsersRound, label: t('groups.info'), onSelect: openGroupOverview });
+  } else if (selected) {
+    composerActions.push({ icon: Info, label: t('conversations.requestDetails'), onSelect: () => setOverviewOpen(true) });
+    if (person?.id) {
+      composerActions.push({ icon: UserRound, label: t('conversations.profile'), onSelect: () => navigate(`/profile/${person.id}`) });
+    }
   }
 
   async function finishMeetingReflection() {
@@ -981,7 +997,7 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
+                <ActionMenu label={t(selectedGroup ? 'groups.info' : 'conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
                 <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>

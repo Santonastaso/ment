@@ -2048,6 +2048,8 @@ test('a closed request offers a fresh request from the chat', async ({ page }) =
   await trigger.click();
   const requestItem = page.getByRole('menuitem', { name: 'Request another session' });
   await expect(requestItem).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Request overview' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'View profile' })).toBeVisible();
   expect((await requestItem.boundingBox()).y).toBeLessThan((await trigger.boundingBox()).y);
   await requestItem.click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
