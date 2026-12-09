@@ -116,6 +116,7 @@
   "profile.fields.program": "Programma",
   "profile.fields.cohortYear": "Anno di immatricolazione",
   "profile.fields.linkedin": "Profilo LinkedIn",
+  "profile.linkedin.add": "Aggiungi link LinkedIn",
   "profile.fields.classOf": "Coorte {year}",
   "profile.persona.student": "Studente",
   "profile.persona.alumnus": "Alumni",

@@ -116,6 +116,7 @@
   "profile.fields.program": "Formation",
   "profile.fields.cohortYear": "Promotion",
   "profile.fields.linkedin": "Profil LinkedIn",
+  "profile.linkedin.add": "Ajouter un lien LinkedIn",
   "profile.fields.classOf": "Promotion {year}",
   "profile.persona.student": "Étudiant",
   "profile.persona.alumnus": "Diplômé",

@@ -22,12 +22,12 @@ export function ActionMenu({ label, items, testId, side = 'bottom', icon: Icon =
                 disabled={item.disabled}
                 onClick={item.onSelect}
                 className={cn(
-                  'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--item-radius)] px-3 text-left text-sm outline-none data-[highlighted]:bg-[var(--control-surface)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+                  'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[var(--item-radius)] px-3 py-2 text-left text-sm outline-none data-[highlighted]:bg-[var(--control-surface)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                   item.destructive && 'text-destructive'
                 )}
               >
                 {ItemIcon && <ItemIcon aria-hidden="true" className="size-4 shrink-0" />}
-                {item.label}
+                <span className="min-w-0"><span className="block">{item.label}</span>{item.description && <span className="block text-xs font-normal text-muted-foreground">{item.description}</span>}</span>
               </Menu.Item>
             ))}
           </Menu.Popup>

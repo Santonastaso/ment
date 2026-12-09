@@ -121,6 +121,7 @@
   "profile.fields.program": "Program",
   "profile.fields.cohortYear": "Class of",
   "profile.fields.linkedin": "LinkedIn profile",
+  "profile.linkedin.add": "Add LinkedIn link",
   "profile.fields.classOf": "Class of {year}",
   "profile.persona.student": "Student",
   "profile.persona.alumnus": "Alumnus",

@@ -562,7 +562,7 @@ test('profile biography is readable without a popup and its identity uses the ap
   await page.locator('.app-sidebar').getByRole('link', { name: 'My profile' }).click();
   const about = page.getByRole('region', { name: 'About' });
   await expect(about).toContainText('I help students connect their ideas to real work.');
-  await expect(page.getByRole('tabpanel').getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/viewer');
+  await expect(page.getByRole('tabpanel').getByRole('link', { name: 'linkedin.com/in/viewer' })).toHaveAttribute('href', 'https://www.linkedin.com/in/viewer');
   await expect(page.locator('.profile-identity-meta').getByRole('link', { name: 'LinkedIn' })).toHaveCount(0);
   await expect(page.locator('.profile-identity-row').getByRole('button', { name: 'Viewer Student' })).toHaveCount(0);
   const factSize = await page.locator('.profile-identity-facts > span').first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
@@ -2054,6 +2054,35 @@ test('a closed request offers a fresh request from the chat', async ({ page }) =
   await requestItem.click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
+});
+
+test('pending request actions explain the follow-up gate and allow editing before a reply', async ({ page }) => {
+  await page.goto('/conversations?session=1');
+  await page.evaluate(() => {
+    Object.assign(window.fixture.sessions[0], { status: 'pending', scheduled_at: null, pre_session_question: 'Original focus' });
+    window.dispatchEvent(new Event('focus'));
+  });
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  const followUp = page.getByRole('menuitem', { name: /Request another session/ });
+  await expect(followUp).toBeDisabled();
+  await expect(followUp).toContainText('Wait for a reply or withdraw');
+  await page.getByRole('menuitem', { name: 'Edit request' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit request' });
+  await edit.getByRole('textbox', { name: 'Request title' }).fill('Revised session');
+  await edit.getByRole('textbox', { name: 'What would you like to discuss?' }).fill('Revised focus');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toHaveCount(0);
+  expect(await page.evaluate(() => ({ title: window.fixture.sessions[0].title, focus: window.fixture.sessions[0].pre_session_question })))
+    .toEqual({ title: 'Revised session', focus: 'Revised focus' });
+});
+
+test('a past meeting shows why another request must wait for reflection', async ({ page }) => {
+  await page.goto('/conversations?session=1');
+  await page.getByRole('button', { name: 'Meeting actions' }).click();
+  const followUp = page.getByRole('menuitem', { name: /Request another session/ });
+  await expect(followUp).toBeDisabled();
+  await expect(followUp).toContainText('Add your meeting reflection first.');
+  await expect(page.getByRole('menuitem', { name: 'Reflect now' })).toBeEnabled();
 });
 
 test.describe('phone chat interaction polish', () => {
