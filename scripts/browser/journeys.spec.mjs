@@ -417,7 +417,7 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
   const incoming = page.locator('.conversation-request-card');
   await expect(incoming).toContainText('Accepting confirms this time for both of you.');
-  await incoming.getByRole('button', { name: 'Accept time' }).click();
+  await incoming.getByRole('button', { name: 'Accept proposed time' }).click();
   await expect(step).toContainText('Meeting ·');
   await expect(step).toContainText('Meeting ·');
 
