@@ -1871,7 +1871,8 @@ test('groups, unread badges and mobile back navigation', async ({ page }) => {
   await expect(manager).toBeHidden();
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL(/\/conversations$/);
+  await expect(page.locator('.conversation-composer')).toHaveCount(0);
   const group = page.getByRole('button', { name: /Test Group/ });
   await expect(group.getByLabel('2 unread messages')).toBeVisible();
   await group.click();
