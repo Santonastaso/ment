@@ -1329,7 +1329,7 @@ async function put(url, body = {}) {
       session = data;
     } else if (body.respond_time !== undefined) {
       const { data, error } = await supabase.rpc('respond_session_time', {
-        p_session_id: id, p_accept: body.respond_time,
+        p_session_id: id, p_accept: body.respond_time, p_proposal_revision: body.proposal_revision,
       });
       if (error) throw new ApiError(error.message);
       session = data;

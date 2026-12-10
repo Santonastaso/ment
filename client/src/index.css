@@ -1015,6 +1015,9 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
 .conversation-composer { grid-row: 3; display: flex; width: min(calc(100% - 48px), 720px); min-height: 58px; align-items: flex-end; gap: var(--space-2); margin: var(--space-2) auto max(var(--space-4), env(safe-area-inset-bottom)); border: 1px solid var(--control-border); background: var(--field); padding: 6px 6px 6px var(--space-4); }
 .conversation-composer .send-spark[data-slot="button"], .discovery-composer .send-spark[data-slot="button"] { width: 44px; height: 44px; border-radius: 50%; }
 .conversation-lifecycle-card { width: min(100%, 720px); margin: 0 auto; border: 1px solid var(--border-subtle); border-radius: var(--item-radius); background: var(--card); padding: 12px 16px; }
+.conversation-lifecycle-card:is(.is-request_received, .is-reflect) { background: var(--control-surface); padding-block: var(--space-2); }
+.conversation-request-decisions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.conversation-request-decisions [data-slot="button"] { min-height: 44px; }
 .conversation-lifecycle-copy { display: grid; min-width: 0; gap: 4px; }
 .conversation-lifecycle-copy strong { color: var(--foreground); font-size: var(--type-body); line-height: 20px; font-weight: var(--font-weight-semibold); }
 .conversation-lifecycle-copy span { color: var(--muted-foreground); font-size: var(--type-small); line-height: 19px; }

@@ -17,6 +17,7 @@
   "errors.pair_cooldown": "Vous avez contacté cette personne récemment. Patientez quelques jours avant de la solliciter à nouveau.",
   "errors.active_session_exists": "Vous avez déjà une demande ou une rencontre en cours avec cette personne.",
   "errors.request_pending": "Votre demande est déjà en attente de réponse.",
+  "errors.proposal_changed": "Le créneau proposé a changé. Vérifiez le nouvel horaire avant de répondre.",
   "errors.request_expired": "Cette demande a expiré. Vous pouvez en envoyer une nouvelle.",
   "errors.invalid_schedule": "Choisissez une date et une heure à venir.",
   "errors.invalid_message": "Rédigez un message avant d'envoyer (6 000 caractères maximum).",
