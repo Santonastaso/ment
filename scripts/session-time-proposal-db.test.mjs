@@ -71,11 +71,10 @@ test('a meeting time changes only after the other person accepts; own reflection
     assert.deepEqual((await db.query('select topic,user_id from notification_outbox order by topic')).rows.map(r => r.topic).sort(),
       ['session_meeting_time_declined', 'session_meeting_time_proposed', 'session_meeting_time_proposed'].sort());
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [mentee]);
-    await assert.rejects(db.exec(`insert into sessions(mentor_id,mentee_id,status)
-      values ('${mentor}','${mentee}','pending')`), /active_session_exists/);
+    await assert.rejects(db.query('select public.request_session($1,$2)', [mentor, 'Follow-up']), /active_session_exists/);
     await db.query('update sessions set mentee_completed_at=now() where id=$1', [id]);
-    await db.exec(`insert into sessions(mentor_id,mentee_id,status)
-      values ('${mentor}','${mentee}','pending')`);
+    await db.query('select public.request_session($1,$2)', [mentor, 'Follow-up']);
     assert.equal((await db.query("select count(*)::int n from sessions where status='pending'")).rows[0].n, 1);
+    await assert.rejects(db.query('select public.request_session($1,$2)', [mentor, 'Another follow-up']), /active_session_exists/);
   } finally { await db.close(); }
 });

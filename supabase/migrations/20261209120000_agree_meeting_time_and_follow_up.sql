@@ -26,6 +26,37 @@ returns jsonb language sql stable security definer set search_path = public as $
   );
 $$;
 
+-- request_conversation reaches this function before the insert trigger. Keep
+-- the pair's active-session rule in pm_session_guard alone, so a saved
+-- reflection cannot be rejected by an older duplicate check here.
+create or replace function public.request_session(
+  p_mentor_id uuid, p_title text, p_scheduled_at timestamptz default null,
+  p_duration_minutes int default 60, p_pre_session_question text default null,
+  p_topics jsonb default null
+)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare caller uuid := auth.uid(); caller_org uuid; mentor public.profiles;
+  topics jsonb; result public.sessions;
+begin
+  if caller is null then raise exception 'auth_required'; end if;
+  if p_mentor_id is null or p_mentor_id = caller then raise exception 'mentor_required'; end if;
+  if p_title is null or length(trim(p_title)) = 0 then raise exception 'title_required'; end if;
+  if length(coalesce(p_pre_session_question, '')) > 6000 then raise exception 'question_too_long'; end if;
+  select organization_id into caller_org from public.profiles where id = caller;
+  select * into mentor from public.profiles where id = p_mentor_id;
+  if mentor.id is null or mentor.deactivated_at is not null
+    or mentor.organization_id is distinct from caller_org then raise exception 'mentor_not_available'; end if;
+  if not public.is_currently_available_mentor(p_mentor_id) then raise exception 'mentor_paused'; end if;
+  topics := coalesce(p_topics, '[]'::jsonb);
+  if jsonb_typeof(topics) <> 'array' then topics := '[]'::jsonb; end if;
+  insert into public.sessions(mentor_id, mentee_id, title, scheduled_at, duration_minutes, pre_session_question, topics, status)
+  values(p_mentor_id, caller, trim(p_title), p_scheduled_at,
+    least(greatest(coalesce(p_duration_minutes, 60), 15), 240), coalesce(p_pre_session_question, ''), topics, 'pending')
+  returning * into result;
+  return public.session_payload(result, caller);
+end;
+$$;
+
 create or replace function public.reschedule_session(p_session_id bigint, p_scheduled_at timestamptz)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare caller uuid := auth.uid(); row public.sessions;
