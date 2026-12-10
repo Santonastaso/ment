@@ -1,6 +1,6 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -129,6 +129,9 @@ export default function Conversations() {
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const phone = usePhoneLayout();
+  const location = useLocation();
+  const inboxEntry = useRef({ key: location.key, phone });
+  inboxEntry.current = { key: location.key, phone };
   const filterTrigger = useRef(null);
   const filter = FILTERS.some(option => option.key === params.get('filter')) ? params.get('filter') : 'all';
   // A thread opened by its own link lives in the path, so leaving it means going
@@ -407,7 +410,10 @@ export default function Conversations() {
         }
         // An explicit link may point to a conversation the viewer removed. Do
         // not silently open a different person's thread in its place.
-        if (params.has('filter') || sessionToken || groupToken || params.has('session') || params.has('group')) return;
+        // The phone inbox is a separate screen; open a thread only after an
+        // explicit tap or deep link. Don't redirect a newer navigation, either.
+        if (inboxEntry.current.phone || inboxEntry.current.key !== location.key ||
+          params.has('filter') || sessionToken || groupToken || params.has('session') || params.has('group')) return;
         if (nextSessions[0]) navigate(sessionPath(nextSessions[0]), { replace: true });
         else if (nextGroups[0]) navigate(groupPath(nextGroups[0]), { replace: true });
         else if (selectedId || selectedGroupId) setParams({}, { replace: true });
@@ -964,7 +970,8 @@ export default function Conversations() {
             </div>
 
             <form className="conversation-composer" onSubmit={sendMessage}>
-                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly />
+                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly
+                  triggerVariant="ghost" triggerSize="icon-lg" triggerClassName="conversation-composer-add" />
                 <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
                 <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
             </form>
