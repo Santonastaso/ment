@@ -805,6 +805,7 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
 .directory-search-panel { position: sticky; top: var(--workspace-top-row); z-index: 10; margin: -8px 0 0; padding: 6px 0 1rem; background: var(--background); }
 .directory-pagination { min-width: 0; }
 .directory-page-size { width: 9.5rem; }
+.directory-filter[data-appearance="quiet"] { border-color: var(--control-border); }
 .directory-filter > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .directory-filter-positioner { z-index: 50; width: var(--anchor-width); }
 .directory-filter-popup { max-height: min(360px, var(--available-height)); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--background); padding: 5px; box-shadow: 0 12px 32px rgb(0 0 0 / .1); transform-origin: var(--transform-origin); transition: opacity var(--motion-panel) var(--motion-ease), transform var(--motion-panel) var(--motion-ease); }
