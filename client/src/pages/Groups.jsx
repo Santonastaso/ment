@@ -43,13 +43,13 @@ export default function Groups() {
   const reviewVersion = useRef(0);
   const reviewFetch = useRef(false);
   const reviewSave = useRef(false);
-  const reviewDialog = useRef(null);
+  const reviewHeader = useRef(null);
   const restoreReviewFocus = useRef(false);
   useEffect(() => {
     if (reviewState !== 'ready' || !restoreReviewFocus.current) return;
     restoreReviewFocus.current = false;
     const frame = requestAnimationFrame(() => {
-      const dialog = reviewDialog.current;
+      const dialog = reviewHeader.current?.closest('[role="dialog"]');
       // Do not steal focus if the user moved to another control while waiting.
       if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
     });
@@ -391,8 +391,10 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!reviewTarget} onOpenChange={open => { if (!open && !saving) closeReview(); }}>
-        <DialogContent ref={reviewDialog} mobilePage>
-          <DialogHeader><DialogTitle>{reviewTarget?.name}</DialogTitle><DialogDescription>{t('groups.reviewDescription')}</DialogDescription></DialogHeader>
+        <DialogContent mobilePage>
+          <div ref={reviewHeader}>
+            <DialogHeader><DialogTitle>{reviewTarget?.name}</DialogTitle><DialogDescription>{t('groups.reviewDescription')}</DialogDescription></DialogHeader>
+          </div>
           {reviewState === 'loading' && <p role="status">{t('common.loading')}</p>}
           {(reviewState === 'error' || reviewState === 'retrying') && <div className="grid justify-items-start gap-2">
             {reviewState === 'retrying' ? <p role="status">{t('common.loading')}</p>
