@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../client/src/lib/conversations.mjs';
+import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../client/src/lib/conversations.mjs';
 
 const now = Date.parse('2026-10-01T12:00:00Z');
 test('Home and Messages use identical request and meeting states', () => {
@@ -32,6 +32,56 @@ test('one participant-facing journey determines the next step for both people', 
     assert.equal(conversationState(session, now), bucket);
     assert.equal(sessionJourneyStep(stage), step);
   }
+});
+
+test('a peer chat has one current state and one set of allowed actions', () => {
+  const base = { mentor_id: 'mentor', mentee_id: 'viewer', isMentee: true, conversation_archived: false };
+  const past = { ...base, id: 1, status: 'completed', viewer_completed: true, created_at: '2026-09-01' };
+  const pending = { ...base, id: 2, status: 'pending', created_at: '2026-09-30', request_expires_at: '2026-10-05' };
+  const open = peerSessionFlow([past, pending], pending, 'viewer', true, now);
+  assert.equal(open.current.id, 2);
+  assert.equal(open.stage, 'request_sent');
+  assert.equal(open.requestBlock, 'pending');
+  assert.equal(open.canEditRequest, true);
+  assert.equal(open.canRequestAgain, false);
+
+  const scheduled = { ...pending, status: 'scheduled', scheduled_at: '2026-10-02' };
+  const meeting = peerSessionFlow([past, scheduled], scheduled, 'viewer', true, now);
+  assert.equal(meeting.stage, 'meeting_set');
+  assert.equal(meeting.canSchedule, true);
+  assert.equal(meeting.canCancelMeeting, true);
+  assert.equal(meeting.canEditRequest, false);
+
+  const reflected = { ...scheduled, viewer_completed: true, mentee_completed_at: '2026-10-01' };
+  const waiting = peerSessionFlow([past, reflected], reflected, 'viewer', true, now);
+  assert.equal(waiting.stage, 'waiting_for_other_reflection');
+  assert.equal(waiting.requestBlock, null);
+  assert.equal(waiting.canRequestAgain, true);
+  assert.equal(waiting.canSchedule, false);
+  assert.equal(waiting.canCancelMeeting, false);
+
+  const closed = peerSessionFlow([past], past, 'viewer', true, now);
+  assert.equal(closed.canRequestAgain, true);
+  assert.equal(peerSessionFlow([past], past, 'viewer', false, now).requestBlock, 'unavailable');
+
+  const overdue = { ...base, id: 3, status: 'scheduled', scheduled_at: '2026-09-20', created_at: '2026-09-18' };
+  const newerClosed = { ...base, id: 4, status: 'cancelled', created_at: '2026-09-29' };
+  const unfinished = peerSessionFlow([newerClosed, overdue], newerClosed, 'viewer', true, now);
+  assert.equal(unfinished.current.id, 3);
+  assert.equal(unfinished.stage, 'reflect');
+  assert.equal(unfinished.canRequestAgain, false);
+  assert.equal(peerSessionFlow([pending, overdue], pending, 'viewer', true, now).requestBlock, 'reflect');
+});
+
+test('a proposed time needs the other participant before it becomes the meeting time', () => {
+  const base = { status: 'scheduled', scheduled_at: '2026-10-02', proposed_time_at: '2026-10-03',
+    mentor_id: 'mentor', mentee_id: 'viewer', proposed_time_by: 'viewer' };
+  assert.equal(sessionJourney({ ...base, isMentee: true }, now), 'time_waiting');
+  assert.equal(conversationState({ ...base, isMentee: true }, now), 'waiting');
+  assert.equal(sessionJourney({ ...base, isMentor: true }, now), 'time_proposed');
+  assert.equal(conversationState({ ...base, isMentor: true }, now), 'needs');
+  assert.equal(sessionJourneyStep('time_proposed'), 2);
+  assert.equal(sessionJourney({ ...base, scheduled_at: '2026-09-30', isMentor: true }, now), 'reflect');
 });
 
 test('sending clears only the original thread draft and never newer typing', () => {
@@ -96,6 +146,8 @@ test('a newer request cannot hide an older meeting that needs reflection', () =>
   ];
   assert.equal(peerConversationState(sessions, sessions[1], 'viewer', now), 'needs');
   assert.deepEqual(conversationListItems(sessions, [], 'needs', 'viewer').map(item => item.data.id), [2]);
+  assert.equal(peerSessionFlow(sessions, sessions[1], 'viewer', true, now).current.id, 2);
+  assert.equal(threadReflectionSession(sessions, sessions[1], 'viewer', now)?.id, 1);
 });
 
 test('the old session API remains usable while the migration rolls out', () => {

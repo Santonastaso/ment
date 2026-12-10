@@ -47,11 +47,12 @@
   "components.sessionRequest.send": "Send request",
   "components.sessionRequest.review": "Review request",
   "components.sessionRequest.reviewTitle": "Review your request",
+  "components.sessionRequest.change": "Edit",
+  "components.sessionRequest.reviewSupport": "Support",
   "components.sessionRequest.requestTitle": "Request title",
   "components.sessionRequest.reviewTopics": "Topics",
   "components.sessionRequest.reviewWhen": "When",
   "components.sessionRequest.reviewNoTime": "Decide the time later",
-  "components.sessionRequest.reviewNotice": "Nothing is sent until you confirm below.",
   "components.sessionRequest.confirm": "Confirm and send",
 
   "components.reflection.promptSupportNeeded": "What did you feel you needed support on this week?",

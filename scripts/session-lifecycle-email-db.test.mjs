@@ -59,7 +59,7 @@ test('the other member gets one email for cancellation, request outcomes and tim
       ['session_meeting_rescheduled', mentor], ['session_meeting_time_confirmed', mentor],
     ]);
     assert.equal(events[0].payload.actor_id, mentor);
-    assert.equal(events[0].payload.scheduled_at, '2030-01-02T12:00:00+00:00');
+    assert.equal(Date.parse(events[0].payload.scheduled_at), Date.parse('2030-01-02T12:00:00Z'));
     assert.equal(events.every(row => !JSON.stringify(row.payload).includes('body')), true);
     assert.equal((await db.query("select count(*)::int n from notification_outbox where topic='session_request_accepted'")).rows[0].n, 1);
     assert.equal((await db.query("select count(*)::int n from notification_outbox where topic='session_request_received'")).rows[0].n, 4);

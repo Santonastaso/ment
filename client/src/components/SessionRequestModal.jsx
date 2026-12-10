@@ -7,7 +7,6 @@ import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Avatar, AvatarFallback } from './ui/avatar.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog.jsx';
-import { ChevronDown } from 'lucide-react';
 import TimeSlotSelect from './TimeSlotSelect.jsx';
 import { errorMessage } from '../lib/errors.mjs';
 
@@ -24,7 +23,6 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
   const [draftEdited, setDraftEdited] = useState(false);
   const [draftGeneratedByAi, setDraftGeneratedByAi] = useState(false);
   const [requestTitle, setRequestTitle] = useState(initialQuestion.slice(0, 80));
-  const [topicsOpen, setTopicsOpen] = useState(false);
   const idempotencyKey = useRef(crypto.randomUUID());
   const submitLock = useRef(false);
   const submittedPayload = useRef(null);
@@ -158,12 +156,11 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
             {t('components.sessionRequest.title')}
             <span className="text-xs font-medium tabular-nums text-muted-foreground" aria-label={t('components.sessionRequest.stepProgress', { step, total: TOTAL_STEPS })}>{step} / {TOTAL_STEPS}</span>
           </DialogTitle>
-          <DialogDescription>{stepTitle}</DialogDescription>
+          {step !== 4 && <DialogDescription>{stepTitle}</DialogDescription>}
         </DialogHeader>
         <div className="flex flex-shrink-0 items-center gap-3 border-y border-[var(--border-subtle)] py-3">
             <Avatar className="size-9"><AvatarFallback>{mentorInitials}</AvatarFallback></Avatar>
             <div className="min-w-0">
-              <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('components.sessionRequest.recipient')}</span>
               <strong className="block truncate text-sm">{mentor?.name}</strong>
               {mentorDetail && <span className="block truncate text-xs text-muted-foreground">{mentorDetail}</span>}
             </div>
@@ -259,41 +256,21 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
           )}
 
           {step === 4 && (
-            <div className="space-y-5 text-sm">
+            <div className="space-y-4 text-sm">
               <label className="block font-semibold">{t('components.sessionRequest.requestTitle')}<input className="input mt-1 font-normal" value={requestTitle} maxLength={120} disabled={submitting || !!submittedPayload.current} onChange={e => setRequestTitle(e.target.value)} /></label>
-              <label className="block font-semibold">{copy.message}<textarea className="input mt-1 min-h-40 resize-none font-normal" value={draft} maxLength={6000} disabled={submitting || !!submittedPayload.current} aria-describedby={draftGeneratedByAi ? 'session-request-ai-note' : undefined} onChange={e => { setDraft(e.target.value); setDraftEdited(true); }} /></label>
+              <label className="block font-semibold">{copy.message}<textarea className="input mt-1 min-h-28 resize-y font-normal" value={draft} maxLength={6000} disabled={submitting || !!submittedPayload.current} aria-describedby={draftGeneratedByAi ? 'session-request-ai-note' : undefined} onChange={e => { setDraft(e.target.value); setDraftEdited(true); }} /></label>
               {draftGeneratedByAi && <p id="session-request-ai-note" className="text-xs text-muted-foreground">{t('components.sessionRequest.draftAiNotice')}</p>}
-              <section className="space-y-2" aria-label={t('components.sessionRequest.reviewTopics')}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-expanded={topicsOpen}
-                  aria-controls="session-request-review-topics"
-                  className="w-full justify-between whitespace-normal text-left"
-                  onClick={() => setTopicsOpen(open => !open)}
-                >
-                  <span>{t('components.sessionRequest.reviewTopics')} · {selectedTopics.length}</span>
-                  <ChevronDown aria-hidden="true" className={`transition-transform duration-200 ${topicsOpen ? 'rotate-180' : ''}`} />
-                </Button>
-                {topicsOpen && <div id="session-request-review-topics" className="flex flex-wrap gap-2 pt-1">
-                  {topicOptions.map(skill => <Button key={skill} type="button" size="sm" variant={selectedTopics.includes(skill) ? 'default' : 'outline'} aria-pressed={selectedTopics.includes(skill)} onClick={() => toggleTopic(skill)}>{skill}</Button>)}
-                  {topicOptions.length === 0 && <p className="text-muted-foreground">{t('components.sessionRequest.step1NoSkills', { name: mentor.name.split(' ')[0] })}</p>}
-                </div>}
-              </section>
-              <section className="space-y-1" aria-label={t('components.sessionRequest.reviewWhen')}>
-                <p className="block text-sm font-semibold">{t('components.sessionRequest.reviewWhen')}</p>
-                <div className="flex items-center gap-2">
-                  <p className="input flex min-h-10 flex-1 items-center">{scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime')}</p>
-                  <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setStep(3)}>{t(scheduledAt ? 'conversations.reschedule' : 'components.sessionRequest.pickTime')}</Button>
-                </div>
-              </section>
-              <section className="space-y-3 pt-3" aria-label={copy.intent}>
-                <p className="font-medium">{copy.intent}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[{ value: 'one_off', label: copy.oneOff }, { value: 'ongoing', label: copy.ongoing }].map(option => <Button key={option.value} type="button" variant={intent === option.value ? 'default' : 'outline'} aria-pressed={intent === option.value} disabled={submitting || !!submittedPayload.current} className="h-auto min-h-11 justify-center whitespace-normal text-center" onClick={() => setIntent(option.value)}>{option.label}</Button>)}
-                </div>
-              </section>
-              <p className="text-xs text-muted-foreground">{t('components.sessionRequest.reviewNotice')}</p>
+              <div className="divide-y border-y border-[var(--border-subtle)] text-sm">
+                {[
+                  ...(selectedTopics.length ? [{ label: t('components.sessionRequest.reviewTopics'), value: selectedTopics.join(', '), step: 1 }] : []),
+                  { label: t('components.sessionRequest.reviewWhen'), value: scheduledAt ? formatDayTime(scheduledAt, lang) : t('components.sessionRequest.reviewNoTime'), step: 3 },
+                  { label: t('components.sessionRequest.reviewSupport'), value: intent === 'ongoing' ? copy.ongoing : copy.oneOff, step: 2 },
+                ].map(item => <div key={item.step} className="flex min-h-11 items-center gap-3 py-2">
+                  <span className="w-20 shrink-0 text-muted-foreground">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate" title={item.value}>{item.value}</span>
+                  <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setStep(item.step)} aria-label={`${t('components.sessionRequest.change')} ${item.label.toLowerCase()}`}>{t('components.sessionRequest.change')}</Button>
+                </div>)}
+              </div>
             </div>
           )}
 

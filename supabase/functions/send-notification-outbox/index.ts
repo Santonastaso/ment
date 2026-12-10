@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     if (row.topic !== 'reflection_reminder' && row.topic !== 'group_join_request_received') {
       const sessionId = Number(payload.session_id);
       const { data } = await sb.from('sessions')
-        .select('mentor_id, mentee_id, status, scheduled_at, route_token').eq('id', sessionId).maybeSingle();
+        .select('mentor_id, mentee_id, status, scheduled_at, proposed_time_at, proposed_time_by, route_token').eq('id', sessionId).maybeSingle();
       session = data;
     }
     let message = null;

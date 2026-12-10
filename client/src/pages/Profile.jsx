@@ -35,8 +35,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 function safeLinkedInHref(value) {
   try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && /(^|\.)linkedin\.com$/i.test(url.hostname) ? url.href : null;
+    const link = (value || '').trim();
+    const url = new URL(/^(?:[\w-]+\.)*linkedin\.com\//i.test(link) ? `https://${link}` : link);
+    return url.protocol === 'https:' && !url.username && !url.password && /(^|\.)linkedin\.com$/i.test(url.hostname) ? url.href : null;
   } catch {
     return null;
   }
@@ -524,6 +525,7 @@ export default function Profile() {
   }
 
   const linkedinHref = safeLinkedInHref(profile?.linkedin_url);
+  const linkedinDisplay = linkedinHref ? linkedinHref.replace(/^https:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : '';
   const headlineSummary = conciseHeadline(profile || {});
 
   const pageTitle = isOwnProfile ? t('nav.myProfile') : t('profile.pageTitle');
@@ -631,11 +633,12 @@ export default function Profile() {
               )}
             </div>
           </div>
-          {!editing && (profile.bio || headlineSummary || linkedinHref) && (
+          {!editing && (profile.bio || headlineSummary || linkedinHref || isOwnProfile) && (
             <section className="profile-about" aria-label={t('profile.about.title')}>
               <div className="profile-about-heading">
                 <h3>{t('profile.about.title')}</h3>
-                {linkedinHref && <a href={linkedinHref} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">LinkedIn</a>}
+                {linkedinHref ? <div className="profile-linkedin"><span>{t('profile.fields.linkedin')}</span><a href={linkedinHref} target="_blank" rel="noreferrer">{linkedinDisplay}</a></div>
+                  : isOwnProfile ? <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>{t('profile.linkedin.add')}</Button> : null}
               </div>
               {(profile.bio || headlineSummary) && <p>{profile.bio || headlineSummary}</p>}
             </section>

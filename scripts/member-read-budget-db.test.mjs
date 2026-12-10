@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 const migration = await readFile(new URL('../supabase/migrations/20261207100000_member_read_budget.sql', import.meta.url), 'utf8');
+const unavailableMigration = await readFile(new URL('../supabase/migrations/20261208210837_peer_profile_unavailable.sql', import.meta.url), 'utf8');
 const viewer = '10000000-0000-0000-0000-000000000001';
 const peer = '10000000-0000-0000-0000-000000000002';
 
@@ -31,12 +32,17 @@ test('directory pages and unrelated profile reads share a bounded daily disclosu
         p_program text default null, p_cohort_year integer default null, p_location text default null,
         p_working_language text default null, p_query text default null, p_sort text default 'relevance'
       ) returns jsonb language sql as $$ select '{}'::jsonb $$;
-      create function peer_profile(p_user_id uuid) returns jsonb language sql as
-        $$ select jsonb_build_object('id', p_user_id) $$;
+      create function peer_profile(p_user_id uuid) returns jsonb language plpgsql as $$
+        begin
+          if p_user_id = '10000000-0000-0000-0000-000000000003' then raise exception 'not_found'; end if;
+          return jsonb_build_object('id', p_user_id);
+        end;
+      $$;
       create function peer_linkedin(p_user_id uuid) returns jsonb language sql as
         $$ select jsonb_build_object('linkedin_url', 'https://linkedin.com/in/example') $$;
     `);
     await db.exec(migration);
+    await db.exec(unavailableMigration);
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [viewer]);
     for (let i = 0; i < 5; i++) {
       assert.equal((await db.query('select directory_browse(100) value')).rows[0].value.limit, 100);
@@ -54,5 +60,9 @@ test('directory pages and unrelated profile reads share a bounded daily disclosu
     assert.equal((await db.query("select has_function_privilege('authenticated','peer_profile_unthrottled(uuid)','EXECUTE') value")).rows[0].value, false);
     assert.equal((await db.query("select has_function_privilege('authenticated','consume_member_read_budget(integer)','EXECUTE') value")).rows[0].value, false);
     assert.equal((await db.query("select has_function_privilege('authenticated','peer_linkedin(uuid)','EXECUTE') value")).rows[0].value, false);
+    await db.exec('delete from directory_access_events');
+    const unavailablePeer = '10000000-0000-0000-0000-000000000003';
+    assert.equal((await db.query('select peer_profile($1) value', [unavailablePeer])).rows[0].value, null);
+    assert.equal((await db.query('select sum(requested_rows)::int used from directory_access_events')).rows[0].used, 1);
   } finally { await db.close(); }
 });

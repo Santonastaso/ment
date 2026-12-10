@@ -213,6 +213,7 @@ export function AuthProvider({ children }) {
         refreshPendingAcceptances,
         unreadCounts,
         refreshUnreadCounts,
+        refreshGroupRequests,
       }}
     >
       {children}

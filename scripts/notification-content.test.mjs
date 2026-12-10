@@ -62,6 +62,19 @@ test('request outcomes and time changes are delivered only while current', () =>
   assert.match(messageFor('session_meeting_rescheduled', payload, 'https://ment-labs.com').text, /15:30 CET/);
 });
 
+test('time proposals notify only the other person and expire after a decision', () => {
+  const payload = { session_id: 42, actor_id: mentor, proposed_time_at: '2026-11-12T14:30:00Z' };
+  const proposed = { ...session, status: 'scheduled', proposed_time_at: payload.proposed_time_at,
+    proposed_time_by: mentor };
+  assert.equal(isDeliverable(row('session_meeting_time_proposed', mentee, payload), proposed, now), true);
+  assert.equal(isDeliverable(row('session_meeting_time_proposed', mentor, payload), proposed, now), false);
+  assert.equal(isDeliverable(row('session_meeting_time_proposed', mentee, payload), { ...proposed, proposed_time_at: null }, now), false);
+  assert.match(messageFor('session_meeting_time_proposed', payload, 'https://ment-labs.com').text, /Confirm or decline/);
+  const declined = { session_id: 42, actor_id: mentee };
+  assert.equal(isDeliverable(row('session_meeting_time_declined', mentor, declined), { ...proposed, proposed_time_at: null }, now), true);
+  assert.equal(isDeliverable(row('session_meeting_time_declined', mentor, declined), proposed, now), false);
+});
+
 test('reminder is discarded after rescheduling or cancellation', () => {
   const payload = { session_id: 42, scheduled_at: '2026-09-30T10:00:00Z' };
   const reminder = row('meeting_reminder', mentor, payload);

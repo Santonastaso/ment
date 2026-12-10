@@ -4,7 +4,7 @@
   "groups.reason": "Pourquoi souhaitez-vous rejoindre ce groupe ?",
   "groups.sendRequest": "Envoyer la demande",
   "groups.withdraw": "Retirer la demande",
-  "groups.requests": "Demandes ({count})",
+  "groups.requests": "Examiner les demandes ({count})",
   "groups.reviewDescription": "Acceptez ou refusez les demandes pour rejoindre votre groupe.",
   "groups.noRequests": "Aucune demande en attente.",
   "groups.approve": "Accepter",

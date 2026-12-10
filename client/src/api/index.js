@@ -1296,7 +1296,13 @@ async function put(url, body = {}) {
   if (/^\/sessions\/\d+$/.test(url)) {
     const id = Number(url.split('/')[2]);
     let session;
-    if (body.status === 'scheduled') {
+    if (body.edit_request) {
+      const { data, error } = await supabase.rpc('edit_pending_session_request', {
+        p_session_id: id, p_title: body.title, p_question: body.pre_session_question,
+      });
+      if (error) throw new ApiError(error.message);
+      session = data;
+    } else if (body.status === 'scheduled') {
       const { data, error } = await supabase.rpc('accept_session', {
         p_session_id: id, p_scheduled_at: body.scheduled_at || null,
       });
@@ -1318,6 +1324,12 @@ async function put(url, body = {}) {
     } else if (body.status === 'cancelled' || body.status === 'declined') {
       const { data, error } = await supabase.rpc('cancel_session', {
         p_session_id: id, p_status: body.status,
+      });
+      if (error) throw new ApiError(error.message);
+      session = data;
+    } else if (body.respond_time !== undefined) {
+      const { data, error } = await supabase.rpc('respond_session_time', {
+        p_session_id: id, p_accept: body.respond_time,
       });
       if (error) throw new ApiError(error.message);
       session = data;
@@ -1348,7 +1360,7 @@ async function put(url, body = {}) {
       session = data;
     }
     let calendarSyncWarning = false;
-    const syncCalendar = body.scheduled_at !== undefined
+    const syncCalendar = body.respond_time === true
       || body.status === 'scheduled'
       || (body.status === 'cancelled' && Boolean(session.scheduled_at));
     if (syncCalendar) {

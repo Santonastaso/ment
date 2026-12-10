@@ -213,11 +213,22 @@ function fixtureApi(state, ApiError) {
       if (path.startsWith('/discovery/threads')) return {};
       if (/^\/sessions\/\d+$/.test(path)) {
         const session = state.sessions.find(s => s.id === Number(path.split('/')[2]));
-        if (body.status === 'completed') {
+        if (body.edit_request) {
+          if (session.status !== 'pending' || session.mentee_id !== state.user.id) throw new ApiError('request_not_editable', 400);
+          session.title = body.title;
+          session.pre_session_question = body.pre_session_question;
+        } else if (body.status === 'completed') {
           const completedAt = new Date().toISOString();
           Object.assign(session, body, { [session.mentor_id === state.user.id ? 'mentor_completed_at' : 'mentee_completed_at']: completedAt });
           session.status = session.mentor_completed_at && session.mentee_completed_at ? 'completed' : 'scheduled';
           delete session.viewer_completed;
+        } else if (body.scheduled_at) {
+          session.proposed_time_at = body.scheduled_at;
+          session.proposed_time_by = state.user.id;
+        } else if (body.respond_time !== undefined) {
+          if (body.respond_time) session.scheduled_at = session.proposed_time_at;
+          session.proposed_time_at = null;
+          session.proposed_time_by = null;
         } else Object.assign(session, body);
         if (body.status === 'cancelled' || body.status === 'declined') {
           const messagePath = `${path}/messages`;
