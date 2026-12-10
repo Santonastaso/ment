@@ -43,6 +43,18 @@ export default function Groups() {
   const reviewVersion = useRef(0);
   const reviewFetch = useRef(false);
   const reviewSave = useRef(false);
+  const reviewDialog = useRef(null);
+  const restoreReviewFocus = useRef(false);
+  useEffect(() => {
+    if (reviewState !== 'ready' || !restoreReviewFocus.current) return;
+    restoreReviewFocus.current = false;
+    const frame = requestAnimationFrame(() => {
+      const dialog = reviewDialog.current;
+      // Do not steal focus if the user moved to another control while waiting.
+      if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reviewState]);
   const listVersion = useRef(0);
   const [groupActionsTarget, setGroupActionsTarget] = useState(null);
   const [manageTarget, setManageTarget] = useState(null);
@@ -183,12 +195,14 @@ export default function Groups() {
   function closeReview() {
     reviewVersion.current += 1;
     reviewFetch.current = false;
+    restoreReviewFocus.current = false;
     setReviewTarget(null);
   }
 
   async function loadRequests(group, retry = false) {
     if (reviewFetch.current) return;
     reviewFetch.current = true;
+    restoreReviewFocus.current = retry;
     const version = ++reviewVersion.current;
     setReviewState(retry ? 'retrying' : 'loading');
     setReviewError('');
@@ -377,7 +391,7 @@ export default function Groups() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!reviewTarget} onOpenChange={open => { if (!open && !saving) closeReview(); }}>
-        <DialogContent mobilePage>
+        <DialogContent ref={reviewDialog} mobilePage>
           <DialogHeader><DialogTitle>{reviewTarget?.name}</DialogTitle><DialogDescription>{t('groups.reviewDescription')}</DialogDescription></DialogHeader>
           {reviewState === 'loading' && <p role="status">{t('common.loading')}</p>}
           {(reviewState === 'error' || reviewState === 'retrying') && <div className="grid justify-items-start gap-2">
