@@ -53,11 +53,11 @@ export default function AppLayout() {
         <aside id="app-sidebar" ref={sidebar} role={phone ? 'dialog' : undefined} aria-modal={drawerOpen ? true : undefined} aria-label={phone ? t('nav.navigation') : undefined}
           inert={phone && !drawerOpen ? '' : undefined} aria-hidden={phone && !drawerOpen ? true : undefined}
           className={cn('app-sidebar flex h-full shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] max-[700px]:fixed max-[700px]:inset-y-0 max-[700px]:left-0 max-[700px]:z-50',
-            sidebarCollapsed ? 'is-collapsed' : 'max-[700px]:shadow-[var(--shadow-overlay)]')}>
+            sidebarCollapsed && 'is-collapsed', 'max-[700px]:shadow-[var(--shadow-overlay)]')}>
           <Sidebar collapsed={sidebarCollapsed} onNavigate={() => { if (phone) closePhone(); }}
             onToggle={() => phone ? closePhone() : setDesktopCollapsed(value => !value)} />
         </aside>
-        {drawerOpen && <button type="button" className="mobile-nav-scrim" tabIndex={-1} aria-label={t('nav.closeNavigation')} onClick={closePhone} />}
+        {phone && <button type="button" className={cn('mobile-nav-scrim', drawerOpen && 'is-open')} tabIndex={-1} aria-hidden={!drawerOpen} aria-label={t('nav.closeNavigation')} onClick={closePhone} />}
         <div inert={drawerOpen ? '' : undefined} className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!hasOwnMobileHeader && <div className="mobile-nav-fallback"><MobileNavigationButton /></div>}
           <main className={cn('app-main min-h-0 flex-1 bg-[var(--background)] px-5 sm:px-8',

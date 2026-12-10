@@ -206,13 +206,31 @@
 .conversation-back:not(:disabled):active, .conversation-header-actions [data-slot="button"]:not(:disabled):active,
 .conversation-peer-link:active { background-color: var(--control-surface); }
 
-.app-sidebar { width: 260px; transition: width var(--motion-panel) var(--motion-round), transform var(--motion-panel) var(--motion-round); }
-.app-sidebar.is-collapsed { width: 68px; }
-.sidebar-brand-label, .sidebar-end-toggle, .sidebar-nav-label, .sidebar-user-label { opacity: 1; transition: opacity 140ms var(--motion-ease); }
+/* Shared palette and quick contact, with a softer drawer settle. */
+.app-sidebar {
+  --nav-travel: 300ms;
+  --nav-label: 150ms;
+  width: 248px;
+  transition: width var(--nav-travel) var(--motion-round);
+}
+.app-sidebar.is-collapsed { width: 72px; }
+.sidebar-brand-label, .sidebar-end-toggle, .sidebar-nav-label, .sidebar-user-label {
+  opacity: 1;
+  transition: opacity var(--nav-label) var(--motion-ease);
+}
 .sidebar-brand-label.is-hidden, .sidebar-end-toggle.is-hidden, .sidebar-nav-label.is-hidden, .sidebar-user-label.is-hidden { opacity: 0; pointer-events: none; }
-.sidebar-nav-link { width: 100%; transition: width var(--motion-panel) var(--motion-round), background-color var(--motion-control) var(--motion-ease); }
-.app-sidebar.is-collapsed .sidebar-nav-link { width: 47px; gap: 0; }
-.mobile-nav-trigger { display: none; }
+.app-sidebar .sidebar-nav-link { width: 100%; min-height: 48px; padding-inline: 14px; }
+.app-sidebar.is-collapsed .sidebar-nav-link { gap: 0; }
+.sidebar-nav-link, .sidebar-control, .sidebar-account button:first-child {
+  scale: 1;
+  transition: background-color var(--motion-control) var(--motion-ease), color var(--motion-control) var(--motion-ease), scale var(--motion-release) var(--motion-round);
+}
+.app-sidebar .sidebar-end-toggle { transition-property: opacity, background-color, color, scale; }
+:is(.sidebar-nav-link, .sidebar-control, .sidebar-account button:first-child):active {
+  scale: .98;
+  transition-duration: 0ms, 0ms, var(--motion-press);
+}
+.app-sidebar .sidebar-nav-link.is-active { font-weight: var(--font-weight-semibold); }
 .mobile-nav-scrim { display: none; }
 .filter-control { height: var(--navigation-row-height); min-height: var(--navigation-row-height); border-radius: var(--control-radius); }
 select.filter-control { background-color: var(--field); }
@@ -338,10 +356,26 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
   .profile-skills-section + .profile-skills-section { margin-top: 0; padding-top: 0; padding-left: 24px; border-top: 0; border-left: 1px solid var(--border-subtle); }
 }
 @media (max-width: 700px) {
-  .app-sidebar { width: 260px; }
-  .app-sidebar.is-collapsed { width: 260px; transform: translateX(-100%); }
-  .app-sidebar:not(.is-collapsed) { transform: translateX(0); }
-  .mobile-nav-scrim { position: fixed; inset: 0; z-index: 40; display: block; border: 0; background: rgba(18, 16, 48, .24); }
+  .app-sidebar, .app-sidebar.is-collapsed { width: min(82vw, 280px); }
+  .app-sidebar {
+    --nav-exit: 230ms;
+    border-radius: 0 var(--dialog-radius) var(--dialog-radius) 0;
+    transform: translateX(0);
+    transition: transform var(--nav-travel) var(--motion-round), visibility 0s;
+  }
+  .app-sidebar.is-collapsed {
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(-100%);
+    transition: transform var(--nav-exit) var(--motion-ease), visibility 0s var(--nav-exit);
+  }
+  .app-sidebar.is-collapsed .sidebar-nav-link { gap: var(--space-3); }
+  .mobile-nav-scrim {
+    position: fixed; inset: 0; z-index: 40; display: block; border: 0;
+    background: rgba(30, 27, 58, .22); opacity: 0; pointer-events: none;
+    transition: opacity var(--motion-content) var(--motion-ease);
+  }
+  .mobile-nav-scrim.is-open { opacity: 1; pointer-events: auto; }
   .discovery-page-title { padding-left: 68px; }
   .page-frame-body { padding: 20px 16px; }
   .page-frame-list .person-row { padding-inline: 16px; }
@@ -1224,31 +1258,16 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 
 /* ---- Visual pass: hierarchy and brand accents (colours only) ---- */
 
-/* 2. The app sidebar is Ink, like the dark logo card in the deck. Its colour
-   variables are redefined here, so everything inside follows. */
+/* The rail sits one tint above the workspace. Coral is only an attention cue. */
 .app-sidebar {
-  --sidebar: var(--ink);
-  --sidebar-border: var(--ink);
-  --foreground: #f7f7fb;
-  --sidebar-foreground: #d9d7ec;
-  --muted-foreground: #aaa7c6;
-  --sidebar-accent: rgba(255, 255, 255, .09);
-  --control-surface: rgba(255, 255, 255, .09);
-  --control-surface-hover: rgba(255, 255, 255, .15);
-  --field: rgba(255, 255, 255, .06);
-  --accent: rgba(255, 255, 255, .12);
-  --border: rgba(255, 255, 255, .16);
-  --sidebar-ring: rgba(255, 255, 255, .35);
-  /* unread badges in the sidebar are the coral spark */
-  --primary: var(--coral);
-  --primary-foreground: var(--ink);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-accent: var(--control-surface);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--ring);
   color: var(--foreground);
 }
-/* A coral marker on the page you are on. */
-.app-sidebar .sidebar-nav-link.is-active::before {
-  content: ""; position: absolute; left: 4px; top: 50%; width: 3px; height: 18px; border-radius: 3px;
-  background: var(--coral); transform: translateY(-50%);
-}
+.sidebar-count { background: var(--status-attention-bg); color: var(--status-attention-fg); }
 
 /* 3. The send arrow turns coral once there is something to send. */
 .send-spark:disabled { background: var(--control-surface); color: var(--muted-foreground); opacity: 1; }
@@ -1456,7 +1475,6 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 .group-roster-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .app-viewport { height: 100dvh; min-height: 0; }
-  .app-sidebar.is-collapsed { visibility: hidden; }
   .app-main { overscroll-behavior-y: contain; }
   .workspace-standard { padding-inline: 16px; }
   .page-title-row { min-height: 56px; padding-left: 0; }
@@ -1755,3 +1773,8 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
   .confirmation-actions .confirmation-cancel[data-slot="button"] { width: 100%; min-height: 44px; }
 }
 .app-confirmation > [data-slot="dialog-description"] { margin-top: -6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar, .app-sidebar.is-collapsed { --nav-travel: 0ms; --nav-label: 0ms; --nav-exit: 0ms; transition: none; }
+  .app-sidebar :is(.sidebar-nav-link, .sidebar-control, .sidebar-account button:first-child) { scale: 1; transition: none; }
+}
