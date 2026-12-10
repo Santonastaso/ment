@@ -195,6 +195,7 @@ function MatchCard({ match, index, selected, onSelect, copy, style, profileHref,
 export default function DiscoveryFlow() {
   const phone = usePhoneLayout();
   const [mobilePanel, setMobilePanel] = useState(null);
+  const [examplesOpen, setExamplesOpen] = useState(false);
   const historyTrigger = useRef(null);
   const connectionsTrigger = useRef(null);
   const { user } = useAuth();
@@ -691,10 +692,12 @@ export default function DiscoveryFlow() {
           {firstName && <p className="discovery-home-salutation">{copy.greeting.replace('{name}', firstName)}</p>}
           <h1 className="discovery-greeting-scene">{copy.searchHeading}</h1>
           {composer({ home: true })}
-          <details className="discovery-example-picker">
-            <summary>{copy.exampleLabel}<ChevronRight aria-hidden="true" /></summary>
-            <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => findMatches(example)}>{example}</button>)}</div>
-          </details>
+          <div className="discovery-example-picker">
+            <button type="button" className="discovery-example-trigger" aria-expanded={examplesOpen} aria-controls="discovery-example-options" onClick={() => setExamplesOpen(open => !open)}>{copy.exampleLabel}<ChevronRight aria-hidden="true" /></button>
+            <div id="discovery-example-options" className="discovery-example-panel" data-open={examplesOpen} aria-hidden={!examplesOpen} inert={!examplesOpen}>
+              <div className="discovery-examples">{copy.examples.map(example => <button type="button" key={example} className="discovery-suggestion" onClick={() => { setExamplesOpen(false); findMatches(example); }}>{example}</button>)}</div>
+            </div>
+          </div>
         </div>
         <div className="discovery-home-row">
         {(!historyReady || !connectionsReady) ? (

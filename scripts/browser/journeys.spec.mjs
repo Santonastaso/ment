@@ -483,7 +483,7 @@ test('Home leads with search and opens examples only on demand @responsive', asy
   const composer = page.getByRole('textbox', { name: 'Describe who could help' });
   const send = page.getByRole('button', { name: 'Send message', exact: true });
   const examples = page.locator('.discovery-example-picker');
-  const summary = examples.locator('summary');
+  const summary = examples.getByRole('button', { name: 'Try an example' });
   const example = page.getByRole('button', { name: 'Someone to help me prepare for consulting interviews' });
   await expect(title).toBeVisible();
   await expect(composer).toBeInViewport();
@@ -510,6 +510,7 @@ test('Home leads with search and opens examples only on demand @responsive', asy
   await expect(send).toBeEnabled();
   await summary.click();
   await expect(example).toBeVisible();
+  if (phone) await page.screenshot({ path: test.info().outputPath('home-examples-phone.png'), animations: 'disabled' });
   await expect(composer).toHaveValue('finance');
   await summary.click();
   await expect(example).toBeHidden();
@@ -776,7 +777,7 @@ test('Group management keeps long names and both admin actions reachable @respon
     window.fixture.groupProfiles['another-peer'].name = 'Alexandria Longname Montgomery';
     window.fixture.groupMembers[1].find(member => member.user_id === 'another-peer').role = 'admin';
   });
-  await page.locator('.conversation-header').getByRole('button', { name: 'Group info' }).click();
+  await page.getByRole('button', { name: 'Group info' }).click();
   await page.getByRole('button', { name: 'Manage members', exact: true }).click();
   const manager = page.getByRole('dialog', { name: /Manage members/ });
   const groupBack = phone ? await checkPhoneDetail(page, manager) : manager.getByRole('button', { name: 'Close', exact: true });
@@ -1281,7 +1282,7 @@ test('a proposed time is checked again before sending a request', async ({ page 
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog.getByText('1 / 4')).toBeVisible();
   await expect(dialog.getByText('Peer Mentor', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('To', { exact: true }).locator('..')).toContainText('Financial Analyst');
+  await expect(dialog.getByRole('button', { name: 'Financial Analyst' })).toBeVisible();
   await expect(dialog.getByText('Availability and request limits are checked again when you send.')).toHaveCount(0);
   await expect(dialog.getByText(/Pick one or more topics from .*strengths/)).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Skip' }).click();
@@ -1301,8 +1302,16 @@ test('a proposed time is checked again before sending a request', async ({ page 
   expect(await timeField.evaluate(element => getComputedStyle(element).borderRadius)).toBe('10px');
   expect((await timeField.boundingBox()).width).toBeLessThan(200);
   await dialog.getByRole('button', { name: 'Review request' }).click();
-  await expect(dialog.getByText('Review your request')).toBeVisible();
+  await expect(dialog.getByText('Review your request')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Ongoing support' })).toHaveCount(0);
+  await expect(dialog.getByText('Nothing is sent until you confirm below.')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^Edit / })).toHaveCount(2);
   await expect(dialog.getByText('Drafted with AI. Review and edit it before sending.')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.screenshot({ path: test.info().outputPath('request-review-phone.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await expect(dialog.getByRole('button', { name: 'Confirm and send' })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
   const now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(new Date(now + 40 * 60 * 1000));
   await dialog.getByRole('button', { name: 'Confirm and send' }).click();
@@ -1326,7 +1335,7 @@ test('the Italian request flow uses clear meeting language and discloses its AI 
   await dialog.getByRole('button', { name: 'Avanti' }).click();
   await dialog.getByRole('button', { name: 'Controlla la richiesta' }).click();
   await expect(dialog.getByText('Bozza generata con l’IA. Rileggila e modificala prima dell’invio.')).toBeVisible();
-  await expect(dialog.getByText('La richiesta verrà inviata solo dopo la conferma.')).toBeVisible();
+  await expect(dialog.getByText('La richiesta verrà inviata solo dopo la conferma.')).toHaveCount(0);
 });
 
 test('Quick reflection opens a card without shifting the profile and preserves drafts', async ({ page }) => {
@@ -1753,7 +1762,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect(page.getByText('Please help me with financial modelling.', { exact: true })).toBeVisible();
   await expect(page.locator('.conversation-header')).not.toContainText('Financial modelling');
   await page.getByRole('button', { name: 'Request overview' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Financial modelling');
+  await expect(page.getByRole('dialog')).toContainText('Peer Mentor');
+  await expect(page.getByRole('dialog')).not.toContainText('Request title');
   await page.screenshot({ path: test.info().outputPath('request-overview.png'), animations: 'disabled' });
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Meeting actions' }).click();

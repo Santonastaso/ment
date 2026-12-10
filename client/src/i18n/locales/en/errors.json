@@ -15,7 +15,7 @@
   "errors.monthly_capacity_reached": "This person has reached their limit for this month.",
   "errors.recipient_pending_limit": "This person already has several requests waiting. Try again in a few days.",
   "errors.pair_cooldown": "You contacted this person recently. Give it a few days before asking again.",
-  "errors.active_session_exists": "You already have an open conversation with this person.",
+  "errors.active_session_exists": "You already have a request or meeting in progress with this person.",
   "errors.request_pending": "Your request is already waiting for an answer.",
   "errors.request_expired": "This request has expired. You can send a new one.",
   "errors.invalid_schedule": "Choose a date and time in the future.",

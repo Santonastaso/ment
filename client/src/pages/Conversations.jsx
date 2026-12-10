@@ -980,27 +980,23 @@ export default function Conversations() {
             <DialogTitle>{t('conversations.requestDetails')}</DialogTitle>
           </DialogHeader>
           <div className="conversation-overview-body">
-            <div className="conversation-overview-fact">
-              <p className="label-meta">{t('components.sessionRequest.requestTitle')}</p>
-              <p className="text-sm">{lifecycleSession?.title || '—'}</p>
-            </div>
             <div className="conversation-overview-fact conversation-overview-person">
-              <p className="label-meta">{t('conversations.person')}</p>
+              <p className="conversation-overview-label">{t('conversations.person')}</p>
               <div>
                 <strong>{person?.name}</strong>
                 <ButtonLink variant="outline" size="sm" to={`/profile/${person?.id}`}><UserRound aria-hidden="true" />{t('conversations.profile')}</ButtonLink>
               </div>
             </div>
+            {!!lifecycleSession?.topics?.length && <div className="conversation-overview-fact">
+              <p className="conversation-overview-label">{t('components.sessionRequest.reviewTopics')}</p>
+              <div className="conversation-overview-pills">{lifecycleSession.topics.map(topic => <span key={topic}>{topic}</span>)}</div>
+            </div>}
             <div className="conversation-overview-fact">
-              <p className="label-meta">{t('components.sessionRequest.reviewTopics')}</p>
-              {lifecycleSession?.topics?.length ? <div className="conversation-overview-pills">{lifecycleSession.topics.map(topic => <span key={topic}>{topic}</span>)}</div> : <p className="text-sm text-muted-foreground">—</p>}
-            </div>
-            <div className="conversation-overview-fact">
-              <p className="label-meta">{t('components.sessionRequest.reviewWhen')}</p>
+              <p className="conversation-overview-label">{t('components.sessionRequest.reviewWhen')}</p>
               <p className="text-sm">{lifecycleSession?.scheduled_at ? formatDayTime(lifecycleSession.scheduled_at, lang) : t('components.sessionRequest.reviewNoTime')}</p>
             </div>
             <div className="conversation-overview-fact">
-              <p className="label-meta">{t('conversations.statusLabel')}</p>
+              <p className="conversation-overview-label">{t('conversations.statusLabel')}</p>
               <p className="text-sm">{stateLabel(lifecycleSession, rowState(lifecycleSession), t, lang)}</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
