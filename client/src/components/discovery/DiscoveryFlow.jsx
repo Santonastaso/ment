@@ -658,22 +658,36 @@ export default function DiscoveryFlow() {
     return out;
   }, [turns]);
   const historyContent = (
-                  <div className="discovery-history-list" aria-label={copy.recentSearches}>{history.map(item => {
-                    const title = [...(item.turns || [])].reverse().find(turn => turn?.role === 'user')?.content || requestText(item.title);
-                    const date = item.created_at ? new Date(item.created_at) : null;
-                    const dateLabel = date && !Number.isNaN(date.getTime()) ? formatDay(date, lang) : '';
-                    return <div className="discovery-history-row" key={item.id}>
-                      <button type="button" className="discovery-history-open" disabled={reopening || deleting} onClick={() => { setMobilePanel(null); resumeSearch(item.id); }} aria-label={`${copy.resume}: ${title}`} title={title}>
-                        <span className="discovery-history-date">{dateLabel}</span><span className="discovery-history-title">{title}</span><span>{item.archived ? copy.archivedSearch : copy.activeSearch}</span><span className="discovery-history-arrow"><ArrowUpRight aria-hidden="true" /></span>
-                      </button>
-                      <button type="button" className="discovery-history-delete" disabled={reopening || deleting} aria-label={`${copy.deleteSearch}: ${title}`} title={copy.deleteSearch} onClick={() => { setHistoryError(''); setDeleteTargetId(item.id); }}><Trash2 aria-hidden="true" /></button>
-                    </div>;
-                  })}
-                  {historyLoadError && <p role="alert">{copy.historyLoadError}</p>}
-                  {(historyCursor || historyLoadError) && <Button variant="ghost" disabled={historyLoading} onClick={() => refreshHistory(Boolean(historyCursor))}>
-                    {historyLoading ? t('common.loading') : historyLoadError ? copy.retryHistory : copy.loadMore}
-                  </Button>}
-                  </div>
+    <div className="discovery-history-list" aria-label={copy.recentSearches}>
+      {history.map(item => {
+        const title = [...(item.turns || [])].reverse().find(turn => turn?.role === 'user')?.content || requestText(item.title);
+        const date = item.created_at ? new Date(item.created_at) : null;
+        const dateLabel = date && !Number.isNaN(date.getTime()) ? formatDay(date, lang) : '';
+        return (
+          <div className="discovery-history-row" key={item.id}>
+            <button type="button" className="discovery-history-open" disabled={reopening || deleting}
+              onClick={() => { setMobilePanel(null); resumeSearch(item.id); }} aria-label={`${copy.resume}: ${title}`} title={title}>
+              <Clock3 className="discovery-history-row-icon" aria-hidden="true" />
+              <span className="discovery-history-copy">
+                <span className="discovery-history-title">{title}</span>
+                <span className="discovery-history-meta">
+                  {dateLabel && <><time dateTime={item.created_at}>{dateLabel}</time><span aria-hidden="true">·</span></>}
+                  <span>{item.archived ? copy.archivedSearch : copy.activeSearch}</span>
+                </span>
+              </span>
+            </button>
+            <Button type="button" variant="ghost" size="icon-lg" className="discovery-history-delete" disabled={reopening || deleting}
+              aria-label={`${copy.deleteSearch}: ${title}`} title={copy.deleteSearch}
+              onClick={() => { setHistoryError(''); setDeleteTargetId(item.id); }}><Trash2 aria-hidden="true" /></Button>
+          </div>
+        );
+      })}
+      {historyLoadError && <p className="discovery-history-notice" role="alert">{copy.historyLoadError}</p>}
+      {(historyCursor || historyLoadError) && <Button className="discovery-history-more" variant="ghost"
+        disabled={historyLoading} onClick={() => refreshHistory(Boolean(historyCursor))}>
+        {historyLoading ? t('common.loading') : historyLoadError ? copy.retryHistory : copy.loadMore}
+      </Button>}
+    </div>
   );
   const connectionsContent = (
               <div className="discovery-connections">

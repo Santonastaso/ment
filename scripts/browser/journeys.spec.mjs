@@ -728,7 +728,11 @@ test('Explorer filters open at full phone width and preserve the selection on Ba
   await expect(page.locator('.directory-results .person-row-name').first()).toBeVisible();
   if (!phone) {
     await page.getByRole('button', { name: 'More filters' }).click();
-    await expect(page.getByRole('combobox', { name: 'Who' })).toBeVisible();
+    const who = page.getByRole('combobox', { name: 'Who' });
+    await who.click();
+    await expect(page.getByRole('listbox').getByRole('option', { name: 'Alumni', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(who).toBeFocused();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return;
   }
@@ -736,8 +740,12 @@ test('Explorer filters open at full phone width and preserve the selection on Ba
   await trigger.click();
   const explorerFilters = page.getByRole('dialog', { name: 'More filters' });
   const explorerBack = await checkPhoneDetail(page, explorerFilters);
-  await explorerFilters.locator('summary').getByText('Who', { exact: true }).click();
+  const who = explorerFilters.locator('summary').filter({ hasText: /^Who/ });
+  await expect.poll(async () => (await who.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await who.click();
   await explorerFilters.getByRole('radio', { name: 'Alumni', exact: true }).check();
+  await expect(who).toContainText('Alumni');
+  await expect(explorerFilters.locator('label').filter({ hasText: /^Alumni$/ }).locator('.phone-directory-indicator')).toBeVisible();
   await expect(page).not.toHaveURL(/persona=alumnus/);
   await explorerFilters.locator('summary').getByText('Languages', { exact: true }).click();
   await explorerFilters.getByRole('checkbox', { name: 'French' }).check();
@@ -1863,7 +1871,8 @@ test('groups, unread badges and mobile back navigation', async ({ page }) => {
   await expect(manager).toBeHidden();
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL(/\/conversations$/);
+  await expect(page.locator('.conversation-composer')).toHaveCount(0);
   const group = page.getByRole('button', { name: /Test Group/ });
   await expect(group.getByLabel('2 unread messages')).toBeVisible();
   await group.click();

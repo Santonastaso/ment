@@ -9,9 +9,9 @@ export function Dropdown({ value, onChange, children, disabled, id, 'aria-label'
   return <DirectoryFilter id={id} label={label} placeholder={options[0]?.label} value={String(value ?? '')} disabled={disabled} options={options} onChange={next => onChange({ target: { value: next } })} />;
 }
 
-export default function DirectoryFilter({ label, placeholder = label, value, onChange, options, renderValue, multiple = false, disabled = false, id }) {
+export default function DirectoryFilter({ label, placeholder = label, value, onChange, options, renderValue, multiple = false, disabled = false, id, appearance = 'outline' }) {
   return <Select.Root multiple={multiple} value={value} onValueChange={onChange} items={options} disabled={disabled}>
-    <Select.Trigger className={buttonVariants({ variant: 'outline', className: 'filter-control directory-filter w-full min-w-0 justify-between px-3 font-normal' })} aria-label={label} id={id}>
+    <Select.Trigger data-slot="button" data-appearance={appearance} className={buttonVariants({ variant: appearance === 'quiet' ? 'ghost' : 'outline', className: 'filter-control directory-filter w-full min-w-0 justify-between px-3 font-normal' })} aria-label={label} id={id}>
       <Select.Value className="min-w-0 truncate" placeholder={placeholder}>
         {selected => {
           // With nothing chosen the chip names what it filters ("Programme"),
@@ -25,7 +25,7 @@ export default function DirectoryFilter({ label, placeholder = label, value, onC
     </Select.Trigger>
     <Select.Portal>
       <Select.Positioner className="directory-filter-positioner" alignItemWithTrigger={false} sideOffset={6}>
-        <Select.Popup className="directory-filter-popup">
+        <Select.Popup className="directory-filter-popup" data-appearance={appearance}>
           <Select.List>
             {options.map(option => <Select.Item key={option.value} value={option.value} className="directory-filter-option">
               <Select.ItemText>{option.label}</Select.ItemText>

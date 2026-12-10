@@ -2,14 +2,14 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import DirectoryFilter from '../components/DirectoryFilter.jsx';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { MobileDetail } from '../components/MobileDetail.jsx';
 import { usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { PageShell } from '../components/PageShell.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageSizeFrom, serverPageCap } from '../lib/directory.mjs';
 import PageHeader from '../components/PageHeader.jsx';
 import { Surface, SurfaceBody } from '../components/Surface.jsx';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { Button, ButtonLink, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,12 +26,15 @@ function PhoneDirectoryFilter({ label, value, onChange, options, renderValue, mu
   const selected = multiple ? (value.length ? renderValue?.(value) : '') : options.find(option => option.value === value)?.label;
   return (
     <details className="phone-directory-options">
-      <summary><span><span>{label}</span>{selected && <small>{selected}</small>}</span><ChevronDown aria-hidden="true" /></summary>
+      <summary data-slot="button" className={buttonVariants({ variant: 'ghost', size: 'lg', className: 'phone-directory-trigger' })}>
+        <span>{label}</span>{selected && <small>{selected}</small>}<ChevronDown aria-hidden="true" />
+      </summary>
       <fieldset disabled={disabled}>
         <legend className="sr-only">{label}</legend>
         {options.map(option => {
           const checked = multiple ? value.includes(option.value) : option.value === value;
-          return <label key={option.value}>
+          return <label key={option.value} className="directory-filter-option">
+            <span>{option.label}</span>
             <input type={multiple ? 'checkbox' : 'radio'} name={name} checked={checked} onChange={event => {
               if (multiple) onChange(checked ? value.filter(item => item !== option.value) : [...value, option.value]);
               else {
@@ -39,12 +42,16 @@ function PhoneDirectoryFilter({ label, value, onChange, options, renderValue, mu
                 if (event.target.checked) onChange(option.value);
               }
             }} />
-            {option.label}
+            <Check className="phone-directory-indicator" aria-hidden="true" />
           </label>;
         })}
       </fieldset>
     </details>
   );
+}
+
+function ExplorerDirectoryFilter(props) {
+  return <DirectoryFilter {...props} appearance="quiet" />;
 }
 
 export default function Explorer() {
@@ -171,7 +178,7 @@ export default function Explorer() {
   const hasActiveFilters = Boolean(query || persona || program || cohort || location || language.length || sort !== 'relevance');
   const advancedFilterCount = [program, cohort, language.length, sort !== 'relevance'].filter(Boolean).length;
 
-  const FilterField = phone ? PhoneDirectoryFilter : DirectoryFilter;
+  const FilterField = phone ? PhoneDirectoryFilter : ExplorerDirectoryFilter;
   const appliedFields = { persona, location, program, cohort, sort, size: String(pageSize) };
   const fieldValue = (key, fallback = '') => phone && draftFilters ? draftFilters.get(key) || fallback : appliedFields[key] || fallback;
   const fieldLanguages = phone && draftFilters ? draftFilters.getAll('language') : language;
@@ -242,12 +249,12 @@ export default function Explorer() {
                     <Button type="submit" size="sm">{t('explorer.searchButton')}</Button>
                   </form>
                 <div className="directory-filter-primary">
-                  {phone ? <Button ref={filterTrigger} type="button" variant="outline" className="directory-mobile-filters"
+                  {phone ? <Button ref={filterTrigger} type="button" variant="ghost" className="directory-mobile-filters"
                     aria-haspopup="dialog" onClick={() => { setDraftFilters(new URLSearchParams(searchParams)); setShowAdvancedFilters(true); }}>
                     <SlidersHorizontal aria-hidden="true" />{t('explorer.moreFilters')}
                     {mobileFilterCount > 0 && <span className="directory-active-filter-count">{mobileFilterCount}</span>}
                   </Button> : <>{primaryFields}
-                    <Button type="button" size="sm" variant="outline" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls={showAdvancedFilters ? 'directory-advanced-filters' : undefined} onClick={() => setShowAdvancedFilters(current => !current)}>
+                    <Button type="button" size="sm" variant="ghost" className="directory-more-filters" aria-expanded={showAdvancedFilters} aria-controls={showAdvancedFilters ? 'directory-advanced-filters' : undefined} onClick={() => setShowAdvancedFilters(current => !current)}>
                       {t(showAdvancedFilters ? 'explorer.fewerFilters' : 'explorer.moreFilters')}{advancedFilterCount > 0 && <span className="directory-active-filter-count">{advancedFilterCount}</span>}
                     </Button>
                   </>}
