@@ -6,7 +6,7 @@ async function finishMotion(element) {
   });
 }
 
-test('sidebar uses shared surfaces, stable icon placement and a quiet press @responsive', async ({ page }, info) => {
+test('sidebar uses shared surfaces, stable icon placement and a quiet press @responsive', async ({ page }) => {
   await page.goto('/');
   const sidebar = page.locator('#app-sidebar');
   const phone = page.viewportSize().width <= 700;
@@ -16,12 +16,12 @@ test('sidebar uses shared surfaces, stable icon placement and a quiet press @res
   await finishMotion(sidebar);
   const home = sidebar.getByRole('link', { name: 'Home', exact: true });
   await expect(home).toHaveAttribute('aria-current', 'page');
-  expect((await home.boundingBox()).height).toBeGreaterThanOrEqual(48);
+  expect((await home.boundingBox()).height).toBe(phone ? 48 : 40);
   expect(await sidebar.evaluate(node => {
     const style = getComputedStyle(node);
     return style.getPropertyValue('--sidebar').trim() === style.getPropertyValue('--surface').trim();
   })).toBe(true);
-  expect(await sidebar.evaluate(node => getComputedStyle(node).transitionDuration.startsWith('0.3s'))).toBe(true);
+  expect(await sidebar.evaluate(node => getComputedStyle(node).transitionDuration.split(',')[0])).toBe(phone ? '0.3s' : '0.28s');
   if (phone) {
     expect(await sidebar.evaluate(node => getComputedStyle(node).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)');
     await home.focus();

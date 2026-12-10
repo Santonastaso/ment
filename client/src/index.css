@@ -208,18 +208,18 @@
 
 /* Shared palette and quick contact, with a softer drawer settle. */
 .app-sidebar {
-  --nav-travel: 300ms;
+  --nav-travel: var(--motion-panel);
   --nav-label: 150ms;
-  width: 248px;
-  transition: width var(--nav-travel) var(--motion-round);
+  width: 260px;
+  transition: width var(--nav-travel) var(--motion-round), transform var(--nav-travel) var(--motion-round);
 }
-.app-sidebar.is-collapsed { width: 72px; }
+.app-sidebar.is-collapsed { width: 68px; }
 .sidebar-brand-label, .sidebar-end-toggle, .sidebar-nav-label, .sidebar-user-label {
   opacity: 1;
   transition: opacity var(--nav-label) var(--motion-ease);
 }
 .sidebar-brand-label.is-hidden, .sidebar-end-toggle.is-hidden, .sidebar-nav-label.is-hidden, .sidebar-user-label.is-hidden { opacity: 0; pointer-events: none; }
-.app-sidebar .sidebar-nav-link { width: 100%; min-height: 48px; padding-inline: 14px; }
+.app-sidebar .sidebar-nav-link { width: 100%; min-height: var(--navigation-row-height); padding-inline: 12px; }
 .app-sidebar.is-collapsed .sidebar-nav-link { gap: 0; }
 .sidebar-nav-link, .sidebar-control, .sidebar-account button:first-child {
   scale: 1;
@@ -231,7 +231,7 @@
   transition-duration: 0ms, 0ms, var(--motion-press);
 }
 .app-sidebar .sidebar-nav-link.is-active { font-weight: var(--font-weight-semibold); }
-.mobile-nav-scrim { display: none; }
+.mobile-nav-scrim, .mobile-nav-trigger[data-slot="button"] { display: none; }
 .filter-control { height: var(--navigation-row-height); min-height: var(--navigation-row-height); border-radius: var(--control-radius); }
 select.filter-control { background-color: var(--field); }
 [data-slot="button"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -358,6 +358,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
 @media (max-width: 700px) {
   .app-sidebar, .app-sidebar.is-collapsed { width: min(82vw, 280px); }
   .app-sidebar {
+    --nav-travel: 300ms;
     --nav-exit: 230ms;
     border-radius: 0 var(--dialog-radius) var(--dialog-radius) 0;
     transform: translateX(0);
@@ -369,6 +370,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; flex-sh
     transform: translateX(-100%);
     transition: transform var(--nav-exit) var(--motion-ease), visibility 0s var(--nav-exit);
   }
+  .app-sidebar .sidebar-nav-link { min-height: 48px; padding-inline: 14px; }
   .app-sidebar.is-collapsed .sidebar-nav-link { gap: var(--space-3); }
   .mobile-nav-scrim {
     position: fixed; inset: 0; z-index: 40; display: block; border: 0;
