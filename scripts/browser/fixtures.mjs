@@ -225,8 +225,11 @@ function fixtureApi(state, ApiError) {
         } else if (body.scheduled_at) {
           session.proposed_time_at = body.scheduled_at;
           session.proposed_time_by = state.user.id;
+          session.proposal_revision = crypto.randomUUID();
         } else if (body.respond_time !== undefined) {
+          if (!body.proposal_revision || body.proposal_revision !== session.proposal_revision) throw new ApiError('proposal_changed', 409);
           if (body.respond_time) session.scheduled_at = session.proposed_time_at;
+          session.proposal_revision = null;
           session.proposed_time_at = null;
           session.proposed_time_by = null;
         } else Object.assign(session, body);

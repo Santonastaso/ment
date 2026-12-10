@@ -415,8 +415,9 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.getByRole('link', { name: 'Groups', exact: true }).click();
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
-  await expect(step).toContainText('Accepting confirms this time for both of you.');
-  await step.getByRole('button', { name: 'Accept proposed time' }).click();
+  const incoming = page.locator('.conversation-request-card');
+  await expect(incoming).toContainText('Accepting confirms this time for both of you.');
+  await incoming.getByRole('button', { name: 'Accept time' }).click();
   await expect(step).toContainText('Meeting ·');
   await expect(step).toContainText('Meeting ·');
 
@@ -427,7 +428,7 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
   await expect(step).toContainText('Did you meet?');
   await expect(step).toContainText('Did you meet?');
-  await step.getByRole('button', { name: 'Reflect now' }).click();
+  await page.locator('.conversation-request-card').getByRole('button', { name: 'Reflect now' }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('I will follow up.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(step).toHaveCount(0);
@@ -439,7 +440,7 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
   await expect(step).toContainText('Did you meet?');
   await expect(step.getByRole('button', { name: "We didn't meet" })).toHaveCount(0);
-  await step.getByRole('button', { name: 'Reflect now' }).click();
+  await page.locator('.conversation-request-card').getByRole('button', { name: 'Reflect now' }).click();
   await page.getByRole('dialog').getByRole('textbox').fill('Happy to help.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(step).toHaveCount(0);
@@ -818,9 +819,12 @@ test('phone composer stays in the shortened visual viewport and keeps drafts @re
   await page.goto('/groups');
   await expect(page.getByRole('heading', { name: 'Groups', exact: true, level: 2 })).toBeVisible();
   await page.evaluate(() => {
+    const requestTime = Date.now() - 3600000;
+    window.fixture.sessions[0].created_at = new Date(requestTime).toISOString();
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
     window.fixture.messages['/sessions/1/messages'] = Array.from({ length: 20 }, (_, index) => ({
       id: 100 + index, session_id: 1, sender_id: 'peer-1', kind: 'message',
-      body: `Preview line ${index + 1}`, created_at: new Date(Date.UTC(2026, 10, 10, 10, index)).toISOString(),
+      body: `Preview line ${index + 1}`, created_at: new Date(requestTime + (index + 1) * 60000).toISOString(),
     }));
     sessionStorage.setItem('ment.fixture.messages', JSON.stringify(window.fixture.messages));
   });
@@ -1780,7 +1784,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.getByRole('button', { name: /Viewer Student/ }).click();
   const requestCard = page.locator('.conversation-request-card');
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await requestCard.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Status' })).toContainText('Agree on a meeting time');
   await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Set meeting time' }).click();
   const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -1801,7 +1805,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   await expect(page.locator('.conversation-message').getByText('Happy to help.', { exact: true })).toBeVisible();
   await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
-  await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Reflect now' }).click();
+  await requestCard.getByRole('button', { name: 'Reflect now' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('Useful conversation');
   await dialog.getByRole('radio').nth(3).click();
@@ -1818,7 +1822,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await dialog.getByRole('textbox').fill('Updated reflection');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const saves = await page.evaluate(() => window.fixture.calls.filter(c => c.method === 'put' && c.path === '/sessions/3').map(c => c.body));
-  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { respond_time: true }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4 }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
+  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { respond_time: true, proposal_revision: expect.any(String) }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4 }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
 });
 
 test('delayed direct and group sends cannot corrupt another thread', async ({ page }) => {
@@ -2250,8 +2254,7 @@ test('declining a pending request keeps the mentor signed in', async ({ page }) 
   });
 
   await page.goto('/conversations?session=3');
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: /^Decline/ }).click();
+  await page.locator('.conversation-request-card').getByRole('button', { name: 'Decline', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.fixture.sessions.find(session => session.id === 3)?.status)).toBe('declined');
   await expect.poll(() => page.evaluate(() => window.fixture.user?.id)).toBe('viewer');
   await expect(page).not.toHaveURL(/\/login/);
@@ -3210,3 +3213,60 @@ test('the search narrates what it is doing, and the student says why before a me
   expect(await draft.evaluate(element => getComputedStyle(element).borderTopLeftRadius)).toBe('0px');
 });
 
+
+test('a stale time response refreshes without approving a different proposal @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { sessions, peer } = window.fixture;
+    Object.assign(sessions[0], {
+      status: 'scheduled',
+      scheduled_at: new Date(Date.now() + 86400000).toISOString(),
+      proposed_time_at: new Date(Date.now() + 2 * 86400000).toISOString(),
+      proposed_time_by: peer.id,
+      proposal_revision: 'first-proposal',
+    });
+  });
+  await page.goto('/conversations?session=1');
+  const step = page.getByTestId('meeting-next-step');
+  const accept = step.getByRole('button', { name: /Accept.*time/i });
+  await expect(accept).toBeEnabled();
+  const shown = await step.innerText();
+  const time = await page.evaluate(() => {
+    const session = window.fixture.sessions[0];
+    const confirmed = session.scheduled_at;
+    session.proposed_time_at = new Date(Date.now() + 4 * 86400000).toISOString();
+    session.proposal_revision = 'replacement-proposal';
+    return { confirmed, replacement: session.proposed_time_at };
+  });
+  await accept.click();
+  await expect(page.getByRole('alert')).toContainText('The proposed time changed');
+  await expect.poll(() => step.innerText()).not.toBe(shown);
+  expect(await page.evaluate(() => window.fixture.sessions[0].scheduled_at)).toBe(time.confirmed);
+  await accept.click();
+  await expect.poll(() => page.evaluate(() => window.fixture.sessions[0].scheduled_at)).toBe(time.replacement);
+  await expect(accept).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixture.calls.filter(c => c.body?.respond_time === true).map(c => c.body.proposal_revision))).toEqual(['first-proposal', 'replacement-proposal']);
+});
+
+test('a new request keeps its actions while an earlier reflection stays on its own card @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { user, peer } = window.fixture;
+    const old = new Date(Date.now() - 86400000).toISOString();
+    const now = new Date().toISOString();
+    window.fixture.sessions = [
+      { id: 3, status: 'completed', title: 'Earlier meeting', created_at: old, scheduled_at: old,
+        mentor_id: user.id, mentee_id: peer.id, mentor: user, mentee: peer, conversation_archived: false, mentee_completed_at: old },
+      { id: 4, status: 'pending', title: 'New request', created_at: now,
+        mentor_id: user.id, mentee_id: peer.id, mentor: user, mentee: peer, conversation_archived: false,
+        request_expires_at: new Date(Date.now() + 86400000).toISOString() },
+    ];
+  });
+  await page.goto('/conversations?session=4');
+  const earlier = page.locator('.conversation-request-card').filter({ hasText: 'Earlier meeting' });
+  const current = page.locator('.conversation-request-card').filter({ hasText: 'New request' });
+  await expect(earlier.getByRole('button', { name: 'Reflect now' })).toBeVisible();
+  await expect(current.getByRole('button', { name: 'Decline', exact: true })).toBeVisible();
+  await expect(page.getByTestId('meeting-next-step').getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
+  await current.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.fixture.sessions[1].status)).toBe('scheduled');
+  await expect(earlier.getByRole('button', { name: 'Reflect now' })).toBeVisible();
+});

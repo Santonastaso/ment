@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, localDateTime, conversationStatusLabel } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, peerSessionFlow, threadReflectionSession, conversationUnreadCount, supportsPeerConversationHistory, sessionJourney, localDateTime, conversationStatusLabel } from '../lib/conversations.mjs';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import { groupPath, sessionPath } from '../lib/conversationLinks.mjs';
@@ -205,7 +205,6 @@ export default function Conversations() {
   // One persistent lifecycle card owns the next step for this person. A
   // reflection remains a private action, never a replacement for the composer.
   const flow = peerSessionFlow(sessions, selected || requestedSession, user?.id, person?.mentorship_available !== false);
-  const reflectionGateSession = selectedGroup ? null : threadReflectionSession(sessions, selected || requestedSession, user?.id);
   const lifecycleSession = selectedGroup ? null : flow.current;
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
@@ -224,9 +223,6 @@ export default function Conversations() {
     composerActions.push({ icon: CalendarPlus, label: t('conversations.newRequest'), disabled: !canRequestAgain, description: requestBlockReason, onSelect: () => setNewRequestOpen(true) });
     composerActions.push({ icon: Pencil, label: t('conversations.editRequest'), disabled: !canEditRequest, description: canEditRequest ? null : t('conversations.action.editPendingOnly'), onSelect: openEditRequest });
     composerActions.push({ icon: CircleX, label: t('conversations.withdraw'), disabled: !flow.canWithdraw, description: flow.canWithdraw ? null : t('conversations.action.withdrawPendingOnly'), onSelect: () => setWithdrawOpen(true), destructive: true });
-  }
-  if (!selectedGroup && selected?.isMentor) {
-    composerActions.push({ icon: CircleX, label: t('conversations.decline'), disabled: lifecycleStage !== 'request_received', description: lifecycleStage === 'request_received' ? null : t('conversations.action.declinePendingOnly'), onSelect: () => mutateSession({ status: 'declined' }, lifecycleSession.id).catch(() => setError(t('conversations.error'))), destructive: true });
   }
   if (!selectedGroup && selected) {
     const futureMeeting = !!lifecycleSession?.scheduled_at && new Date(lifecycleSession.scheduled_at) > new Date();
@@ -750,9 +746,20 @@ export default function Conversations() {
     } finally { setSavingSchedule(false); }
   }
 
-  async function respondTime(accept) {
-    try { await mutateSession({ respond_time: accept }, lifecycleSession?.id); }
-    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
+  async function respondTime(accept, proposal) {
+    try { await mutateSession({ respond_time: accept, proposal_revision: proposal.proposal_revision }, proposal.id); }
+    catch (requestError) {
+      if (requestError?.response?.data?.error === 'proposal_changed') await loadSessions().catch(() => {});
+      setError(errorMessage(requestError, t, t('conversations.error')));
+    }
+  }
+
+  async function respondToRequest(session, status) {
+    try { await mutateSession({ status }, session.id); }
+    catch (requestError) {
+      await loadSessions().catch(() => {});
+      setError(errorMessage(requestError, t, t('conversations.error')));
+    }
   }
 
   const timelineItems = selected
@@ -779,12 +786,11 @@ export default function Conversations() {
 
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
-                session={lifecycleSession} olderReflection={!!reflectionGateSession && reflectionGateSession.id !== selected?.id} earlierReflectionSession={reflectionGateSession?.id !== lifecycleSession.id ? reflectionGateSession : null} busy={transitioning}
-                onAccept={() => mutateSession({ status: 'scheduled' }, lifecycleSession.id).catch(() => setError(t('conversations.error')))}
+                session={lifecycleSession} busy={transitioning}
                 onEdit={openEditRequest}
                 onSchedule={() => setScheduleOpen(true)}
                 onRespondTime={respondTime}
-                onSaved={finishMeetingReflection} scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
+                scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
               />
   ) : null;
 
@@ -938,9 +944,14 @@ export default function Conversations() {
                   {itemSession.follow_up_intent && <span>{itemSession.follow_up_intent === 'ongoing' ? copy.ongoing : copy.oneOff}</span>}
                   {(itemSession.topics || []).map(topic => <span key={topic}>{topic}</span>)}
                 </div>
-                {itemNeedsReflection && itemSession.id !== reflectionGateSession?.id && <div className="conversation-request-actions conversation-reflection-action">
+                {itemSession.id === lifecycleSession?.id && lifecycleStage === 'request_received' && itemSession.scheduled_at && new Date(itemSession.scheduled_at).getTime() > Date.now() && <p className="conversation-request-focus">{t('conversations.journey.requestReceivedWithTime', { date: formatDayTime(itemSession.scheduled_at, lang) })}</p>}
+                {itemSession.id === lifecycleSession?.id && lifecycleStage === 'request_received' && <div className="conversation-request-actions conversation-request-decisions">
+                  <Button type="button" size="sm" disabled={transitioning} onClick={() => respondToRequest(itemSession, 'scheduled')}>{t(itemSession.scheduled_at && new Date(itemSession.scheduled_at).getTime() > Date.now() ? 'conversations.journey.acceptTime' : 'conversations.accept')}</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={transitioning} onClick={() => respondToRequest(itemSession, 'declined')}>{t('conversations.decline')}</Button>
+                </div>}
+                {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
-                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionClassName="conversation-reflection-button" />
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
                 </div>}
                 {itemSession.viewer_completed && itemSession.id !== lifecycleSession?.id && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>

@@ -17,6 +17,7 @@
   "errors.pair_cooldown": "You contacted this person recently. Give it a few days before asking again.",
   "errors.active_session_exists": "You already have a request or meeting in progress with this person.",
   "errors.request_pending": "Your request is already waiting for an answer.",
+  "errors.proposal_changed": "The proposed time changed. Check the latest time before responding.",
   "errors.request_expired": "This request has expired. You can send a new one.",
   "errors.invalid_schedule": "Choose a date and time in the future.",
   "errors.invalid_message": "Write a message before sending (up to 6,000 characters).",
