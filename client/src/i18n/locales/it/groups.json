@@ -6,6 +6,8 @@
   "groups.withdraw": "Ritira richiesta",
   "groups.requests": "Esamina le richieste ({count})",
   "groups.reviewDescription": "Approva o rifiuta le richieste di entrare nel tuo gruppo.",
+  "groups.reviewLoadError": "Impossibile caricare le richieste di adesione.",
+  "groups.reviewRetry": "Riprova",
   "groups.noRequests": "Nessuna richiesta in attesa.",
   "groups.approve": "Approva",
   "groups.decline": "Rifiuta",
