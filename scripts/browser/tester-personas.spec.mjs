@@ -55,3 +55,61 @@ test('an ordinary member does not see the A/B tester panel @responsive', async (
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Test as A and B' })).toHaveCount(0);
 });
+
+test('A/B restart clears only the simulated run and refresh only reloads live status @responsive', async ({ page }) => {
+  const tester = '29ca4fa4-fa60-4693-b100-1910efd45f09';
+  const signIn = () => page.evaluate(id => window.fixture.setUser({ ...window.fixture.user, id, role: 'alumni' }), tester);
+  await page.goto('/');
+  await signIn();
+  await page.evaluate(() => { window.fixture.failNextPersonaEmail = true; });
+  const panel = page.getByRole('region', { name: 'Test as A and B' });
+  const partner = page.getByRole('region', { name: 'Live test with your partner' });
+  const dialog = page.getByRole('dialog', { name: 'Start this test over?' });
+  const startOver = panel.getByRole('button', { name: 'Start over', exact: true });
+  const topic = panel.getByLabel('Request topic');
+  const message = panel.getByLabel('Chat message');
+
+  await panel.getByRole('button', { name: 'Francesco_B' }).click();
+  await topic.fill('First test run');
+  await message.fill('First simulated message');
+  await panel.getByRole('button', { name: 'Send test request' }).click();
+  const retry = panel.getByRole('button', { name: 'Retry email' });
+  await expect(retry).toBeVisible();
+
+  const readCount = () => page.evaluate(() => window.fixture.calls.filter(call => call.method === 'get' && call.path === '/sessions').length);
+  await expect(partner.getByText('Send a request to your test partner to begin.')).toBeVisible();
+  const reads = await readCount();
+  await partner.getByRole('button', { name: 'Refresh status' }).click();
+  await expect(partner.getByText('Partner status updated.')).toBeVisible();
+  expect(await readCount()).toBeGreaterThan(reads);
+  await expect(panel.getByText('First simulated message')).toBeVisible();
+  await message.fill('Unsent draft');
+
+  await startOver.click();
+  await expect(dialog.getByRole('button', { name: 'Keep testing' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Keep testing' }).click();
+  await expect(message).toHaveValue('Unsent draft');
+  await expect(retry).toBeVisible();
+  await startOver.click();
+  await dialog.getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(panel.getByRole('status')).toHaveText('Test reset. You can send a new request.');
+  await expect(panel.getByRole('button', { name: 'Francesco_A', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: 'Francesco_B', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(retry).toHaveCount(0);
+  await expect(topic).toHaveValue('');
+  await expect(message).toHaveValue('');
+  await expect(panel.getByText('First simulated message')).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixture.personaEmails.length)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.calls.filter(call => call.method !== 'get' &&
+    (call.path === '/sessions' || call.path.startsWith('/sessions/'))))).toEqual([]);
+
+  await page.reload();
+  await signIn();
+  await expect(topic).toHaveValue('');
+  await topic.fill('Second test run');
+  await message.fill('Second simulated message');
+  await panel.getByRole('button', { name: 'Send test request' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Test email sent (1).');
+  await expect(panel.getByText('Second simulated message')).toBeVisible();
+});

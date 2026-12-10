@@ -41,3 +41,13 @@ test('an opposite persona can decline and only the initiator can withdraw', () =
   assert.equal(personaAction(sent, 'A', { type: 'withdraw' }).email.scenario, 'withdrawn');
   assert.equal(personaAction(sent, 'B', { type: 'decline' }).email.scenario, 'declined');
 });
+
+test('restart is local and emits no email from any stage', () => {
+  for (const step of ['new', 'pending', 'accepted', 'scheduled', 'held', 'closed']) {
+    const state = { ...initialPersonas, step, requester: 'B', subject: 'Old test', scheduledAt: '2030-01-01',
+      proposal: { actor: 'A', time: '2030-01-02' }, messages: [{ actor: 'B', text: 'Old message' }],
+      reflections: { B: 'Old note' }, unread: { A: 1, B: 0 } };
+    assert.deepEqual(personaAction(state, 'B', { type: 'reset' }), { state: initialPersonas });
+    assert.equal(state.subject, 'Old test');
+  }
+});
