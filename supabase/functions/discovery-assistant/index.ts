@@ -4,6 +4,7 @@ import { aiErrorResponse, mistralJson } from '../_shared/mistral.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { canHelpWithCareerGoal, hasGroundedExpertise } from '../_shared/discovery-guards.mjs';
 import { atPlace, countryIn, isCountry } from './places.ts';
+import { discoveryTurnId, savedDiscoveryReply } from './retry.mjs';
 import { departmentChoices, frameChat, frameExhausted, frameNarrow, frameNoMatch, frameOpenAgain, frameRefineNone, frameSmallTalk, frameNudge, frameSamePeople, frameSomeRepeated, frameRejectedNone, framePrivacy, frameDirectory, framePerson, exploreChoice, frameWhichFirst, narrowChoices, ownWordsInvite, scopeChoices, type Choice, frameResults, namesARole, NO_GAP, type Gap, frameConflict, conflictChoices, frameScope, frameBroad } from './framing.ts';
 import { keepsFacts, repeats, sameOpening, VOICE_PROMPT, withoutRepeats } from './voice.ts';
 import { NO_PARTS, narrowStepwise, negatedWords, readParts, withoutExcluded, type Filter, type Parts } from './request.ts';
@@ -747,27 +748,32 @@ async function networkCoverage(ctx: Awaited<ReturnType<typeof requireUser>>, org
   return data;
 }
 
+async function ownedDiscoveryThread(ctx: Awaited<ReturnType<typeof requireUser>>, id: string) {
+  const { data, error } = await ctx.sb.from('discovery_threads').select('id,turns')
+    .eq('id', id).eq('user_id', ctx.user.id).maybeSingle();
+  if (error) throw new Error('conversation_save_failed');
+  return data;
+}
+
 async function persistTurns(
   ctx: Awaited<ReturnType<typeof requireUser>>,
   threadId: unknown,
   query: string,
   assistant: Record<string, unknown>,
   selectedPersonId?: string,
+  clientTurnId = '',
 ) {
   const now = new Date().toISOString();
-  let existing = null;
-  if (typeof threadId === 'string' && threadId) {
-    const { data, error } = await ctx.sb.from('discovery_threads')
-      .select('id,turns')
-      .eq('id', threadId)
-      .eq('user_id', ctx.user.id)
-      .maybeSingle();
-    if (error) throw new Error('conversation_save_failed');
-    existing = data;
+  const existing = typeof threadId === 'string' && threadId ? await ownedDiscoveryThread(ctx, threadId) : null;
+  if (existing && savedDiscoveryReply(existing, clientTurnId, query)) return existing.id;
+  if (clientTurnId && Array.isArray(existing?.turns) &&
+    existing.turns.some(turn => turn?.role === 'user' && turn.client_turn_id === clientTurnId)) {
+    throw new Error('conversation_save_failed');
   }
   const nextTurns = assistant.kind === 'draft'
     ? [{ role: 'assistant', ...assistant, at: now }]
-    : [{ role: 'user', content: query, at: now }, { role: 'assistant', ...assistant, at: now }];
+    : [{ role: 'user', content: query, at: now, ...(clientTurnId && { client_turn_id: clientTurnId }) },
+      { role: 'assistant', ...assistant, at: now }];
   const turns = [
     ...(Array.isArray(existing?.turns) ? existing.turns : []),
     ...nextTurns,
@@ -782,11 +788,18 @@ async function persistTurns(
     return data.id;
   }
   const { data, error } = await ctx.sb.from('discovery_threads').insert({
+    // Before the first response there is no server thread ID in the browser.
+    // The stable key gives overlapping attempts the same primary key.
+    ...(clientTurnId && { id: clientTurnId }),
     user_id: ctx.user.id,
     title: query.slice(0, 80),
     turns,
     selected_person_id: selectedPersonId || null,
   }).select('id').single();
+  if (error?.code === '23505' && clientTurnId) {
+    const winner = await ownedDiscoveryThread(ctx, clientTurnId);
+    if (winner && savedDiscoveryReply(winner, clientTurnId, query)) return winner.id;
+  }
   if (error || !data?.id) throw new Error('conversation_save_failed');
   return data.id;
 }
@@ -840,6 +853,9 @@ async function handle(req: Request): Promise<Response> {
   }
   // What the user typed, kept for the thread; `query` is what gets searched.
   const spoken = cleanText(body.query);
+  const clientTurnId = action === 'chat' ? discoveryTurnId(body.client_turn_id) : '';
+  const saveTurn = (assistant: Record<string, unknown>, selectedPersonId?: string) =>
+    persistTurns(ctx, body.thread_id, spoken, assistant, selectedPersonId, clientTurnId);
   let query = spoken;
   let requestForMatch = query;
   let nearestOnly = false;
@@ -919,10 +935,25 @@ async function handle(req: Request): Promise<Response> {
 
   if (action === 'chat') {
     let priorTurns: Array<Record<string, unknown>> = [];
-    if (typeof body.thread_id === 'string' && body.thread_id) {
-      const { data } = await ctx.sb.from('discovery_threads').select('turns')
-        .eq('id', body.thread_id).eq('user_id', ctx.user.id).maybeSingle();
-      if (Array.isArray(data?.turns)) priorTurns = data.turns as Array<Record<string, unknown>>;
+    try {
+      const requestedThread = typeof body.thread_id === 'string' ? body.thread_id : '';
+      const threadKey = requestedThread || clientTurnId;
+      const existing = threadKey ? await ownedDiscoveryThread(ctx, threadKey) : null;
+      const recovered = savedDiscoveryReply(existing, clientTurnId, spoken);
+      if (recovered) return answer(recovered);
+      if (clientTurnId && requestedThread && !existing && requestedThread !== clientTurnId) {
+        const fallback = await ownedDiscoveryThread(ctx, clientTurnId);
+        const recoveredFirstTurn = savedDiscoveryReply(fallback, clientTurnId, spoken);
+        if (recoveredFirstTurn) return answer(recoveredFirstTurn);
+      }
+      if (Array.isArray(existing?.turns)) {
+        priorTurns = existing.turns as Array<Record<string, unknown>>;
+        if (clientTurnId && priorTurns.some(turn => turn?.role === 'user' && turn.client_turn_id === clientTurnId)) {
+          return jsonError('discovery_turn_conflict', 409);
+        }
+      }
+    } catch {
+      return jsonError('conversation_save_failed', 503);
     }
     const recipientQuestionIndex = priorTurns.findLastIndex((turn) => turn.role === 'assistant' && turn.stage === 'recipient');
     recipientAsked = recipientQuestionIndex >= 0;
@@ -1285,7 +1316,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
       if (asksPrivate || asksEveryone || (personName && !meaningfulLatest.length)) {
         const reply = asksPrivate ? framePrivacy(language, personName) : asksEveryone ? frameDirectory(language) : framePerson(language, personName);
         const choices = [exploreChoice(language, personName), ...departmentChoices(language, preferredDepartments(departments)).slice(0, 3)];
-        const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'chat', content: reply, suggestions: choices });
+        const threadId = await saveTurn({ kind: 'chat', content: reply, suggestions: choices });
         return answer({ matches: [], clarification: reply, suggestions: choices, thread_id: threadId });
       }
       const namesSomething = meaningfulLatest.length > 0 || namesPlace;
@@ -1321,7 +1352,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
           ? await smallTalkReply(language, latestRaw)
           : await voice(language, frameChat(language, intent, departmentExamples(language, coverage)), latestOriginal, recentReplies);
         const choices = intent === 'greeting' || intent === 'smalltalk' ? departmentChoices(language, preferredDepartments(departments)) : [];
-        const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'chat', content: reply, suggestions: choices });
+        const threadId = await saveTurn({ kind: 'chat', content: reply, suggestions: choices });
         return answer({ matches: [], clarification: reply, suggestions: choices, thread_id: threadId });
       }
       const answeringNarrow = answering && previous?.stage === 'narrow';
@@ -1450,7 +1481,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
             : step.stage === 'narrow' ? narrowChoices(language, shownLocations(lastShown)) : [];
         step.suggestions = choices;
         const question = await voice(language, choices.length ? `${step.question} ${ownWordsInvite(language)}` : step.question, latestOriginal, recentReplies);
-        const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'clarification', content: question, stage: step.stage, department: step.department || '', suggestions: choices });
+        const threadId = await saveTurn({ kind: 'clarification', content: question, stage: step.stage, department: step.department || '', suggestions: choices });
         return answer({ matches: [], clarification: question, suggestions: choices, thread_id: threadId });
       }
       // A fresh request, with no question asked yet, may be scoped once the
@@ -1542,7 +1573,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
         model: result.model,
         latencyMs: result.latencyMs,
       });
-      const threadId = await persistTurns(ctx, body.thread_id, spoken, {
+      const threadId = await saveTurn({
         kind: 'draft',
         content: draft,
         search_request: query,
@@ -1618,7 +1649,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
   if (action === 'chat' && !recipientRole && !recipientAsked && candidates.some((person) => person.role === 'student')
     && candidates.some((person) => person.role === 'alumnus')) {
     const question = RECIPIENT_QUESTION[language] || RECIPIENT_QUESTION.English;
-    const threadId = await persistTurns(ctx, body.thread_id, spoken, {
+    const threadId = await saveTurn({
       kind: 'clarification', stage: 'recipient', content: question, search_request: requestForMatch,
     });
     return answer({ matches: [], clarification: question, suggestions: [], thread_id: threadId });
@@ -1638,12 +1669,12 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
     // Nobody is available at all, so asking for more detail would not help.
     if (refineFallback.length) {
       const message = await voice(language, frameRefineNone(language), query, recentReplies);
-      const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'matches', content: message, framed: true, search_request: requestForMatch, matches: refineFallback, nearest: true });
+      const threadId = await saveTurn({ kind: 'matches', content: message, framed: true, search_request: requestForMatch, matches: refineFallback, nearest: true });
       return answer({ matches: refineFallback, clarification: '', nearest: true, message, no_match_reason: message, resolved_request: requestForMatch, thread_id: threadId });
     }
     const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, rejectedSubject)
       : followUp === 'more' ? frameExhausted(language) : EMPTY_POOL_MESSAGES[language], query, recentReplies);
-    const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'no_match', content: reason, search_request: requestForMatch });
+    const threadId = await saveTurn({ kind: 'no_match', content: reason, search_request: requestForMatch });
     return answer({ matches: [], clarification: '', no_match: true, no_match_reason: reason, resolved_request: requestForMatch, thread_id: threadId });
   }
   // Scope before answering. If the only honest answer is "nothing exact, but
@@ -1676,7 +1707,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
         : null;
     if (scope) {
       const question = await voice(language, `${scope.question} ${ownWordsInvite(language)}`, query, recentReplies);
-      const threadId = await persistTurns(ctx, body.thread_id, spoken, {
+      const threadId = await saveTurn({
         kind: 'clarification', content: question, stage: 'scope', suggestions: scope.choices,
         // What "show me the closest" will run, and the scope an answer keeps.
         department: requiredDepartment, company: companyFilter, location: namedLocationFilter,
@@ -1806,7 +1837,7 @@ Confidence must be at least 0.75 for "matches" and at least 0.35 for "nearest", 
       : [];
     if (!matches.length && !fallback.length && !typedCarriers.length && refineFallback.length) {
       const message = await voice(language, frameRefineNone(language), query, recentReplies);
-      const threadId = await persistTurns(ctx, body.thread_id, spoken, {
+      const threadId = await saveTurn({
         kind: 'matches', content: message, framed: true, search_request: requestForMatch,
         matches: refineFallback, nearest: true, department: requiredDepartment,
         location: locationFilterApplied ? namedLocationFilter : '',
@@ -1821,7 +1852,7 @@ Confidence must be at least 0.75 for "matches" and at least 0.35 for "nearest", 
       const shownGap = describedGap(gapState, subjectLabel);
       const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, rejectedSubject)
         : followUp === 'more' ? frameExhausted(language) : frameNoMatch(language, shownGap, topDepartments(networkCandidates.filter((candidate) => candidate.department !== requiredDepartment))), query, recentReplies);
-      const threadId = await persistTurns(ctx, body.thread_id, spoken, { kind: 'no_match', content: reason, search_request: requestForMatch });
+      const threadId = await saveTurn({ kind: 'no_match', content: reason, search_request: requestForMatch });
       return answer({ matches: [], clarification: '', no_match: true, no_match_reason: reason, resolved_request: requestForMatch, thread_id: threadId, model: result.model });
     }
     // A near result is still a result: the people render as cards, under the
@@ -1850,7 +1881,7 @@ Confidence must be at least 0.75 for "matches" and at least 0.35 for "nearest", 
     progress({ stage: 'writing' });
     const message = await voice(language, repeated && repeated === shown.length ? frameSamePeople(language, shown.length)
       : repeated ? `${framed} ${frameSomeRepeated(language, shown.length - repeated)}` : framed, query, recentReplies);
-    const threadId = await persistTurns(ctx, body.thread_id, spoken, {
+    const threadId = await saveTurn({
       kind: 'matches',
       content: message,
       framed: true,

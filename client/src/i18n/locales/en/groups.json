@@ -6,6 +6,8 @@
   "groups.withdraw": "Withdraw request",
   "groups.requests": "Review requests ({count})",
   "groups.reviewDescription": "Approve or decline requests to join your group.",
+  "groups.reviewLoadError": "Could not load join requests.",
+  "groups.reviewRetry": "Try again",
   "groups.noRequests": "No pending requests.",
   "groups.approve": "Approve",
   "groups.decline": "Decline",

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
@@ -38,7 +38,12 @@ export default function Groups() {
   const [reason, setReason] = useState('');
   const [reviewTarget, setReviewTarget] = useState(null);
   const [requests, setRequests] = useState([]);
-  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewState, setReviewState] = useState('idle');
+  const [reviewError, setReviewError] = useState('');
+  const reviewVersion = useRef(0);
+  const reviewFetch = useRef(false);
+  const reviewSave = useRef(false);
+  const listVersion = useRef(0);
   const [groupActionsTarget, setGroupActionsTarget] = useState(null);
   const [manageTarget, setManageTarget] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
@@ -61,14 +66,16 @@ export default function Groups() {
   const shownGroups = groups.filter(group => (tab === 'mine') === Boolean(isMine(group)));
 
   async function load() {
+    const version = ++listVersion.current;
     try {
       const res = await api.get('/groups');
+      if (version !== listVersion.current) return;
       setGroups(res.data || []);
       setError('');
     } catch {
-      setError(t('groups.error.load'));
+      if (version === listVersion.current) setError(t('groups.error.load'));
     } finally {
-      setLoading(false);
+      if (version === listVersion.current) setLoading(false);
     }
   }
 
@@ -167,22 +174,51 @@ export default function Groups() {
     finally { setSaving(false); }
   }
 
-  async function openReview(group) {
-    setReviewTarget(group); setRequests([]); setReviewLoading(true); setError('');
-    try { const { data } = await api.get(`/groups/${group.id}/requests`); setRequests(data || []); }
-    catch { setError(t('groups.error.load')); }
-    finally { setReviewLoading(false); }
+  function openReview(group) {
+    setReviewTarget(group);
+    setRequests([]);
+    void loadRequests(group);
+  }
+
+  function closeReview() {
+    reviewVersion.current += 1;
+    reviewFetch.current = false;
+    setReviewTarget(null);
+  }
+
+  async function loadRequests(group, retry = false) {
+    if (reviewFetch.current) return;
+    reviewFetch.current = true;
+    const version = ++reviewVersion.current;
+    setReviewState(retry ? 'retrying' : 'loading');
+    setReviewError('');
+    try {
+      const { data } = await api.get(`/groups/${group.id}/requests`);
+      if (version !== reviewVersion.current) return;
+      if (!Array.isArray(data)) throw new Error('invalid_group_requests');
+      setRequests(data);
+      setReviewState('ready');
+    } catch {
+      if (version === reviewVersion.current) setReviewState('error');
+    } finally {
+      if (version === reviewVersion.current) reviewFetch.current = false;
+    }
   }
 
   async function reviewRequest(request, accept) {
-    if (saving) return;
-    setSaving(true); setError('');
+    if (saving || reviewSave.current) return;
+    reviewSave.current = true;
+    setSaving(true); setReviewError('');
     try {
       await api.post(`/groups/${reviewTarget.id}/requests`, { user_id: request.user_id, accept });
       setRequests(current => current.filter(item => item.user_id !== request.user_id));
       await Promise.all([load(), refreshGroupRequests().catch(() => {})]);
-    } catch { setError(t('groups.error.save')); }
-    finally { setSaving(false); }
+    } catch {
+      setReviewError(t('groups.error.save'));
+    } finally {
+      reviewSave.current = false;
+      setSaving(false);
+    }
   }
 
   async function changeMember(member, add) {
@@ -340,10 +376,20 @@ export default function Groups() {
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!reviewTarget} onOpenChange={open => { if (!open && !saving) setReviewTarget(null); }}>
+      <Dialog open={!!reviewTarget} onOpenChange={open => { if (!open && !saving) closeReview(); }}>
         <DialogContent mobilePage>
           <DialogHeader><DialogTitle>{reviewTarget?.name}</DialogTitle><DialogDescription>{t('groups.reviewDescription')}</DialogDescription></DialogHeader>
-          {reviewLoading ? <p role="status">{t('common.loading')}</p> : requests.length === 0 ? <p>{t('groups.noRequests')}</p> : requests.map(request => (
+          {reviewState === 'loading' && <p role="status">{t('common.loading')}</p>}
+          {(reviewState === 'error' || reviewState === 'retrying') && <div className="grid justify-items-start gap-2">
+            {reviewState === 'retrying' ? <p role="status">{t('common.loading')}</p>
+              : <p role="alert" className="text-sm text-destructive">{t('groups.reviewLoadError')}</p>}
+            <Button type="button" variant="outline" size="sm" className="min-h-11 aria-disabled:opacity-60"
+              aria-disabled={reviewState === 'retrying'} onClick={() => void loadRequests(reviewTarget, true)}>
+              {t('groups.reviewRetry')}
+            </Button>
+          </div>}
+          {reviewState === 'ready' && requests.length === 0 && <p role="status">{t('groups.noRequests')}</p>}
+          {reviewState === 'ready' && requests.map(request => (
             <article key={request.user_id} className="grid gap-2 py-3">
               <strong>{request.name}</strong><p className="whitespace-pre-wrap text-sm">{request.reason}</p>
               <div className="flex flex-wrap items-center gap-2">
@@ -353,7 +399,7 @@ export default function Groups() {
               </div>
             </article>
           ))}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {reviewError && <p role="alert" className="text-sm text-destructive">{reviewError}</p>}
         </DialogContent>
       </Dialog>
       <Dialog open={!!manageTarget} onOpenChange={open => { if (!open) setManageTarget(null); }}>

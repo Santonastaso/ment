@@ -6,6 +6,8 @@
   "groups.withdraw": "Retirer la demande",
   "groups.requests": "Examiner les demandes ({count})",
   "groups.reviewDescription": "Acceptez ou refusez les demandes pour rejoindre votre groupe.",
+  "groups.reviewLoadError": "Impossible de charger les demandes d’adhésion.",
+  "groups.reviewRetry": "Réessayer",
   "groups.noRequests": "Aucune demande en attente.",
   "groups.approve": "Accepter",
   "groups.decline": "Refuser",

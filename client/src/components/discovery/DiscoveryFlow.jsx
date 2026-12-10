@@ -24,7 +24,7 @@ const COPY = {
     finding: 'Having a look', chooseLead: 'Here are the people who fit.', chooseBold: 'Pick one and I will write the message.',
     why: 'Why this match', choose: 'Choose', selected: 'Selected', different: 'Ask for different people', browse: 'browse the full directory', notRight: 'Not quite right?', or: 'or',
     to: 'To', intro: "Here's a suggested intro. Edit anything, then send when it feels like you.", aiNote: 'Ment is an AI assistant and can make mistakes. You choose who to contact and what to send.', draftNote: 'Drafted by AI. Read it and make it yours before sending.', suggested: 'Suggested draft', send: 'Send request', regenerate: 'Regenerate',
-    sent: 'Request sent to {name}.', sentSubline: "The conversation is ready. Continue there when they reply.", openChat: 'Open chat', again: 'Ask about something else', newChat: 'New chat', recentSearches: 'Recent searches', deleteSearch: 'Delete search', confirmDeleteSearch: 'Delete this search and its saved AI conversation? Sent requests and messages will be kept.', cancel: 'Keep search', retry: 'Start a new search', error: 'We could not complete that request. Please try again.', aiMissing: 'Matching is not configured yet. Ask an administrator to connect Mistral.', aiBusy: 'Matching is temporarily rate-limited. Please try again in a moment.', aiAdmin: 'Matching needs an administrator to check the Mistral connection.', noMatches: 'There is no relevant professional in the current network for this request.', nearestLead: 'These are the closest I could find \u2014 pick one and I will write the message.', snapshot: 'Your connections', upcoming: 'Upcoming', pending: 'Pending', completed: 'Completed', viewAll: 'View conversations', viewProfile: 'View profile', showEarlier: 'Show these {count} people again', showEarlierOne: 'Show this person again', hideEarlier: 'Hide these people', roleAt: '{role} at {company}', shownBefore: 'Shown before', back: 'Back to matches', progressConsidering: 'Considering {name}: {reason}', motivateQuestion: 'Before I write to {name}: what would you like to ask, and why them?', motivateLabel: 'In your own words', motivatePlaceholder: 'e.g. I am choosing between banking and venture capital, and you have worked in both.', motivateHelp: 'One or two lines are enough. They make the message yours, not a template.', motivateWrite: 'Write my message', motivateSkip: 'Skip, write it for me', drafting: 'Preparing your request', useful: 'Were these matches useful?', yes: 'Yes', no: 'No', feedbackSaved: 'Thanks — this helps improve matching.',
+    sent: 'Request sent to {name}.', sentSubline: "The conversation is ready. Continue there when they reply.", openChat: 'Open chat', again: 'Ask about something else', newChat: 'New chat', recentSearches: 'Recent searches', deleteSearch: 'Delete search', confirmDeleteSearch: 'Delete this search and its saved AI conversation? Sent requests and messages will be kept.', cancel: 'Keep search', retry: 'Start a new search', retrySearch: 'Try again', retryingSearch: 'Retrying search…', searchRecovered: 'Search finished.', error: 'We could not complete that request. Please try again.', aiMissing: 'Matching is not configured yet. Ask an administrator to connect Mistral.', aiBusy: 'Matching is temporarily rate-limited. Please try again in a moment.', aiAdmin: 'Matching needs an administrator to check the Mistral connection.', noMatches: 'There is no relevant professional in the current network for this request.', nearestLead: 'These are the closest I could find \u2014 pick one and I will write the message.', snapshot: 'Your connections', upcoming: 'Upcoming', pending: 'Pending', completed: 'Completed', viewAll: 'View conversations', viewProfile: 'View profile', showEarlier: 'Show these {count} people again', showEarlierOne: 'Show this person again', hideEarlier: 'Hide these people', roleAt: '{role} at {company}', shownBefore: 'Shown before', back: 'Back to matches', progressConsidering: 'Considering {name}: {reason}', motivateQuestion: 'Before I write to {name}: what would you like to ask, and why them?', motivateLabel: 'In your own words', motivatePlaceholder: 'e.g. I am choosing between banking and venture capital, and you have worked in both.', motivateHelp: 'One or two lines are enough. They make the message yours, not a template.', motivateWrite: 'Write my message', motivateSkip: 'Skip, write it for me', drafting: 'Preparing your request', useful: 'Were these matches useful?', yes: 'Yes', no: 'No', feedbackSaved: 'Thanks — this helps improve matching.',
   },
   it: {
     history: 'Cronologia', loadMore: 'Carica altre ricerche', retryHistory: 'Riprova a caricare la cronologia', historyLoadError: 'Non è stato possibile caricare la cronologia delle ricerche. Riprova.', archivedSearch: 'Archiviata', activeSearch: 'Attiva',
@@ -32,7 +32,7 @@ const COPY = {
     finding: 'Do un’occhiata', chooseLead: 'Ecco le persone adatte.', chooseBold: 'Scegline una e scrivo io il messaggio.',
     why: 'Perché è adatto', choose: 'Scegli', selected: 'Scelto', different: 'Mostra altre persone', browse: 'sfoglia la directory', notRight: 'Non è quello che cercavi?', or: 'oppure',
     to: 'A', intro: 'Ecco un messaggio proposto. Modifica tutto quello che vuoi, poi invialo quando ti sembra giusto.', aiNote: 'Ment è un assistente basato sull’IA e può sbagliare. Sei tu a scegliere chi contattare e cosa inviare.', draftNote: 'Scritto dall’IA. Rileggilo e rendilo tuo prima di inviarlo.', suggested: 'Messaggio proposto', send: 'Invia richiesta', regenerate: 'Rigenera',
-    sent: 'Richiesta inviata a {name}.', sentSubline: 'La conversazione è pronta. Continua da lì quando risponderà.', openChat: 'Apri chat', again: "Chiedi qualcos'altro", newChat: 'Nuova chat', recentSearches: 'Ricerche recenti', deleteSearch: 'Elimina ricerca', confirmDeleteSearch: 'Eliminare questa ricerca e la conversazione IA salvata? Le richieste inviate e i messaggi saranno conservati.', cancel: 'Mantieni la ricerca', retry: 'Inizia una nuova ricerca', error: 'Non siamo riusciti a completare la richiesta. Riprova.', aiMissing: 'Il matching non è ancora configurato. Chiedi a un amministratore di collegare Mistral.', aiBusy: 'Il matching è temporaneamente limitato. Riprova tra poco.', aiAdmin: 'Un amministratore deve verificare la connessione a Mistral.', noMatches: 'Nella rete attuale non c’è un professionista pertinente per questa richiesta.', nearestLead: 'Queste sono le più vicine che ho trovato: scegline una e scrivo io il messaggio.', snapshot: 'Le tue connessioni', upcoming: 'In programma', pending: 'In attesa', completed: 'Completate', viewAll: 'Vedi conversazioni', viewProfile: 'Vedi profilo', showEarlier: 'Mostra di nuovo queste {count} persone', showEarlierOne: 'Mostra di nuovo questa persona', hideEarlier: 'Nascondi', roleAt: '{role} presso {company}', shownBefore: 'Già mostrato', back: 'Torna ai risultati', progressConsidering: 'Valuto {name}: {reason}', motivateQuestion: 'Prima di scrivere a {name}: cosa vorresti chiedere, e perché proprio a questa persona?', motivateLabel: 'Con parole tue', motivatePlaceholder: 'es. Sto scegliendo tra banca d’affari e venture capital e tu hai lavorato in entrambi.', motivateHelp: 'Bastano una o due righe. Rendono il messaggio tuo, non un modello.', motivateWrite: 'Scrivi il mio messaggio', motivateSkip: 'Salta, scrivilo tu', drafting: 'Preparo la richiesta', useful: 'Questi match sono utili?', yes: 'Sì', no: 'No', feedbackSaved: 'Grazie — ci aiuta a migliorare il matching.',
+    sent: 'Richiesta inviata a {name}.', sentSubline: 'La conversazione è pronta. Continua da lì quando risponderà.', openChat: 'Apri chat', again: "Chiedi qualcos'altro", newChat: 'Nuova chat', recentSearches: 'Ricerche recenti', deleteSearch: 'Elimina ricerca', confirmDeleteSearch: 'Eliminare questa ricerca e la conversazione IA salvata? Le richieste inviate e i messaggi saranno conservati.', cancel: 'Mantieni la ricerca', retry: 'Inizia una nuova ricerca', retrySearch: 'Riprova', retryingSearch: 'Nuovo tentativo di ricerca…', searchRecovered: 'Ricerca completata.', error: 'Non siamo riusciti a completare la richiesta. Riprova.', aiMissing: 'Il matching non è ancora configurato. Chiedi a un amministratore di collegare Mistral.', aiBusy: 'Il matching è temporaneamente limitato. Riprova tra poco.', aiAdmin: 'Un amministratore deve verificare la connessione a Mistral.', noMatches: 'Nella rete attuale non c’è un professionista pertinente per questa richiesta.', nearestLead: 'Queste sono le più vicine che ho trovato: scegline una e scrivo io il messaggio.', snapshot: 'Le tue connessioni', upcoming: 'In programma', pending: 'In attesa', completed: 'Completate', viewAll: 'Vedi conversazioni', viewProfile: 'Vedi profilo', showEarlier: 'Mostra di nuovo queste {count} persone', showEarlierOne: 'Mostra di nuovo questa persona', hideEarlier: 'Nascondi', roleAt: '{role} presso {company}', shownBefore: 'Già mostrato', back: 'Torna ai risultati', progressConsidering: 'Valuto {name}: {reason}', motivateQuestion: 'Prima di scrivere a {name}: cosa vorresti chiedere, e perché proprio a questa persona?', motivateLabel: 'Con parole tue', motivatePlaceholder: 'es. Sto scegliendo tra banca d’affari e venture capital e tu hai lavorato in entrambi.', motivateHelp: 'Bastano una o due righe. Rendono il messaggio tuo, non un modello.', motivateWrite: 'Scrivi il mio messaggio', motivateSkip: 'Salta, scrivilo tu', drafting: 'Preparo la richiesta', useful: 'Questi match sono utili?', yes: 'Sì', no: 'No', feedbackSaved: 'Grazie — ci aiuta a migliorare il matching.',
   },
   fr: {
     history: 'Historique', loadMore: 'Charger plus de recherches', retryHistory: 'Réessayer de charger l’historique', historyLoadError: 'Impossible de charger l’historique de vos recherches. Réessayez.', archivedSearch: 'Archivée', activeSearch: 'Active',
@@ -40,7 +40,7 @@ const COPY = {
     finding: 'Je regarde', chooseLead: 'Voici les personnes qui conviennent.', chooseBold: 'Choisissez-en une et j’écris le message.',
     why: 'Pourquoi ce profil', choose: 'Choisir', selected: 'Sélectionné', different: 'Voir d’autres personnes', browse: 'parcourir l’annuaire', notRight: 'Pas tout à fait ?', or: 'ou',
     to: 'À', intro: 'Voici un message proposé. Modifiez ce que vous voulez, puis envoyez-le lorsqu’il vous convient.', aiNote: 'Ment est un assistant fondé sur l’IA et peut se tromper. C’est vous qui choisissez qui contacter et quoi envoyer.', draftNote: 'Rédigé par l’IA. Relisez-le et adaptez-le avant de l’envoyer.', suggested: 'Message proposé', send: 'Envoyer la demande', regenerate: 'Régénérer',
-    sent: 'Demande envoyée à {name}.', sentSubline: 'La conversation est prête. Continuez là lorsqu’une réponse arrive.', openChat: 'Ouvrir le chat', again: 'Poser une autre question', newChat: 'Nouveau chat', recentSearches: 'Recherches récentes', deleteSearch: 'Supprimer la recherche', confirmDeleteSearch: 'Supprimer cette recherche et la conversation IA enregistrée ? Les demandes envoyées et les messages seront conservés.', cancel: 'Garder la recherche', retry: 'Lancer une nouvelle recherche', error: 'Nous n’avons pas pu finaliser cette demande. Réessayez.', aiMissing: 'Le matching n’est pas encore configuré. Demandez à un administrateur de connecter Mistral.', aiBusy: 'Le matching est temporairement limité. Réessayez dans un instant.', aiAdmin: 'Un administrateur doit vérifier la connexion à Mistral.', noMatches: 'Le réseau actuel ne contient aucun professionnel pertinent pour cette demande.', nearestLead: 'Voici les plus proches que j’ai trouvées : choisissez-en une et j’écris le message.', snapshot: 'Vos connexions', upcoming: 'À venir', pending: 'En attente', completed: 'Terminées', viewAll: 'Voir les conversations', viewProfile: 'Voir le profil', showEarlier: 'Revoir ces {count} personnes', showEarlierOne: 'Revoir cette personne', hideEarlier: 'Masquer', roleAt: '{role} chez {company}', shownBefore: 'Déjà proposé', back: 'Retour aux résultats', progressConsidering: 'J’envisage {name} : {reason}', motivateQuestion: 'Avant d’écrire à {name} : que voudriez-vous demander, et pourquoi cette personne ?', motivateLabel: 'Avec vos mots', motivatePlaceholder: 'ex. J’hésite entre la banque d’affaires et le capital-risque, et vous avez travaillé dans les deux.', motivateHelp: 'Une ou deux lignes suffisent. Elles rendent le message personnel, pas un modèle.', motivateWrite: 'Rédiger mon message', motivateSkip: 'Passer, rédigez-le pour moi', drafting: 'Préparation de la demande', useful: 'Ces profils sont-ils utiles ?', yes: 'Oui', no: 'Non', feedbackSaved: 'Merci — cela nous aide à améliorer les suggestions.',
+    sent: 'Demande envoyée à {name}.', sentSubline: 'La conversation est prête. Continuez là lorsqu’une réponse arrive.', openChat: 'Ouvrir le chat', again: 'Poser une autre question', newChat: 'Nouveau chat', recentSearches: 'Recherches récentes', deleteSearch: 'Supprimer la recherche', confirmDeleteSearch: 'Supprimer cette recherche et la conversation IA enregistrée ? Les demandes envoyées et les messages seront conservés.', cancel: 'Garder la recherche', retry: 'Lancer une nouvelle recherche', retrySearch: 'Réessayer', retryingSearch: 'Nouvelle tentative de recherche…', searchRecovered: 'Recherche terminée.', error: 'Nous n’avons pas pu finaliser cette demande. Réessayez.', aiMissing: 'Le matching n’est pas encore configuré. Demandez à un administrateur de connecter Mistral.', aiBusy: 'Le matching est temporairement limité. Réessayez dans un instant.', aiAdmin: 'Un administrateur doit vérifier la connexion à Mistral.', noMatches: 'Le réseau actuel ne contient aucun professionnel pertinent pour cette demande.', nearestLead: 'Voici les plus proches que j’ai trouvées : choisissez-en une et j’écris le message.', snapshot: 'Vos connexions', upcoming: 'À venir', pending: 'En attente', completed: 'Terminées', viewAll: 'Voir les conversations', viewProfile: 'Voir le profil', showEarlier: 'Revoir ces {count} personnes', showEarlierOne: 'Revoir cette personne', hideEarlier: 'Masquer', roleAt: '{role} chez {company}', shownBefore: 'Déjà proposé', back: 'Retour aux résultats', progressConsidering: 'J’envisage {name} : {reason}', motivateQuestion: 'Avant d’écrire à {name} : que voudriez-vous demander, et pourquoi cette personne ?', motivateLabel: 'Avec vos mots', motivatePlaceholder: 'ex. J’hésite entre la banque d’affaires et le capital-risque, et vous avez travaillé dans les deux.', motivateHelp: 'Une ou deux lignes suffisent. Elles rendent le message personnel, pas un modèle.', motivateWrite: 'Rédiger mon message', motivateSkip: 'Passer, rédigez-le pour moi', drafting: 'Préparation de la demande', useful: 'Ces profils sont-ils utiles ?', yes: 'Oui', no: 'Non', feedbackSaved: 'Merci — cela nous aide à améliorer les suggestions.',
   },
 };
 
@@ -222,6 +222,11 @@ export default function DiscoveryFlow() {
   const [requestIntent, setRequestIntent] = useState('one_off');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [failedSearch, setFailedSearch] = useState(null);
+  const [searchAnnouncement, setSearchAnnouncement] = useState('');
+  const matching = useRef(null);
+  const retryButton = useRef(null);
+  const restoreRetryFocus = useRef(false);
   const [connections, setConnections] = useState([]);
   const [historyReady, setHistoryReady] = useState(false);
   const [connectionsReady, setConnectionsReady] = useState(false);
@@ -335,17 +340,28 @@ export default function DiscoveryFlow() {
     return () => { cancelled = true; };
   }, [stage, user?.id]);
 
-  async function findMatches(nextQuery, activeThreadId = threadId) {
+  // A retry is the same logical turn, not a second message in the transcript.
+  // Keep the token across attempts so the server can recover a lost reply.
+  async function findMatches(nextQuery, activeThreadId = threadId, retry = null) {
     const version = flowVersion.current;
     const message = nextQuery.trim();
-    if (!message) return;
-    setTurns(current => [...current, { role: 'user', content: message, at: new Date().toISOString() }]);
+    if (!message || matching.current) return;
+    const turnId = retry?.turnId || crypto.randomUUID();
+    matching.current = turnId;
+    setFailedSearch(retry);
+    setSearchAnnouncement('');
+    if (!retry) {
+      setTurns(current => [...current, { role: 'user', content: message, at: new Date().toISOString() }]);
+    }
     setError(''); setStage('matching'); setMatchFeedback(null); setProgress([]); setProgressTick({ line: 0, filler: 0 }); progressSeed.current = Math.floor(Math.random() * 997);
     setSelected(null); setDraft('');
     try {
       const onProgress = event => { if (version === flowVersion.current) setProgress(current => [...current, event]); };
-      const [{ data }] = await Promise.all([api.post('/discovery/matches', { query: message, thread_id: activeThreadId }, { onProgress }), pause(350)]);
+      const [{ data }] = await Promise.all([api.post('/discovery/matches', { query: message, thread_id: activeThreadId, client_turn_id: turnId }, { onProgress }), pause(350)]);
       if (version !== flowVersion.current) return;
+      restoreRetryFocus.current = Boolean(retry && document.activeElement === retryButton.current);
+      setFailedSearch(null);
+      if (retry) setSearchAnnouncement(copy.searchRecovered);
       setThreadId(data.thread_id || activeThreadId);
       refreshHistory().catch(() => {});
       const nextMatches = (data.matches || []).map((person) => ({ person, expertise: person.expertise || [], background: person.background || '', reasons: person.reasons || [] }));
@@ -371,16 +387,26 @@ export default function DiscoveryFlow() {
       }
     } catch (requestError) {
       if (version === flowVersion.current) {
-        const message = requestErrorMessage(requestError, copy);
-        setError(message);
-        setTurns(current => [...current, { role: 'assistant', kind: 'error', content: message, at: new Date().toISOString() }]);
+        const reason = requestErrorMessage(requestError, copy);
+        const actionable = reason !== copy.aiMissing && reason !== copy.aiAdmin;
+        setFailedSearch({ turnId, query: message, threadId: activeThreadId, reason, actionable });
+        setSearchAnnouncement(reason);
         setStage('clarify');
       }
+    } finally {
+      if (matching.current === turnId) matching.current = null;
     }
   }
 
+  useEffect(() => {
+    if (failedSearch || !restoreRetryFocus.current) return;
+    restoreRetryFocus.current = false;
+    composerInputRef.current?.focus({ preventScroll: true });
+  }, [failedSearch]);
+
   function submit(event) {
     event?.preventDefault();
+    if (matching.current) return;
     const nextQuery = query.trim();
     if (!nextQuery) return;
     setQuery('');
@@ -461,6 +487,9 @@ export default function DiscoveryFlow() {
 
   async function resumeSearch(id) {
     const version = ++flowVersion.current;
+    matching.current = null;
+    setFailedSearch(null);
+    setSearchAnnouncement('');
     setReopening(true);
     setHistoryError('');
     setError('');
@@ -550,6 +579,10 @@ export default function DiscoveryFlow() {
   async function reset(archive = true) {
     if (searchParams.get('thread')) { resumedFromUrl.current = null; setSearchParams({}, { replace: true }); }
     flowVersion.current += 1;
+    matching.current = null;
+    restoreRetryFocus.current = false;
+    setFailedSearch(null);
+    setSearchAnnouncement('');
     const currentThread = threadId;
     setReopening(false);
     setConnectionCategory(null);
@@ -584,7 +617,7 @@ export default function DiscoveryFlow() {
     : progressLines[Math.min(progressTick.line, progressLines.length - 1)];
 
   function composer({ showAiNote = false, home = false } = {}) {
-    return <><form className={home ? "discovery-composer discovery-home-composer" : "discovery-composer"} onSubmit={submit}><textarea data-control-radius-exempt ref={composerInputRef} value={query} enterKeyHint="send" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={2000} rows={1} placeholder={copy.placeholder} aria-label={copy.placeholder} disabled={stage === 'matching' || stage === 'drafting' || sending} /><Button size="icon" type="submit" className="send-spark" data-control-radius-exempt={home ? "" : undefined} disabled={!query.trim() || stage === 'matching' || stage === 'drafting' || sending} aria-label={t('conversations.send')}><ArrowUp /></Button></form>
+    return <><form className={home ? "discovery-composer discovery-home-composer" : "discovery-composer"} onSubmit={submit}><textarea data-control-radius-exempt ref={composerInputRef} value={query} enterKeyHint="send" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={2000} rows={1} placeholder={copy.placeholder} aria-label={copy.placeholder} disabled={(stage === 'matching' && !failedSearch) || stage === 'drafting' || sending} /><Button size="icon" type="submit" className="send-spark" data-control-radius-exempt={home ? "" : undefined} disabled={!query.trim() || stage === 'matching' || stage === 'drafting' || sending} aria-label={t('conversations.send')}><ArrowUp /></Button></form>
       {/* AI Act Art. 50: people are told they are talking to an AI. */}
       {showAiNote && <p className="discovery-ai-note" data-testid="discovery-ai-note">{copy.aiNote}</p>}</>;
   }
@@ -776,12 +809,26 @@ export default function DiscoveryFlow() {
           ? <Link key={choice.label} className="discovery-suggestion is-link" to={choice.href}>{choice.label}</Link>
           : <button type="button" key={choice.label} className="discovery-suggestion" disabled={sending} onClick={() => findMatches(choice.message)}>{choice.label}</button>)}</div>}</div></div>;
     })}</div>
+    <span className="sr-only" role="status">{searchAnnouncement}</span>
+    {failedSearch && <div className="discovery-chat-turn is-assistant is-error">
+      <span className="discovery-agent-mark" aria-hidden="true">M</span>
+      <div className="discovery-assistant-stack">
+        <p className="discovery-assistant-bubble">{stage === 'matching' ? copy.retryingSearch : failedSearch.reason}</p>
+        {failedSearch.actionable && <div className="mt-2">
+          <Button ref={retryButton} type="button" size="sm" variant="outline" aria-disabled={stage === 'matching'}
+            className="min-h-11 aria-disabled:opacity-60"
+            onClick={() => { if (!matching.current) void findMatches(failedSearch.query, failedSearch.threadId, failedSearch); }}>
+            {copy.retrySearch}
+          </Button>
+        </div>}
+      </div>
+    </div>}
     {stage === 'matching' && progressNow ? (
       <div className="discovery-chat-turn is-assistant is-working" role="status" aria-live="polite">
         <span className="discovery-agent-mark" aria-label="Ment">M</span>
         <p className="discovery-assistant-bubble" data-testid="discovery-progress"><span key={progressNow} className="discovery-progress-line">{progressNow}</span><span className="discovery-typing" aria-hidden="true"><i /><i /><i /></span></p>
       </div>
-    ) : (stage === 'matching' || stage === 'drafting') && <div className="discovery-chat-turn is-assistant is-working" role="status" aria-live="polite"><span className="discovery-agent-mark" aria-label="Ment">M</span><p className="discovery-assistant-bubble">{stage === 'matching' ? copy.finding : copy.drafting}<span className="discovery-typing" aria-hidden="true"><i /><i /><i /></span></p></div>}
+    ) : ((stage === 'matching' && !failedSearch) || stage === 'drafting') && <div className="discovery-chat-turn is-assistant is-working" role="status" aria-live="polite"><span className="discovery-agent-mark" aria-label="Ment">M</span><p className="discovery-assistant-bubble">{stage === 'matching' ? copy.finding : copy.drafting}<span className="discovery-typing" aria-hidden="true"><i /><i /><i /></span></p></div>}
     {stage === 'motivate' && selected && (
       <div className="discovery-reachout discovery-reveal" data-testid="discovery-motivate">
         <div className="discovery-assistant-message">
