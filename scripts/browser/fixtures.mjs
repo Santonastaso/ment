@@ -62,6 +62,7 @@ function fixtureApi(state, ApiError) {
         const peerId = session.mentor_id === state.user.id ? session.mentee_id : session.mentor_id;
         return !(state.hiddenPeerIds?.[state.user.id] || []).includes(peerId);
       }).map(payload);
+      if (/^\/groups\/\d+\/requests$/.test(path)) return state.groupRequests?.[path.split('/')[2]] || [];
       if (path === '/groups') return state.groups.map(group => ({ ...group, latest_message: state.messages[`/groups/${group.id}/messages`]?.at(-1)?.body || null }));
       if (path.startsWith('/directory?')) {
         // With a crowd configured, the fixture pages like the real directory.
@@ -98,6 +99,17 @@ function fixtureApi(state, ApiError) {
       }
     }
     if (method === 'post') {
+      if (/^\/groups\/\d+\/requests$/.test(path)) {
+        const id = path.split('/')[2];
+        const requests = state.groupRequests?.[id] || [];
+        const group = state.groups.find(row => String(row.id) === id);
+        const remaining = requests.filter(row => row.user_id !== body.user_id);
+        state.groupRequests[id] = remaining;
+        group.pending_count = remaining.length;
+        if (body.accept) group.member_count += 1;
+        state.unread.groupRequests = Math.max(0, (state.unread.groupRequests || 0) - 1);
+        return { ok: true };
+      }
       if (/^\/sessions\/\d+\/benefit$/.test(path)) { state.benefits = [...(state.benefits || []), { path, ...body }]; return { answer: body.answer }; }
       if (path === '/users/me/delete') { state.erased = true; return { erased: true }; }
       if (path === '/users/me/consents/cv/withdraw') {
@@ -152,6 +164,16 @@ function fixtureApi(state, ApiError) {
         return { ...state.profile };
       }
       if (path === '/discovery/matches') {
+        const recovered = state.savedMatchReplies?.[body.client_turn_id];
+        if (recovered) return recovered;
+        if (state.loseNextMatchReplyAfterSave) {
+          state.loseNextMatchReplyAfterSave = false;
+          state.savedMatchReplies = { [body.client_turn_id]: {
+            thread_id: body.thread_id || 'thread', matches: [{ ...state.peer, expertise: ['Financial modelling'] }],
+            resolved_request: body.query,
+          }};
+          throw dropped();
+        }
         if (state.calls.filter(c => c.path === path).length === 1) return { thread_id: 'thread', matches: [], clarification: 'Which finance skill would you like help with?',
           suggestions: [{ label: 'Financial modelling', message: 'Financial modelling' }] };
         // Live progress, as the real function streams it; holdMatches keeps the
@@ -366,7 +388,8 @@ export const test = base.extend({
               window.fixture.authReady=true;
               updateUser(invited);
             },
-            refreshUnreadCounts:async()=>setUnread(structuredClone(window.fixture.unread)) };
+            refreshUnreadCounts:async()=>setUnread(structuredClone(window.fixture.unread)),
+            refreshGroupRequests:async()=>setUnread(current=>({...current, groupRequests:window.fixture.unread.groupRequests || 0})) };
           return React.createElement(Context.Provider, {value}, children);
         }
         export const useAuth = () => React.useContext(Context);

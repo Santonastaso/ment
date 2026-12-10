@@ -62,7 +62,7 @@ function asModelSees(value, request) {
 }
 
 export function discoveryFixture({ candidates = [finance], turns = [], responses = [], live = false, voice = false } = {}) {
-  let thread = turns.length ? { id: 'thread', turns: structuredClone(turns) } : null;
+  let thread = turns.length ? { id: 'thread', user_id: 'viewer', turns: structuredClone(turns) } : null;
   const context = {
     user: { id: 'viewer' }, telemetry: [], calls: [], queries: [],
     env: live ? { ...process.env, AI_PROCESSING_ENABLED: 'true' } : { AI_PROCESSING_ENABLED: 'true', MISTRAL_API: 'fixture-only', MISTRAL_MODEL: 'fixture-model', DISCOVERY_VOICE: voice ? 'on' : 'off' },
@@ -94,7 +94,8 @@ export function discoveryFixture({ candidates = [finance], turns = [], responses
         throw new Error(`Unexpected RPC: ${name}`);
       },
       from(table) {
-        let mutation;
+        let mutation, inserting;
+        const filters = {};
         const result = () => {
           if (table === 'profiles') return { data: mutation === 'roles'
             ? candidates.map(({ id, role }) => ({ id, role }))
@@ -102,15 +103,22 @@ export function discoveryFixture({ candidates = [finance], turns = [], responses
           if (table === 'organizations') return { data: { type: 'intra' } };
           if (table === 'sessions' || table === 'connections') return { data: [] };
           if (table === 'discovery_threads') {
-            if (mutation) { thread = { id: 'thread', ...thread, ...mutation }; mutation = null; }
+            const matches = thread && Object.entries(filters).every(([key, value]) => thread[key] === value);
+            if (mutation && inserting) {
+              if (thread && mutation.id === thread.id) return { error: { code: '23505' }, data: null };
+              thread = { id: 'thread', ...mutation };
+              return { data: thread };
+            }
+            if (!matches) return { data: null };
+            if (mutation) thread = { ...thread, ...mutation };
             return { data: thread };
           }
           throw new Error(`Unexpected table: ${table}`);
         };
         const query = {
           select(fields) { if (table === 'profiles' && fields === 'id,role') mutation = 'roles'; return this; }, or() { return this; }, in() { return this; },
-          eq(key, value) { context.queries.push({ table, key, value }); return this; },
-          insert(value) { mutation = value; return this; }, update(value) { mutation = value; return this; },
+          eq(key, value) { context.queries.push({ table, key, value }); filters[key] = value; return this; },
+          insert(value) { mutation = value; inserting = true; return this; }, update(value) { mutation = value; return this; },
           single: async () => result(), maybeSingle: async () => result(),
           then: (resolve, reject) => Promise.resolve().then(result).then(resolve, reject),
         };
