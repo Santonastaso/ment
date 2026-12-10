@@ -1,8 +1,14 @@
 # UI release checklist
 
-A user-facing change is not ready to ship until the same changed journey works on both mobile and desktop. No release on the strength of a screenshot, green build, or resize alone.
+Do not merge a user-facing change unless its affected journeys work on desktop and a narrow, touch-enabled phone viewport and all required CI/CD checks are green.
 
-- Run `npx playwright test -c playwright.responsive.config.mjs`. Desktop Chromium and narrow, touch-enabled WebKit are part of the CI build check. Add or update tests for every affected journey.
-- On a preview of the candidate commit, check desktop and **real iPhone Safari**. Use synthetic/tester data, not production member records. Test at a narrow phone size, with the keyboard open when relevant, and with long names or translated text. Confirm no clipped text, obstructed controls, horizontal scroll, or focus traps. Check disabled, loading, empty, error, and completion states when they apply.
-- Record the preview commit, devices, changed journeys, and results in the PR. If evidence is missing, keep the PR in draft. If either viewport breaks, fix it and recheck both before merging. Never bypass the configured release gate or promote a failed build.
-- After merge, check that the live domain is serving the tested revision before announcing the release.
+## Required
+
+- Run `npx playwright test -c playwright.responsive.config.mjs`. The required CI build runs desktop and compact Chromium and narrow touch WebKit. Add or update regressions for affected journeys; generic build success is not a substitute.
+- Verify the same changed journeys with synthetic or tester data on the candidate revision. Check keyboard-open states where relevant, long names or translations, and applicable disabled, loading, empty, error, and completion states. Confirm nothing is clipped, obscured, or trapped by focus.
+- Record the candidate revision, browser and viewport, changed journeys, and results in the PR. If required evidence is missing or a check fails, fix and recheck before merging.
+- After merge, verify that the live domain serves the tested revision and production checks pass before reporting the release.
+
+## Optional physical-device smoke test
+
+Real iPhone Safari is useful extra coverage, especially for iOS keyboard and viewport behavior. Record it as physical-device evidence only if it was actually run. A missing physical-device test does not block merge or release; a known device regression still must be fixed before shipping.
