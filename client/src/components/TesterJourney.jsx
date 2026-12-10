@@ -30,7 +30,7 @@ const copy = {
     reflect: 'The meeting time has passed. Open the chat to save your private reflection.',
     waiting: 'Your reflection is saved. Your partner can complete theirs independently.',
     complete: 'Both reflections are complete. You can follow up in chat or request another meeting.',
-    refresh: 'Refresh status', chat: 'Open meeting chat', request: 'Send a request', group: 'Test a group',
+    refresh: 'Refresh status', refreshing: 'Refreshing…', refreshed: 'Partner status updated.', chat: 'Open meeting chat', request: 'Send a request', group: 'Test a group',
     error: 'Could not load the test meeting. Refresh to try again.',
     stages: ['Request', 'Response', 'Date', 'Meeting', 'Reflection', 'Follow up'],
     actor: { request: 'You · requester', response: 'Partner · recipient', propose: 'You · requester', confirm: 'Partner · recipient', scheduled: 'Both people', reflect: 'You · requester', other: 'Partner · recipient', followup: 'You · requester', declined: 'Partner · recipient', done: 'Both people' },
@@ -57,7 +57,7 @@ const copy = {
     reflect: 'L’heure de la rencontre est passée. Ouvrez la conversation pour rédiger votre bilan privé.',
     waiting: 'Votre bilan est enregistré. Votre partenaire peut terminer le sien séparément.',
     complete: 'Les deux bilans sont terminés. Poursuivez la conversation ou demandez une autre rencontre.',
-    refresh: 'Actualiser le statut', chat: 'Ouvrir la conversation', request: 'Envoyer une demande', group: 'Tester un groupe',
+    refresh: 'Actualiser le statut', refreshing: 'Actualisation…', refreshed: 'Statut du partenaire actualisé.', chat: 'Ouvrir la conversation', request: 'Envoyer une demande', group: 'Tester un groupe',
     error: 'Impossible de charger la rencontre de test. Actualisez pour réessayer.',
     stages: ['Demande', 'Réponse', 'Date', 'Rencontre', 'Bilan', 'Suivi'],
     actor: { request: 'Vous · demandeur', response: 'Partenaire · destinataire', propose: 'Vous · demandeur', confirm: 'Partenaire · destinataire', scheduled: 'Les deux personnes', reflect: 'Vous · demandeur', other: 'Partenaire · destinataire', followup: 'Vous · demandeur', declined: 'Partenaire · destinataire', done: 'Les deux personnes' },
@@ -84,7 +84,7 @@ const copy = {
     reflect: 'L’ora dell’incontro è passata. Apri la chat per salvare la tua riflessione privata.',
     waiting: 'La tua riflessione è salvata. Il partner può completare la propria separatamente.',
     complete: 'Entrambe le riflessioni sono complete. Continua in chat o richiedi un altro incontro.',
-    refresh: 'Aggiorna stato', chat: 'Apri la chat', request: 'Invia una richiesta', group: 'Prova un gruppo',
+    refresh: 'Aggiorna stato', refreshing: 'Aggiornamento…', refreshed: 'Stato del partner aggiornato.', chat: 'Apri la chat', request: 'Invia una richiesta', group: 'Prova un gruppo',
     error: 'Impossibile caricare l’incontro di prova. Aggiorna per riprovare.',
     stages: ['Richiesta', 'Risposta', 'Data', 'Incontro', 'Riflessione', 'Seguito'],
     actor: { request: 'Tu · richiedente', response: 'Partner · destinatario', propose: 'Tu · richiedente', confirm: 'Partner · destinatario', scheduled: 'Entrambe le persone', reflect: 'Tu · richiedente', other: 'Partner · destinatario', followup: 'Tu · richiedente', declined: 'Partner · destinatario', done: 'Entrambe le persone' },
@@ -169,6 +169,7 @@ export default function TesterJourney({ userId, lang }) {
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshed, setRefreshed] = useState(false);
   const [emailScenario, setEmailScenario] = useState('request');
   const [emailSending, setEmailSending] = useState(false);
   const [emailStatus, setEmailStatus] = useState('');
@@ -196,7 +197,8 @@ export default function TesterJourney({ userId, lang }) {
 
   async function refresh() {
     setRefreshing(true);
-    try { setSessions((await api.get('/sessions')).data || []); setError(false); }
+    setRefreshed(false);
+    try { setSessions((await api.get('/sessions')).data || []); setError(false); setRefreshed(true); }
     catch { setError(true); }
     finally { setRefreshing(false); }
   }
@@ -219,15 +221,18 @@ export default function TesterJourney({ userId, lang }) {
   return <section className="mx-auto mb-6 max-w-4xl rounded-[var(--panel-radius)] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5" aria-label={labels.title}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-base font-semibold">{labels.title}</h2>{!personaTesters.has(userId) && <p className="mt-1 text-sm text-muted-foreground">{labels.soloNote}</p>}</div>
-      <Button type="button" size="sm" variant="ghost" onClick={refresh} disabled={refreshing}>{labels.refresh}</Button>
     </div>
     {personaTesters.has(userId) ? <TesterPersonas key={userId} userId={userId} name={personaTesters.get(userId)} lang={lang} /> : <section aria-label={labels.solo} className="mt-4 border-t border-[var(--border-subtle)] pt-4">
       <h3 className="text-sm font-semibold">{labels.solo}</h3>
       <PracticeJourney labels={labels} lang={lang} />
     </section>}
     <section aria-label={labels.live} className="mt-5 border-t border-[var(--border-subtle)] pt-4">
-      <h3 className="text-sm font-semibold">{labels.live}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{labels.live}</h3>
+        <Button type="button" size="sm" variant="ghost" onClick={refresh} disabled={refreshing || (!sessions && !error)}>{refreshing ? labels.refreshing : labels.refresh}</Button>
+      </div>
       <p className="mt-2 text-sm" role="status">{error ? labels.error : sessions ? labels[stage] : '…'}</p>
+      <p className="text-xs text-muted-foreground" role="status">{refreshing ? labels.refreshing : refreshed ? labels.refreshed : ''}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {stage === 'ready' && sessions ? <ButtonLink size="sm" to="/explorer">{labels.request}</ButtonLink>
           : current ? <ButtonLink size="sm" to={sessionPath(current)}>{labels.chat}</ButtonLink> : null}

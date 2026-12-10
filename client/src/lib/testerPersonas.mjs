@@ -64,8 +64,7 @@ export function personaAction(state, actor, action, now = Date.now()) {
       }
       break;
     case 'reset':
-      if (state.step === 'closed' || (state.step === 'held' && state.reflections.A && state.reflections.B)) return { state: initialPersonas };
-      break;
+      return { state: initialPersonas };
     default: break;
   }
   return unchanged;

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { personaAction, initialPersonas, otherPersona } from '../lib/testerPersonas.mjs';
 import { formatDayTime } from '../lib/utils.js';
 import { Button } from './ui/button.jsx';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog.jsx';
 
 const copy = {
   en: {
@@ -11,7 +12,7 @@ const copy = {
     withdraw: 'Withdraw request', propose: 'Propose time', confirm: 'Confirm time', change: 'Ask for another time',
     cancel: 'Cancel test meeting', held: 'Simulate meeting held', remind: 'Send test reminders', date: 'Proposed date and time',
     reply: 'Chat message', send: 'Send message', reflect: 'Private test reflection', save: 'Save reflection',
-    saved: 'Your reflection is saved.', reset: 'Start a new test', waiting: 'Switch to {name} to respond.',
+    saved: 'Your reflection is saved.', reset: 'Start over', resetTitle: 'Start this test over?', resetNote: 'This clears the current A/B simulation, including drafts and email retries. Real chats, meetings and already-sent emails stay unchanged.', keep: 'Keep testing', resetDone: 'Test reset. You can send a new request.', waiting: 'Switch to {name} to respond.',
     sending: 'Sending test email…', delivered: 'Test email sent ({count}).', retry: 'Retry email',
     blocked: 'Set a deliverable notification address in Profile → Availability.', rate: 'Test email limit reached. Retry in an hour.',
     failed: 'The test action was saved, but email delivery could not be confirmed.',
@@ -23,7 +24,7 @@ const copy = {
     withdraw: 'Ritira richiesta', propose: 'Proponi orario', confirm: 'Conferma orario', change: 'Chiedi un altro orario',
     cancel: 'Annulla incontro di prova', held: 'Simula incontro avvenuto', remind: 'Invia promemoria di prova', date: 'Data e ora proposte',
     reply: 'Messaggio in chat', send: 'Invia messaggio', reflect: 'Riflessione privata di prova', save: 'Salva riflessione',
-    saved: 'La tua riflessione è salvata.', reset: 'Inizia una nuova prova', waiting: 'Passa a {name} per rispondere.',
+    saved: 'La tua riflessione è salvata.', reset: 'Ricomincia', resetTitle: 'Vuoi ricominciare la prova?', resetNote: 'Verranno cancellate la simulazione A/B, le bozze e le email da reinviare. Chat, incontri reali ed email già inviate non cambiano.', keep: 'Continua la prova', resetDone: 'Prova azzerata. Puoi inviare una nuova richiesta.', waiting: 'Passa a {name} per rispondere.',
     sending: 'Invio email di prova…', delivered: 'Email di prova inviate: {count}.', retry: 'Riprova invio',
     blocked: 'Imposta un indirizzo valido in Profilo → Disponibilità.', rate: 'Limite raggiunto. Riprova tra un’ora.',
     failed: 'Azione salvata, ma l’invio dell’email non è stato confermato.',
@@ -35,7 +36,7 @@ const copy = {
     withdraw: 'Retirer la demande', propose: 'Proposer un horaire', confirm: 'Confirmer l’horaire', change: 'Demander un autre horaire',
     cancel: 'Annuler la rencontre de test', held: 'Simuler la rencontre', remind: 'Envoyer des rappels de test', date: 'Date et heure proposées',
     reply: 'Message', send: 'Envoyer le message', reflect: 'Bilan privé de test', save: 'Enregistrer le bilan',
-    saved: 'Votre bilan est enregistré.', reset: 'Démarrer un nouveau test', waiting: 'Passez à {name} pour répondre.',
+    saved: 'Votre bilan est enregistré.', reset: 'Recommencer', resetTitle: 'Recommencer ce test ?', resetNote: 'La simulation A/B, les brouillons et les e-mails à renvoyer seront effacés. Les vraies conversations, les rencontres et les e-mails déjà envoyés ne changent pas.', keep: 'Continuer le test', resetDone: 'Test réinitialisé. Vous pouvez envoyer une nouvelle demande.', waiting: 'Passez à {name} pour répondre.',
     sending: 'Envoi de l’e-mail de test…', delivered: 'E-mails de test envoyés : {count}.', retry: 'Réessayer l’envoi',
     blocked: 'Indiquez une adresse valide dans Profil → Disponibilité.', rate: 'Limite atteinte. Réessayez dans une heure.',
     failed: 'L’action a été enregistrée, mais l’envoi n’a pas pu être confirmé.',
@@ -50,6 +51,7 @@ function restore(key) {
 
 export default function TesterPersonas({ userId, name, lang }) {
   const labels = copy[lang] || copy.en;
+  const keepTestingRef = useRef(null);
   const key = `ment-tester-personas-v1:${userId}`;
   const [journey, setJourney] = useState(() => restore(key));
   const [actor, setActor] = useState('A');
@@ -90,14 +92,24 @@ export default function TesterPersonas({ userId, name, lang }) {
     const result = personaAction(journey, actor, action);
     if (result.state === journey) return;
     save(result.state);
-    if (action.type === 'reset') setDelivery(null);
-    if (action.type === 'request' || action.type === 'message' || action.type === 'propose' || action.type === 'reflect' || action.type === 'reset') setForm({});
+    if (delivery === labels.resetDone) setDelivery(null);
+    if (['request', 'message', 'propose', 'reflect'].includes(action.type)) setForm({});
     if (result.email) void deliver({ ...result.email, scheduledAt: result.state.scheduledAt, deliveryId: crypto.randomUUID() });
+  }
+
+  function restart() {
+    if (sending) return;
+    save(personaAction(journey, actor, { type: 'reset' }).state);
+    setActor('A');
+    setForm({});
+    setFailed([]);
+    setDelivery(labels.resetDone);
   }
 
   function select(next) {
     if (next === actor) return;
     setActor(next);
+    if (delivery === labels.resetDone) setDelivery(null);
     save(personaAction(journey, next, { type: 'read' }).state);
     setForm({});
   }
@@ -106,7 +118,22 @@ export default function TesterPersonas({ userId, name, lang }) {
   const canSchedule = ['accepted', 'scheduled'].includes(journey.step);
 
   return <section id="tester-personas" aria-label={labels.title} className="mt-4 scroll-mt-4 border-t border-[var(--border-subtle)] pt-4">
-    <h3 className="text-sm font-semibold">{labels.title}</h3>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold">{labels.title}</h3>
+      <Dialog>
+        <DialogTrigger render={<Button type="button" size="sm" variant="outline" disabled={sending} />}>{labels.reset}</DialogTrigger>
+        <DialogContent showCloseButton={false} initialFocus={keepTestingRef}>
+          <DialogHeader className="pr-0">
+            <DialogTitle>{labels.resetTitle}</DialogTitle>
+            <DialogDescription>{labels.resetNote}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" ref={keepTestingRef} />}>{labels.keep}</DialogClose>
+            <DialogClose render={<Button type="button" onClick={restart} disabled={sending} />}>{labels.reset}</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
     <p className="mt-1 text-sm text-muted-foreground">{labels.note}</p>
     <div role="group" aria-label={labels.title} className="mt-3 flex flex-wrap gap-2">
       {['A', 'B'].map(role => <Button key={role} type="button" size="sm" aria-pressed={actor === role} variant={actor === role ? 'default' : 'outline'} onClick={() => select(role)}>
@@ -152,7 +179,6 @@ export default function TesterPersonas({ userId, name, lang }) {
           <label className="grid gap-1 text-sm">{labels.reflect}<textarea className="input" maxLength={4000} required {...field('reflection')} /></label>
           <Button size="sm" type="submit" disabled={sending || !form.reflection?.trim()}>{labels.save}</Button>
         </form>)}
-      {(journey.step === 'closed' || (journey.step === 'held' && journey.reflections.A && journey.reflections.B)) && <div>{button('reset', labels.reset, true)}</div>}
       <p role="status" className="text-sm text-muted-foreground">{sending ? labels.sending : delivery}</p>
       {failed.length > 0 && <div><Button type="button" size="sm" variant="outline" disabled={sending} onClick={() => void deliver(failed[0])}>{labels.retry} ({failed.length})</Button></div>}
     </div>
