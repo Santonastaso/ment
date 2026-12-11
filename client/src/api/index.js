@@ -1459,6 +1459,15 @@ async function put(url, body = {}) {
 async function del(url) {
   const viewer = await getViewer();
 
+  const message = url.match(/^\/(sessions|groups)\/(\d+)\/messages\/(\d+)$/);
+  if (message) {
+    const { data, error } = await supabase.rpc(message[1] === 'sessions' ? 'unsend_session_message' : 'unsend_group_message', {
+      p_thread_id: Number(message[2]), p_message_id: Number(message[3]),
+    });
+    if (error) throw new ApiError(error.message, error.message === 'not_found' ? 404 : 500);
+    return ok(data);
+  }
+
   if (/^\/sessions\/\d+\/delete$/.test(url)) {
     const id = Number(url.split('/')[2]);
     const { error } = await supabase.rpc('delete_peer_conversation', { p_session_id: id });

@@ -1,4 +1,7 @@
 {
+  "conversations.reflectionSavedInChat": "Reflection saved.",
+  "conversations.updateProfileSkills": "Update profile skills",
+  "conversations.addEmoji": "Add emoji",
   "conversations.title": "Messages",
   "conversations.openList": "Show message list",
   "conversations.closeList": "Hide message list",
@@ -68,6 +71,10 @@
   "conversations.restore": "Restore",
   "conversations.archiveHelp": "Removed conversations are not deleted. They stay available here and return to the inbox when someone sends a new message or request.",
   "conversations.delete": "Delete conversation",
+  "conversations.unsend": "Unsend message",
+  "conversations.unsendConfirm": "Unsend this message?",
+  "conversations.unsendDescription": "Everyone in the conversation will see that a message was deleted.",
+  "conversations.messageUnsent": "Message deleted.",
   "conversations.deleteConfirm": "Delete this conversation from your inbox? The other person will keep their copy.",
   "conversations.unreadCount": "{count} unread messages",
   "conversations.state.reply": "Reply",

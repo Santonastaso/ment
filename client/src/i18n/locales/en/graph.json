@@ -1,4 +1,6 @@
 {
+  "graph.filter.programme": "Programme",
+  "graph.filter.allProgrammes": "All programmes",
   "graph.pageTitle": "Skills & connection network",
   "graph.pageDescription": "How skills connect, and where programmes overlap. Nothing under five people is shown.",
   "graph.filter.company": "Campus",

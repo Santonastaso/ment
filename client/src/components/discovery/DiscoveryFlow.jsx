@@ -724,6 +724,9 @@ export default function DiscoveryFlow() {
                       </Link>;
                     })}
                   </div>}
+                  <ButtonLink to={`/conversations?filter=${connectionCategory}`} size="sm" variant="ghost" className="mt-2">
+                    {copy.viewAll}
+                  </ButtonLink>
                 </div>}
               </div>
   );

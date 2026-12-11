@@ -1,4 +1,7 @@
 {
+  "conversations.reflectionSavedInChat": "Riflessione salvata.",
+  "conversations.updateProfileSkills": "Aggiorna le competenze del profilo",
+  "conversations.addEmoji": "Aggiungi emoji",
   "conversations.title": "Messaggi",
   "conversations.openList": "Mostra elenco messaggi",
   "conversations.closeList": "Nascondi elenco messaggi",
@@ -68,6 +71,10 @@
   "conversations.restore": "Ripristina",
   "conversations.archiveHelp": "Le conversazioni rimosse non vengono eliminate. Restano disponibili qui e tornano nella posta in arrivo quando arriva un nuovo messaggio o una nuova richiesta.",
   "conversations.delete": "Elimina conversazione",
+  "conversations.unsend": "Rimuovi messaggio",
+  "conversations.unsendConfirm": "Rimuovere questo messaggio?",
+  "conversations.unsendDescription": "Tutti nella conversazione vedranno che un messaggio è stato eliminato.",
+  "conversations.messageUnsent": "Messaggio eliminato.",
   "conversations.deleteConfirm": "Eliminare questa conversazione dalla tua posta in arrivo? L’altra persona conserverà la propria copia.",
   "conversations.unreadCount": "{count} messaggi non letti",
   "conversations.state.reply": "Rispondi",

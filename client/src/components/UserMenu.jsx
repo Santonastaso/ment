@@ -11,6 +11,7 @@ import LanguageSwitcher from '../i18n/LanguageSwitcher.jsx';
 export default function UserMenu({ compact = false, placement = 'topbar' }) {
   const { user, session, logout } = useAuth();
   const { t } = useT();
+  const adminRole = user?.is_admin ? t(user.admin_scope === 'platform' ? 'nav.platformAdminRole' : 'nav.schoolAdminRole') : '';
   const email = session?.user?.email || '';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={compact ? user?.name || t('nav.myProfile') : undefined}
+        aria-label={compact || adminRole ? user?.name || t('nav.myProfile') : undefined}
         className={cn(
           'inline-flex h-12 items-center gap-2.5 rounded-full px-2 text-sm font-medium text-foreground',
           compact ? 'w-11' : 'w-full',
@@ -69,7 +70,10 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             {initials}
           </AvatarFallback>
         </Avatar>
-        <span className={cn('sidebar-user-label min-w-0 flex-1 truncate text-left', compact && 'is-hidden')}>{user?.name}</span>
+        <span className={cn('sidebar-user-label min-w-0 flex-1 text-left', compact && 'is-hidden')}>
+          <span className="block truncate">{user?.name}</span>
+          {adminRole && <span className="block truncate text-xs font-normal text-muted-foreground" data-testid="account-admin-role">{adminRole}</span>}
+        </span>
       </button>
 
       {open && (
@@ -89,8 +93,10 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{user?.name}</p>
               <p className="truncate text-xs text-muted-foreground">{email}</p>
+              {adminRole && <p className="mt-0.5 text-xs text-muted-foreground">{adminRole}</p>}
             </div>
           </div>
+          {!user?.is_admin && (
           <button
             type="button"
             role="menuitem"
@@ -100,6 +106,7 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
             <User className="size-5" strokeWidth={2.2} />
             {t('nav.myProfile')}
           </button>
+          )}
           <button
             type="button"
             role="menuitem"

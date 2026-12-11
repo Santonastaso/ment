@@ -24,18 +24,30 @@ export function notificationEmail(subject, paragraphs, action, link, origin) {
     subject,
     text: ['Hello,', ...paragraphs, `${action}: ${link}`, 'The Ment team', '—', footer].join('\n\n'),
     html: `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:24px 12px;background:#f6f7f5;color:#202521;font-family:Arial,Helvetica,sans-serif">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>
+:root { color-scheme: light dark; }
+@media (max-width: 480px) {
+  .notification-card { padding: 20px 16px !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .notification-body { background-color: #17191a !important; color: #f6f7f5 !important; }
+  .notification-card { background-color: #1f2321 !important; border-color: #424c46 !important; }
+  .notification-cta { background-color: #e1ece4 !important; color: #202521 !important; }
+  .notification-footer { color: #bac7be !important; }
+  .notification-footer a { color: #b6dec3 !important; }
+}
+</style></head>
+<body class="notification-body" style="margin:0;padding:24px 12px;background:#f6f7f5;color:#202521;font-family:Arial,Helvetica,sans-serif">
   <div style="max-width:520px;margin:0 auto">
     <div style="padding:0 0 20px;font-size:18px;font-weight:700;letter-spacing:.08em">MENT</div>
-    <main style="background:#fff;border:1px solid #e6e9e4;border-radius:16px;padding:32px">
+    <main class="notification-card" style="background:#fff;border:1px solid #e6e9e4;border-radius:16px;padding:32px;overflow-wrap:break-word;word-wrap:break-word">
       <h1 style="margin:0 0 24px;font-size:24px;line-height:1.3;font-weight:600">${escapeHtml(subject)}</h1>
       <p style="margin:0 0 16px;font-size:16px;line-height:1.6">Hello,</p>
       ${body}
-      <p style="margin:28px 0"><a href="${escapeHtml(link)}" style="display:inline-block;background:#202521;color:#fff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 20px;border-radius:9px">${escapeHtml(action)}</a></p>
+      <p style="margin:28px 0"><a class="notification-cta" href="${escapeHtml(link)}" style="display:inline-block;background:#202521;color:#fff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 20px;border-radius:9px">${escapeHtml(action)}</a></p>
       <p style="margin:24px 0 0;font-size:15px;line-height:1.6">The Ment team</p>
     </main>
-    <footer style="padding:20px 4px;color:#5d655f;font-size:12px;line-height:1.6">
+    <footer class="notification-footer" style="padding:20px 4px;color:#5d655f;font-size:12px;line-height:1.6">
       You’re receiving this because you have a MENT account.<br>
       <a href="${escapeHtml(settingsLink)}" style="color:#364f40">Email settings</a> · <a href="${escapeHtml(privacyLink)}" style="color:#364f40">Privacy notice</a>
     </footer>
@@ -208,7 +220,7 @@ export function isDeliverable(
     return Number.isSafeInteger(messageId) && messageId > 0 &&
       session && message && message.id === messageId &&
       message.session_id === Number(payload.session_id) &&
-      message.kind === 'message' && message.sender_id !== row.user_id &&
+      message.kind === 'message' && !message.unsent_at && message.sender_id !== row.user_id &&
       (row.user_id === session.mentor_id || row.user_id === session.mentee_id) &&
       (!message.last_read_at || new Date(message.last_read_at).getTime() < new Date(message.created_at).getTime());
   }

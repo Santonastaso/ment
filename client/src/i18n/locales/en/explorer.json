@@ -1,4 +1,8 @@
 {
+  "explorer.appliedFilters": "Applied filters",
+  "explorer.updating": "Updating results…",
+  "explorer.filteredEmptyTitle": "No people match these filters",
+  "explorer.filteredEmptyBody": "Try broadening the search or clearing the filters.",
   "explorer.applyFilters": "Apply filters",
   "explorer.sortLabel": "Sort by",
   "explorer.sortRelevance": "Relevance",

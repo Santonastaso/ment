@@ -1,7 +1,7 @@
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Smile, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -27,6 +27,7 @@ import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessag
 
 // A person's circle carries the state of the conversation, in the same
 // colours as the Home counters: Needs you, Waiting, Scheduled, Past.
+const COMPOSER_EMOJIS = ['👍', '🙌', '😊', '🎉', '🙏', '❤️'];
 const STATE_FILL = {
   needs: 'var(--status-attention-bg)',
   waiting: 'var(--status-waiting-bg)',
@@ -85,9 +86,15 @@ function appendMessage(current, row) {
 }
 
 function mergeLatestMessages(current, latest) {
-  const existing = new Set(current.map((item) => item.id));
-  const missing = latest.filter((item) => !existing.has(item.id));
-  return missing.length ? [...current, ...missing].sort((a, b) => a.id - b.id) : current;
+  const incoming = new Map(latest.map(item => [item.id, item]));
+  let changed = false;
+  const updated = current.map(item => {
+    const next = incoming.get(item.id);
+    incoming.delete(item.id);
+    if (!item.unsent_at && next?.unsent_at) { changed = true; return { ...item, ...next }; }
+    return item;
+  });
+  return changed || incoming.size ? [...updated, ...incoming.values()].sort((a, b) => a.id - b.id) : current;
 }
 
 function timelineEvent(message, t) {
@@ -126,6 +133,7 @@ export default function Conversations() {
   const requestedSession = sessionToken ? sessions.find(session => session.route_token === sessionToken) : sessions.find(session => session.id === querySessionId);
   const selectedConversationSessions = peerConversationSessions(sessions, requestedSession, user?.id);
   const selectedId = selectedConversationSessions[0]?.id || requestedSession?.id || null;
+  const peerSessionIds = selectedConversationSessions.map(session => session.id).sort((a, b) => a - b).join(',');
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const phone = usePhoneLayout();
@@ -160,7 +168,10 @@ export default function Conversations() {
   const [messages, setMessages] = useState([]);
   const [loadedThreadKey, setLoadedThreadKey] = useState('');
   const messageCacheRef = useRef(new Map());
+  // An older load must never bring back text after a removal in this view.
+  const unsentRowsRef = useRef(new Map());
   const sessionsFetchRef = useRef(0);
+  const groupsFetchRef = useRef(0);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -182,6 +193,7 @@ export default function Conversations() {
   const [editRequestDraft, setEditRequestDraft] = useState({ title: '', question: '' });
   const [editRequestSaving, setEditRequestSaving] = useState(false);
   const [reflectionTarget, setReflectionTarget] = useState(null);
+  const [reflectedSessionHere, setReflectedSessionHere] = useState(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [groupOverviewOpen, setGroupOverviewOpen] = useState(false);
   const [groupMembers, setGroupMembers] = useState([]);
@@ -191,6 +203,8 @@ export default function Conversations() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const unsendBusy = useRef(false);
+  const [unsending, setUnsending] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -198,6 +212,8 @@ export default function Conversations() {
   const shellRef = useRef(null);
   const messagesRef = useRef(null);
   const composerRef = useRef(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const emojiSelection = useRef(null);
   const preserveScrollRef = useRef(null);
   const scrolledThreadRef = useRef('');
   const senderNamesRef = useRef(new Map());
@@ -221,7 +237,11 @@ export default function Conversations() {
   const canEditRequest = flow.canEditRequest;
   const canCancelMeeting = flow.canCancelMeeting;
   const menuReflection = flow.reflectionTarget;
-  const composerActions = [];
+  const composerActions = [{ icon: Smile, label: t('conversations.addEmoji'), onSelect: () => {
+    const input = composerRef.current;
+    emojiSelection.current = input ? [input.selectionStart, input.selectionEnd] : null;
+    setEmojiOpen(true);
+  } }];
   if (!selectedGroup && selected?.isMentee && person?.id) {
     composerActions.push({ icon: CalendarPlus, label: t('conversations.newRequest'), disabled: !canRequestAgain, description: requestBlockReason, onSelect: () => setNewRequestOpen(true) });
     composerActions.push({ icon: Pencil, label: t('conversations.editRequest'), disabled: !canEditRequest, description: canEditRequest ? null : t('conversations.action.editPendingOnly'), onSelect: openEditRequest });
@@ -258,8 +278,18 @@ export default function Conversations() {
     }
   }
 
-  async function finishMeetingReflection() {
+  function insertEmoji(emoji) {
+    const [start, end] = emojiSelection.current || [draft.length, draft.length];
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    if (next.length > 6000) return;
+    setDrafts(items => ({ ...items, [threadKey]: next }));
+    setEmojiOpen(false);
+    requestAnimationFrame(() => composerRef.current?.setSelectionRange(start + emoji.length, start + emoji.length));
+  }
+
+  async function finishMeetingReflection(session) {
     await loadSessions();
+    if (session && !session.viewer_completed) setReflectedSessionHere(session.id);
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
@@ -322,30 +352,45 @@ export default function Conversations() {
   }
 
   async function loadGroups() {
+    const requestId = ++groupsFetchRef.current;
     const response = await api.get('/groups');
     const next = (response.data || []).filter((group) => group.joined);
-    setGroups(next);
+    if (requestId === groupsFetchRef.current) setGroups(next);
     return next;
+  }
+
+  function preserveRemovedMessages(key, rows) {
+    let removed = unsentRowsRef.current.get(key);
+    for (const row of rows) {
+      if (!row.unsent_at) continue;
+      if (!removed) {
+        removed = new Map();
+        unsentRowsRef.current.set(key, removed);
+      }
+      removed.set(row.id, { body: row.body, unsent_at: row.unsent_at });
+    }
+    return removed ? rows.map(row => removed.has(row.id) ? { ...row, ...removed.get(row.id) } : row) : rows;
   }
 
   async function loadMessages(id, before = null, updatePagination = true, replaceOnLoad = false) {
     const query = before ? `?before=${before}` : '';
     const { data } = await api.get(`/sessions/${id}/messages${query}`);
     if (activeThreadRef.current !== `session:${id}`) return;
+    const rows = preserveRemovedMessages(`session:${id}`, data.messages);
     const pending = pendingMessage(window.sessionStorage, user?.id, `session:${id}`);
-    if (pending && data.messages.some(item => item.client_id === pending.id)) {
+    if (pending && rows.some(item => item.client_id === pending.id)) {
       finishPendingMessage(window.sessionStorage, user?.id, `session:${id}`, pending.id);
       setDrafts(items => clearSentDraft(items, `session:${id}`, pending.body));
     }
     if (before) {
       const box = messagesRef.current;
       if (box) preserveScrollRef.current = { mode: 'prepend', height: box.scrollHeight, top: box.scrollTop };
-      setMessages((current) => [...data.messages.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
+      setMessages((current) => [...rows.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
     } else if (replaceOnLoad) {
-      setMessages(data.messages);
+      setMessages(rows);
     } else {
       preserveReadingPosition();
-      setMessages((current) => mergeLatestMessages(current, data.messages));
+      setMessages((current) => mergeLatestMessages(current, rows));
     }
     if (updatePagination) setHasOlder(data.hasMore);
   }
@@ -361,21 +406,22 @@ export default function Conversations() {
     const query = before ? `?before=${before}` : '';
     const { data } = await api.get(`/groups/${id}/messages${query}`);
     if (activeThreadRef.current !== `group:${id}`) return;
+    const rows = preserveRemovedMessages(`group:${id}`, data.messages);
     const pending = pendingMessage(window.sessionStorage, user?.id, `group:${id}`);
-    if (pending && data.messages.some(item => item.client_id === pending.id)) {
+    if (pending && rows.some(item => item.client_id === pending.id)) {
       finishPendingMessage(window.sessionStorage, user?.id, `group:${id}`, pending.id);
       setDrafts(items => clearSentDraft(items, `group:${id}`, pending.body));
     }
-    data.messages.forEach((item) => senderNamesRef.current.set(item.sender_id, item.sender_name));
+    rows.forEach((item) => senderNamesRef.current.set(item.sender_id, item.sender_name));
     if (before) {
       const box = messagesRef.current;
       if (box) preserveScrollRef.current = { mode: 'prepend', height: box.scrollHeight, top: box.scrollTop };
-      setMessages((current) => [...data.messages.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
+      setMessages((current) => [...rows.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
     } else if (replaceOnLoad) {
-      setMessages(data.messages);
+      setMessages(rows);
     } else {
       preserveReadingPosition();
-      setMessages((current) => mergeLatestMessages(current, data.messages));
+      setMessages((current) => mergeLatestMessages(current, rows));
     }
     if (updatePagination) setHasOlder(data.hasMore);
   }
@@ -433,6 +479,9 @@ export default function Conversations() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, refreshGroups)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, refreshGroups)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, refreshGroups)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages' }, ({ new: message }) => {
+        if (message.unsent_at) refreshGroups();
+      })
       .subscribe();
     window.addEventListener('focus', refreshGroups);
     return () => {
@@ -448,6 +497,9 @@ export default function Conversations() {
     const channel = supabase.channel('conversation-session-list')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, refreshSessions)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages' }, refreshSessions)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages' }, ({ new: message }) => {
+        if (message.unsent_at) refreshSessions();
+      })
       .subscribe();
     window.addEventListener('focus', refreshSessions);
     return () => {
@@ -461,7 +513,7 @@ export default function Conversations() {
     const nextThreadKey = selectedGroupId ? `group:${selectedGroupId}` : selectedId ? `session:${selectedId}` : '';
     const cachedThread = messageCacheRef.current.get(nextThreadKey);
     if (cachedThread) {
-      setMessages(cachedThread.messages);
+      setMessages(preserveRemovedMessages(nextThreadKey, cachedThread.messages));
       setHasOlder(cachedThread.hasOlder);
       setLoadedThreadKey(nextThreadKey);
     }
@@ -501,6 +553,14 @@ export default function Conversations() {
           }
           if (row.sender_id !== user?.id) api.post(`/groups/${selectedGroupId}/read`, {}).then(refreshUnreadCounts).catch(() => {});
         })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${selectedGroupId}` }, ({ new: row }) => {
+          if (!cancelled && row.unsent_at) {
+            preserveRemovedMessages(`group:${selectedGroupId}`, [row]);
+            preserveReadingPosition();
+            setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
+            loadGroups().catch(() => {});
+          }
+        })
         .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
       const refreshOnFocus = () => refresh();
       const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refresh(); };
@@ -537,6 +597,14 @@ export default function Conversations() {
         loadSessions().catch(() => {});
         loadMessages(selectedId, null, false).catch(() => {});
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages', filter: `session_id=in.(${peerSessionIds || selectedId})` }, ({ new: row }) => {
+        if (!cancelled && row.unsent_at) {
+          preserveRemovedMessages(`session:${selectedId}`, [row]);
+          preserveReadingPosition();
+          setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
+          loadSessions().catch(() => {});
+        }
+      })
       .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
     const refreshOnFocus = () => refresh();
     const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refresh(); };
@@ -544,7 +612,7 @@ export default function Conversations() {
     window.addEventListener('focus', refreshOnFocus);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => { cancelled = true; window.clearInterval(poll); window.removeEventListener('focus', refreshOnFocus); document.removeEventListener('visibilitychange', refreshWhenVisible); supabase.removeChannel(channel); };
-  }, [selectedId, selectedGroupId]);
+  }, [selectedId, selectedGroupId, peerSessionIds]);
 
   useLayoutEffect(() => {
     const box = messagesRef.current;
@@ -695,6 +763,30 @@ export default function Conversations() {
     } catch (requestError) {
       setError(errorMessage(requestError, t, t('conversations.error')));
     } finally { setArchiving(false); }
+  }
+
+  async function unsendMessage(message) {
+    const key = threadKey;
+    const collection = selectedGroupId ? 'groups' : 'sessions';
+    const parent = selectedGroupId || message.session_id || selectedId;
+    if (!parent || unsendBusy.current || message.unsent_at || message.sender_id !== user?.id) return;
+    unsendBusy.current = true;
+    try {
+      if (!(await confirm({ title: t('conversations.unsendConfirm'), description: t('conversations.unsendDescription'), confirmLabel: t('conversations.unsend') }))) return;
+      if (key !== activeThreadRef.current) return;
+      setUnsending(true);
+      setError('');
+      const { data } = await api.delete(`/${collection}/${parent}/messages/${message.id}`);
+      preserveRemovedMessages(key, [data]);
+      if (key === activeThreadRef.current) {
+        preserveReadingPosition();
+        setMessages(current => mergeLatestMessages(current, [data]));
+        requestAnimationFrame(() => composerRef.current?.focus());
+      }
+      (selectedGroupId ? loadGroups() : loadSessions()).catch(() => {});
+    } catch (err) {
+      if (key === activeThreadRef.current) setError(errorMessage(err, t, t('conversations.error')));
+    } finally { unsendBusy.current = false; setUnsending(false); }
   }
 
   async function deleteConversation() {
@@ -957,12 +1049,22 @@ export default function Conversations() {
                 </div>}
                 {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
-                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={finishMeetingReflection} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
                 </div>}
-                {itemSession.viewer_completed && itemSession.id !== lifecycleSession?.id && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={finishMeetingReflection} /></div>}
+                {itemSession.viewer_completed && itemSession.id !== lifecycleSession?.id && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} /></div>}
+                {reflectedSessionHere === itemSession.id && <div className="conversation-request-actions flex-wrap">
+                  <p role="status" className="text-sm text-muted-foreground">{t('conversations.reflectionSavedInChat')}</p>
+                  <ButtonLink to="/profile?checkin=1" size="sm" variant="ghost">{t('conversations.updateProfileSkills')}</ButtonLink>
+                </div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
                     : <div className={cn('conversation-message', message.sender_id === user?.id ? 'is-mine' : 'is-theirs')}>
-                      {selectedGroup && message.sender_id !== user?.id && <strong>{message.sender_name}</strong>}<p>{message.body}</p><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time>
+                      {selectedGroup && message.sender_id !== user?.id && <strong>{message.sender_name}</strong>}
+                      <p className={message.unsent_at ? 'italic text-muted-foreground' : undefined}>{message.unsent_at ? t('conversations.messageUnsent') : message.body}</p>
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        <time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time>
+                        {!message.unsent_at && message.sender_id === user?.id && <Button type="button" variant="ghost" size="icon-lg" disabled={unsending}
+                          onClick={() => unsendMessage(message)} aria-label={t('conversations.unsend')}><Trash2 aria-hidden="true" /></Button>}
+                      </div>
                     </div>}
                 </React.Fragment>;
               })}
@@ -979,8 +1081,17 @@ export default function Conversations() {
         )}
         {error && <p className="conversation-error" role="alert">{error}</p>}
       </div>
+      <Dialog open={emojiOpen && !!threadKey} onOpenChange={setEmojiOpen}>
+        <DialogContent className="sm:max-w-80" finalFocus={composerRef}>
+          <DialogHeader><DialogTitle>{t('conversations.addEmoji')}</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-3 justify-items-center gap-2">
+            {COMPOSER_EMOJIS.map(emoji => <Button key={emoji} type="button" variant="ghost" size="icon-lg"
+              className="text-xl" onClick={() => insertEmoji(emoji)}>{emoji}</Button>)}
+          </div>
+        </DialogContent>
+      </Dialog>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); const refreshed = await loadSessions(); navigate(sessionPath(refreshed.find(item => item.id === session.id) || session)); }} />}
-      {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={loadSessions} onClose={() => setReflectionTarget(null)} />}
+      {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={() => finishMeetingReflection(reflectionTarget)} onClose={() => setReflectionTarget(null)} />}
       <Dialog open={editRequestOpen} onOpenChange={value => { if (!editRequestSaving) setEditRequestOpen(value); }}>
         <DialogContent className="conversation-overview">
           <DialogHeader><DialogTitle>{t('conversations.editRequest')}</DialogTitle><DialogDescription>{t('conversations.action.editHelp')}</DialogDescription></DialogHeader>

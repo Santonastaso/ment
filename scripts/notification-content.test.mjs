@@ -158,3 +158,20 @@ test('meeting times are shown in Paris time, with summer time', () => {
   assert.match(reminder.text, /Thursday 12 November 2026 at 15:30 CET/);
   assert.doesNotMatch(reminder.text, /GMT|UTC/);
 });
+
+test('request email keeps the light fallback and raises dark CTA contrast', () => {
+  const msg = messageFor('session_request_received', { session_id: 42 }, 'https://ment-labs.com', 'abcdefghijklmnop');
+  assert.match(msg.html, /name="color-scheme" content="light dark"/);
+  assert.match(msg.html, /@media \(prefers-color-scheme: dark\)\s*\{[\s\S]*?\.notification-cta\s*\{\s*background-color: #e1ece4 !important;\s*color: #202521 !important;/);
+  assert.match(msg.html, /<a class="notification-cta" [^>]*background:#202521;color:#fff/);
+  assert.match(msg.html, /@media \(max-width: 480px\)\s*\{\s*\.notification-card\s*\{\s*padding: 20px 16px !important/);
+});
+
+test('notification delivery rejects unsent messages even after an abandoned claim is retried', () => {
+  const message = { id: 17, session_id: 42, kind: 'message', sender_id: mentee, created_at: '2026-09-29T11:00:00Z' };
+  for (const topic of ['session_message_received', 'session_message_unread_reminder_24h', 'session_message_unread_reminder_48h']) {
+    const notification = row(topic, mentor, { session_id: 42, message_id: 17 });
+    assert.equal(isDeliverable(notification, session, now, message), true);
+    assert.equal(isDeliverable(notification, session, now, { ...message, unsent_at: '2026-09-29T11:30:00Z' }), false);
+  }
+});

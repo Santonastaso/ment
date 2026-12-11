@@ -6,7 +6,8 @@ import { test, expect } from './fixtures.mjs';
 const source = readFileSync(new URL('../../client/src/api/index.js', import.meta.url), 'utf8');
 const getHistory = source.slice(source.indexOf("  if (url === '/discovery/threads'"), source.indexOf("  if (url === '/users/me')"));
 const delStart = source.indexOf('async function del(');
-const deleteHistory = source.slice(source.indexOf('  if (', delStart), source.indexOf("  if (/^\\/users\\/me\\/skills", delStart));
+const historyDeleteBranch = source.indexOf(String.raw`  if (/^\/discovery\/threads\/`, delStart);
+const deleteHistory = source.slice(historyDeleteBranch, source.indexOf("  if (/^\\/users\\/me\\/skills", delStart));
 
 async function historyFixture(page, { failInitial = false } = {}) {
   await page.route('**/src/api/index.js*', async route => {

@@ -1,4 +1,8 @@
 {
+  "explorer.appliedFilters": "Filtres appliqués",
+  "explorer.updating": "Actualisation des résultats…",
+  "explorer.filteredEmptyTitle": "Aucun profil ne correspond à ces filtres",
+  "explorer.filteredEmptyBody": "Élargissez la recherche ou effacez les filtres.",
   "explorer.applyFilters": "Appliquer les filtres",
   "explorer.sortLabel": "Trier par",
   "explorer.sortRelevance": "Pertinence",

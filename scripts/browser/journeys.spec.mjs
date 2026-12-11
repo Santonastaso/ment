@@ -1669,12 +1669,13 @@ test('Home categories expand into chat cards before opening a conversation @resp
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   const categories = page.getByRole('group', { name: 'Your connections' });
   await expect(categories.getByRole('button')).toHaveCount(4);
-  for (const [label, peer] of [['Needs you', 'Peer 1'], ['Waiting', 'Peer 2'], ['Scheduled', 'Peer 3'], ['Past', 'Peer 4']]) {
+  for (const [label, peer, filter] of [['Needs you', 'Peer 1', 'needs'], ['Waiting', 'Peer 2', 'waiting'], ['Scheduled', 'Peer 3', 'scheduled'], ['Past', 'Peer 4', 'past']]) {
     const bubble = categories.getByRole('button', { name: new RegExp(`^${label}.*1$`) });
     await bubble.click();
     await expect(bubble).toHaveAttribute('aria-expanded', 'true');
     const panel = page.getByRole('region', { name: new RegExp(`^${label}`) });
-    await expect(panel.getByRole('link')).toHaveCount(1);
+    await expect(panel.getByRole('link')).toHaveCount(2);
+    await expect(panel.getByRole('link', { name: 'View conversations', exact: true })).toHaveAttribute('href', `/conversations?filter=${filter}`);
     await expect(panel.getByRole('link', { name: `Open chat: ${peer}` })).toBeVisible();
     await expect(page).toHaveURL(new URL('/', page.url()).href);
   }
@@ -1822,6 +1823,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.fixture.benefits)).toEqual([{ path: '/sessions/3/benefit', answer: 'yes' }]);
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
+  await expect(page).toHaveURL(/\/(?:conversations|c\/)/);
+  await expect(page.getByRole('link', { name: 'Update profile skills' })).toHaveAttribute('href', '/profile?checkin=1');
   await expect(dialog).toBeHidden();
   await expect(page.locator('.conversation-header')).toContainText('Waiting for their reflection');
   await page.getByRole('button', { name: 'Meeting actions' }).click();
@@ -3008,6 +3011,12 @@ test('the knowledge graph opens on insights and explains a skill when it is pick
   await expect(page.getByTestId('kg-ranking').locator('li').first()).toContainText('Valuation');
   await expect(page.locator('.kg-departments')).toContainText('MSc in Finance');
   await expect(page.locator('.kg-departments li').last()).toContainText('Other programmes');
+  const program = page.getByLabel('Programme', { exact: true });
+  await expect(page.getByTestId('kg-filter-company')).toHaveCount(0);
+  await program.selectOption('MSc in Finance');
+  await expect(page.locator('.kg-departments').getByRole('button', { name: /MSc in Finance/ })).toHaveAttribute('aria-pressed', 'true');
+  await program.selectOption('');
+  await expect(page.locator('.kg-departments').getByRole('button', { name: /MSc in Finance/ })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Full screen' }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await page.getByRole('button', { name: 'Exit full screen' }).click();
@@ -3085,6 +3094,11 @@ test('school admins see four tabs, and six KPIs folded on the Overview', async (
   await page.goto('/');
   await page.evaluate(() => sessionStorage.setItem('ment.fixture.auth', JSON.stringify({ id: 'admin', name: 'Org Admin', email: 'admin@example.test', role: 'admin', onboarding_complete: true, is_admin: true, admin_scope: 'org' })));
   await page.goto('/admin');
+  await expect(page.getByTestId('account-admin-role')).toHaveText('School admin');
+  await page.getByRole('button', { name: 'Org Admin', exact: true }).click();
+  await expect(page.getByRole('menu').getByText('School admin', { exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'My profile' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   const tabs = page.locator('[data-testid^="admin-tab-"]');
   await expect(tabs).toHaveText(['Overview', 'People', 'Feedback', 'Settings'], { timeout: 30_000 });
   await expect(page.getByRole('tablist')).toHaveCount(1);
