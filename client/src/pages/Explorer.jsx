@@ -200,6 +200,15 @@ export default function Explorer() {
     setSearchParams(next);
   }
   const mobileFilterCount = advancedFilterCount + Number(Boolean(persona)) + Number(Boolean(location));
+  const appliedLabels = [
+    query && [t('explorer.searchButton'), query],
+    persona && [t('explorer.filterPersona'), t(persona === 'student' ? 'explorer.personaStudent' : 'explorer.personaAlumnus')],
+    location && [t('explorer.filterLocation'), location],
+    program && [t('explorer.filterProgram'), program],
+    cohort && [t('explorer.filterCohort'), cohort],
+    language.length > 0 && [t('explorer.filterLanguage'), language.map(code => languageChoices.find(option => option.code === code)?.label || code).join(', ')],
+    sort !== 'relevance' && [t('explorer.sortLabel'), t('explorer.sortName')],
+  ].filter(Boolean);
   const primaryFields = <>
                   <FilterField label={t('explorer.filterPersona')} value={fieldValue('persona')} onChange={value => updateField('persona', value)} options={[{ value: '', label: t('explorer.personaAny') }, { value: 'student', label: t('explorer.personaStudent') }, { value: 'alumnus', label: t('explorer.personaAlumnus') }]} />
                   <FilterField label={t('explorer.filterLocation')} value={fieldValue('location')} onChange={value => updateField('location', value)} options={[{ value: '', label: t('explorer.allLocations') }, ...(facets.locations || []).map(l => ({ value: l, label: l }))]} />
@@ -266,9 +275,17 @@ export default function Explorer() {
                     <Button type="button" onClick={() => { pendingFilters.current = draftFilters; setShowAdvancedFilters(false); }}>{t('explorer.applyFilters')}</Button>
                   </div>
                 </MobileDetail> : showAdvancedFilters && <div id="directory-advanced-filters" className="directory-filter-advanced">{advancedFields}</div>}
-                {!phone && hasActiveFilters && <div className="flex min-h-[var(--navigation-row-height)] flex-wrap items-center justify-between gap-3">
+                {hasActiveFilters && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div role="group" aria-label={t('explorer.appliedFilters')} className="min-w-0 flex-1 text-sm text-muted-foreground">
+                    <p className="break-words">{appliedLabels.map(([label, value], index) =>
+                      <React.Fragment key={label}>{index > 0 && <span aria-hidden="true"> · </span>}<span><strong className="font-medium text-foreground">{label}:</strong> {value}</span></React.Fragment>
+                    )}</p>
+                  </div>
                   <Button type="button" size="xs" variant="ghost" onClick={() => { setInputValue(''); setSearchParams({}); }}>{t('explorer.clearFilters')}</Button>
                 </div>}
+                <span role="status" className={updatingResults && dirData ? 'text-sm text-muted-foreground' : 'sr-only'}>
+                  {updatingResults && dirData ? t('explorer.updating') : ''}
+                </span>
                 {!phone && pagination}
               </div>
 
@@ -292,8 +309,8 @@ export default function Explorer() {
               ) : total === 0 ? (
                 <Surface className="page-frame">
                   <SurfaceBody className="py-12 text-center">
-                    <p className="font-medium text-foreground">{t('explorer.directoryEmptyTitle')}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{t('explorer.directoryEmptyBody')}</p>
+                    <p className="font-medium text-foreground">{t(hasActiveFilters ? 'explorer.filteredEmptyTitle' : 'explorer.directoryEmptyTitle')}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t(hasActiveFilters ? 'explorer.filteredEmptyBody' : 'explorer.directoryEmptyBody')}</p>
                   </SurfaceBody>
                 </Surface>
               ) : (

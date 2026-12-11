@@ -370,7 +370,7 @@ export default function KnowledgeGraph() {
       description={t('graph.pageDescription')}
       action={<div className="kg-header-actions">
         <div className="kg-segmented" role="group" aria-label={t('graph.view.label')}>
-          <button type="button" data-testid="kg-view-skills" aria-pressed={view === 'skills'} onClick={() => setView('skills')} data-control-radius-exempt>{t('graph.view.skills')}</button>
+          <button type="button" data-testid="kg-view-skills" aria-pressed={view === 'skills'} onClick={() => { clearFocus(); setView('skills'); }} data-control-radius-exempt>{t('graph.view.skills')}</button>
           <button type="button" data-testid="kg-view-shared" aria-pressed={view === 'shared'} onClick={() => setView('shared')} data-control-radius-exempt>{t('graph.view.shared')}</button>
         </div>
         <Button variant="outline" size="sm" onClick={() => loadGraph(company, language)} data-testid="kg-refresh"><RefreshCw className="size-4" /> {t('graph.refresh')}</Button>
@@ -424,12 +424,18 @@ export default function KnowledgeGraph() {
           </>}
           <h3>{t('graph.panel.filters')}</h3>
           <div className="kg-filters">
-            <label htmlFor="kg-company">{t('graph.filter.company')}</label>
-            {selectFilter('kg-company', isPlatform ? company : (organizations[0]?.id || ''), setCompany,
-              organizations.map(o => ({ value: o.id, label: o.name })), isPlatform ? t('graph.filter.allOrganizations') : null,
-              { 'data-testid': 'kg-filter-company', disabled: !isPlatform })}
+            {isPlatform && <>
+              <label htmlFor="kg-company">{t('graph.filter.company')}</label>
+              {selectFilter('kg-company', company, value => { clearFocus(); setCompany(value); },
+                organizations.map(o => ({ value: o.id, label: o.name })), t('graph.filter.allOrganizations'),
+                { 'data-testid': 'kg-filter-company' })}
+            </>}
+            <label htmlFor="kg-programme">{t('graph.filter.programme')}</label>
+            {selectFilter('kg-programme', departmentList.some(d => d.name === departmentFocus) ? departmentFocus : '',
+              value => { clearFocus(); setDepartmentFocus(value); if (value) setView('shared'); },
+              [...new Set(departmentList.map(d => d.name))], t('graph.filter.allProgrammes'))}
             <label htmlFor="kg-language">{t('graph.filter.language')}</label>
-            {selectFilter('kg-language', language, setLanguage, languages.map(l => ({ value: l, label: languageName(l, lang) })), t('graph.filter.allLanguages'), { 'data-testid': 'kg-filter-language' })}
+            {selectFilter('kg-language', language, value => { clearFocus(); setLanguage(value); }, languages.map(l => ({ value: l, label: languageName(l, lang) })), t('graph.filter.allLanguages'), { 'data-testid': 'kg-filter-language' })}
             <label htmlFor="kg-skill">{t('graph.filter.skill')}</label>
             {selectFilter('kg-skill', skill, setSkill, nodes.filter(n => n.kind === 'skill').map(n => ({ value: n.id, label: n.label })).sort((a, b) => a.label.localeCompare(b.label)), t('graph.filter.all'))}
           </div>

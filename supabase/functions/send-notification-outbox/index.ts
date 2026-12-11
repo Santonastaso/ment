@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
       const messageId = Number(payload.message_id);
       if (Number.isSafeInteger(messageId) && messageId > 0) {
         const { data } = await sb.from('session_messages')
-          .select('id, session_id, sender_id, kind, created_at').eq('id', messageId).maybeSingle();
+          .select('id, session_id, sender_id, kind, created_at, unsent_at').eq('id', messageId).maybeSingle();
         if (data) {
           const { data: read } = await sb.from('session_reads')
             .select('last_read_at').eq('session_id', data.session_id).eq('user_id', row.user_id).maybeSingle();

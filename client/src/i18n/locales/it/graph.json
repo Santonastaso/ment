@@ -1,4 +1,6 @@
 {
+  "graph.filter.programme": "Corso",
+  "graph.filter.allProgrammes": "Tutti i corsi",
   "graph.pageTitle": "Rete di competenze e connessioni",
   "graph.pageDescription": "Come si collegano le competenze e dove i programmi si sovrappongono. Nulla sotto le cinque persone è mostrato.",
   "graph.filter.company": "Azienda",

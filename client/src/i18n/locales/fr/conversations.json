@@ -1,4 +1,7 @@
 {
+  "conversations.reflectionSavedInChat": "Bilan enregistré.",
+  "conversations.updateProfileSkills": "Mettre à jour vos compétences",
+  "conversations.addEmoji": "Ajouter un emoji",
   "conversations.title": "Messages",
   "conversations.openList": "Afficher la liste des messages",
   "conversations.closeList": "Masquer la liste des messages",
@@ -68,6 +71,10 @@
   "conversations.restore": "Restaurer",
   "conversations.archiveHelp": "Les conversations retirées ne sont pas supprimées. Elles restent disponibles ici et reviennent dans la boîte de réception après un nouveau message ou une nouvelle demande.",
   "conversations.delete": "Supprimer la conversation",
+  "conversations.unsend": "Retirer le message",
+  "conversations.unsendConfirm": "Retirer ce message ?",
+  "conversations.unsendDescription": "Toutes les personnes de la conversation verront qu’un message a été supprimé.",
+  "conversations.messageUnsent": "Message supprimé.",
   "conversations.deleteConfirm": "Supprimer cette conversation de votre boîte de réception ? L’autre personne conservera sa copie.",
   "conversations.unreadCount": "{count} messages non lus",
   "conversations.state.reply": "Répondre",

@@ -1,4 +1,6 @@
 {
+  "graph.filter.programme": "Programme",
+  "graph.filter.allProgrammes": "Tous les programmes",
   "graph.pageTitle": "Réseau de compétences et de liens",
   "graph.pageDescription": "Comment les compétences se relient, et où les programmes se recoupent. Rien en dessous de cinq personnes n'est affiché.",
   "graph.filter.company": "Campus",

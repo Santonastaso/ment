@@ -1,4 +1,6 @@
 {
+  "nav.platformAdminRole": "Admin della piattaforma",
+  "nav.schoolAdminRole": "Admin dell’istituto",
   "nav.navigation": "Navigazione",
   "nav.openNavigation": "Apri la navigazione",
   "nav.closeNavigation": "Chiudi la navigazione",

@@ -65,6 +65,7 @@ function fixtureApi(state, ApiError) {
       if (/^\/groups\/\d+\/requests$/.test(path)) return state.groupRequests?.[path.split('/')[2]] || [];
       if (path === '/groups') return state.groups.map(group => ({ ...group, latest_message: state.messages[`/groups/${group.id}/messages`]?.at(-1)?.body || null }));
       if (path.startsWith('/directory?')) {
+        if (state.strictDirectoryEmpty && new URLSearchParams(path.split('?')[1]).has('q')) return { people: [], total: 0, facets: { languages: ['fr', 'it'] } };
         // With a crowd configured, the fixture pages like the real directory.
         if (!state.directoryCrowd) return { people: [state.peer], total: state.directoryTotal ?? 1, facets: { languages: ['fr', 'it'] } };
         const query = new URLSearchParams(path.split('?')[1]);
@@ -272,6 +273,14 @@ function fixtureApi(state, ApiError) {
       state.hiddenPeerIds ||= {};
       state.hiddenPeerIds[state.user.id] = [...new Set([...(state.hiddenPeerIds[state.user.id] || []), peerId])];
       return { id: session.id, deleted: true };
+    }
+    if (method === 'delete' && /^\/(sessions|groups)\/\d+\/messages\/\d+$/.test(path)) {
+      const pos = path.lastIndexOf('/');
+      const row = (state.messages[path.slice(0, pos)] || []).find(item => item.id === Number(path.slice(pos + 1)) && item.sender_id === state.user.id && (!item.kind || item.kind === 'message'));
+      if (!row) throw new ApiError('not_found', 404);
+      if (!row.unsent_at) Object.assign(row, { body: 'Message deleted.', unsent_at: new Date().toISOString() });
+      sessionStorage.setItem('ment.fixture.messages', JSON.stringify(state.messages));
+      return row;
     }
     // A small organisation for the admin screens, read only.
     if (method === 'get' && path.startsWith('/admin/')) {
