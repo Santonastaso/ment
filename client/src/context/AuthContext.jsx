@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import { supabase } from '../lib/supabase.js';
 
 const AuthContext = createContext(null);
@@ -150,18 +150,31 @@ export function AuthProvider({ children }) {
     }
   }
 
-  const refreshUnreadCounts = useCallback(async () => {
-    if (!session?.user?.id) { setUnreadCounts({ sessions: 0, groups: 0, sessionMessages: {}, groupMessages: {} }); return; }
-    try {
-      const { data, error } = await supabase.rpc('my_unread_message_counts');
-      if (!error && data) setUnreadCounts(current => ({
-        groupRequests: current.groupRequests,
-        sessions: data.sessions || 0,
-        groups: data.groups || 0,
-        sessionMessages: data.session_unread || {},
-        groupMessages: data.group_unread || {},
-      }));
-    } catch { /* Keep the last known badge state during a transient network error. */ }
+  // Serialize badge requests per account. A change during a fetch needs one fresh snapshot.
+  const refreshUnreadCounts = useMemo(() => {
+    let pending;
+    let dirty = false;
+    return () => {
+      if (!session?.user?.id) {
+        setUnreadCounts({ sessions: 0, groups: 0, sessionMessages: {}, groupMessages: {} });
+        return Promise.resolve();
+      }
+      if (pending) { dirty = true; return pending; }
+      pending = (async () => {
+        do {
+          dirty = false;
+          try {
+            const { data, error } = await supabase.rpc('my_unread_message_counts');
+            if (!error && data && !dirty) setUnreadCounts(current => ({
+              groupRequests: current.groupRequests,
+              sessions: data.sessions || 0, groups: data.groups || 0,
+              sessionMessages: data.session_unread || {}, groupMessages: data.group_unread || {},
+            }));
+          } catch { /* Keep the last known counts while offline. */ }
+        } while (dirty);
+      })().finally(() => { pending = null; });
+      return pending;
+    };
   }, [session?.user?.id]);
 
   // Row security shows a join request to its sender and to the group's owner,
@@ -184,7 +197,9 @@ export function AuthProvider({ children }) {
     const refreshAll = () => { refreshUnreadCounts(); refreshGroupRequests().catch(() => {}); };
     const channel = supabase.channel(`unread-messages:${session.user.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages' }, refreshUnreadCounts)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages' }, ({ new: row }) => { if (row.unsent_at) refreshUnreadCounts(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, refreshUnreadCounts)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages' }, ({ new: row }) => { if (row.unsent_at) refreshUnreadCounts(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'group_join_requests' }, refreshAll)
       // Subscribing is both the first load and every reconnection.
       .subscribe(status => { if (status === 'SUBSCRIBED') refreshAll(); });

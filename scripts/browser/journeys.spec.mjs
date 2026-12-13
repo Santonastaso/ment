@@ -200,6 +200,7 @@ test('CV import populates onboarding and can be saved', async ({ page }) => {
 test('Messages keeps the list and chat layout steady while switching conversations', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
+    window.fixture.messages['/sessions/1/messages'] = [{ id: 81, body: 'First thread only', sender_id: 'peer', created_at: new Date().toISOString() }];
     window.fixture.sessions[0].route_token = 'first-chat';
     window.fixture.sessions[1].route_token = 'second-chat';
   });
@@ -208,9 +209,11 @@ test('Messages keeps the list and chat layout steady while switching conversatio
   await expect(page.locator('.conversation-header strong')).toHaveText('Peer 1');
   await expect(page.locator('.page-transition')).toHaveCSS('animation-name', 'none');
   await page.locator('.page-transition').evaluate(element => { element.dataset.testIdentity = 'retained'; });
+  await expect(page.locator('.conversation-messages')).toContainText('First thread only');
   await page.evaluate(() => { window.fixture.holdLoads = ['/sessions/2/messages']; });
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 2' }).click();
   await expect(page).toHaveURL(/\/c\/second-chat$/);
+  await expect(page.locator('.conversation-messages')).not.toContainText('First thread only');
   await expect(page.locator('.conversation-header strong')).toHaveText('Peer 2');
   await expect(page.locator('.conversation-filters')).toBeVisible();
   await expect(page.locator('.conversation-list-item')).toHaveCount(3);
@@ -1940,6 +1943,20 @@ test('a lost send response is reconciled after reload', async ({ page }) => {
   await page.reload();
   await expect(page.locator('.conversation-messages').getByText('Already delivered')).toHaveCount(1);
   await expect(composer).toHaveValue('');
+});
+
+test('hidden chat stays unread until returning to it', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }));
+  await page.getByRole('link', { name: 'Messages' }).click();
+  await expect(page.locator('.conversation-thread')).toHaveAttribute('aria-busy', 'false');
+  const reads = () => page.evaluate(() => window.fixture.calls.filter(call => call.path.endsWith('/read')).length);
+  expect(await reads()).toBe(0);
+  await page.evaluate(() => {
+    delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(reads).toBe(1);
 });
 
 test('failed message history does not mark the chat read', async ({ page }) => {

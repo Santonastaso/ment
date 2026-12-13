@@ -324,16 +324,9 @@ export default function Conversations() {
     setGroupMembersLoading(true);
     setGroupMembersError(false);
     try {
-      const { data, error: membersError } = await supabase.from('group_members')
-        .select('user_id, role').eq('group_id', groupId);
+      const { data, error: membersError } = await supabase.rpc('chat_group_roster', { p_group_id: groupId });
       if (membersError) throw membersError;
-      const members = await Promise.all((data || []).map(async (membership) => {
-        if (membership.user_id === user?.id) {
-          return { ...membership, name: user.name };
-        }
-        const { data: profile } = await supabase.rpc('peer_profile', { p_user_id: membership.user_id });
-        return { ...membership, name: profile?.name || t('groups.memberUnknown') };
-      }));
+      const members = data.map(member => ({ ...member, name: member.name || t('groups.memberUnknown') }));
       if (activeThreadRef.current !== `group:${groupId}`) return;
       setGroupMembers(members.sort((a, b) => (b.role === 'owner') - (a.role === 'owner') || a.name.localeCompare(b.name)));
     } catch {
@@ -372,29 +365,6 @@ export default function Conversations() {
     return removed ? rows.map(row => removed.has(row.id) ? { ...row, ...removed.get(row.id) } : row) : rows;
   }
 
-  async function loadMessages(id, before = null, updatePagination = true, replaceOnLoad = false) {
-    const query = before ? `?before=${before}` : '';
-    const { data } = await api.get(`/sessions/${id}/messages${query}`);
-    if (activeThreadRef.current !== `session:${id}`) return;
-    const rows = preserveRemovedMessages(`session:${id}`, data.messages);
-    const pending = pendingMessage(window.sessionStorage, user?.id, `session:${id}`);
-    if (pending && rows.some(item => item.client_id === pending.id)) {
-      finishPendingMessage(window.sessionStorage, user?.id, `session:${id}`, pending.id);
-      setDrafts(items => clearSentDraft(items, `session:${id}`, pending.body));
-    }
-    if (before) {
-      const box = messagesRef.current;
-      if (box) preserveScrollRef.current = { mode: 'prepend', height: box.scrollHeight, top: box.scrollTop };
-      setMessages((current) => [...rows.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
-    } else if (replaceOnLoad) {
-      setMessages(rows);
-    } else {
-      preserveReadingPosition();
-      setMessages((current) => mergeLatestMessages(current, rows));
-    }
-    if (updatePagination) setHasOlder(data.hasMore);
-  }
-
   function preserveReadingPosition() {
     const box = messagesRef.current;
     if (box && box.scrollHeight - box.scrollTop - box.clientHeight > 100) {
@@ -402,28 +372,28 @@ export default function Conversations() {
     }
   }
 
-  async function loadGroupMessages(id, before = null, updatePagination = true, replaceOnLoad = false) {
+  async function loadThread(kind, id, before = null, initial = false) {
+    const key = `${kind}:${id}`;
     const query = before ? `?before=${before}` : '';
-    const { data } = await api.get(`/groups/${id}/messages${query}`);
-    if (activeThreadRef.current !== `group:${id}`) return;
-    const rows = preserveRemovedMessages(`group:${id}`, data.messages);
-    const pending = pendingMessage(window.sessionStorage, user?.id, `group:${id}`);
+    const { data } = await api.get(`/${kind}s/${id}/messages${query}`);
+    if (activeThreadRef.current !== key) return;
+    const rows = preserveRemovedMessages(key, data.messages);
+    const pending = pendingMessage(window.sessionStorage, user?.id, key);
     if (pending && rows.some(item => item.client_id === pending.id)) {
-      finishPendingMessage(window.sessionStorage, user?.id, `group:${id}`, pending.id);
-      setDrafts(items => clearSentDraft(items, `group:${id}`, pending.body));
+      finishPendingMessage(window.sessionStorage, user?.id, key, pending.id);
+      setDrafts(items => clearSentDraft(items, key, pending.body));
     }
-    rows.forEach((item) => senderNamesRef.current.set(item.sender_id, item.sender_name));
+    if (kind === 'group') rows.forEach((item) => senderNamesRef.current.set(item.sender_id, item.sender_name));
     if (before) {
       const box = messagesRef.current;
       if (box) preserveScrollRef.current = { mode: 'prepend', height: box.scrollHeight, top: box.scrollTop };
       setMessages((current) => [...rows.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
-    } else if (replaceOnLoad) {
-      setMessages(rows);
     } else {
       preserveReadingPosition();
       setMessages((current) => mergeLatestMessages(current, rows));
     }
-    if (updatePagination) setHasOlder(data.hasMore);
+    if (initial || before) setHasOlder(data.hasMore);
+    return rows;
   }
 
   async function loadOlderMessages() {
@@ -431,8 +401,8 @@ export default function Conversations() {
     if ((!selectedId && !selectedGroupId) || !oldest || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      if (selectedGroupId) await loadGroupMessages(selectedGroupId, oldest);
-      else await loadMessages(selectedId, oldest);
+      if (selectedGroupId) await loadThread('group', selectedGroupId, oldest);
+      else await loadThread('session', selectedId, oldest);
     }
     catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
     finally { setLoadingOlder(false); }
@@ -509,15 +479,11 @@ export default function Conversations() {
   }, []);
 
   useLayoutEffect(() => {
-    setHasOlder(false);
-    const nextThreadKey = selectedGroupId ? `group:${selectedGroupId}` : selectedId ? `session:${selectedId}` : '';
-    const cachedThread = messageCacheRef.current.get(nextThreadKey);
-    if (cachedThread) {
-      setMessages(preserveRemovedMessages(nextThreadKey, cachedThread.messages));
-      setHasOlder(cachedThread.hasOlder);
-      setLoadedThreadKey(nextThreadKey);
-    }
-  }, [selectedId, selectedGroupId]);
+    const cached = messageCacheRef.current.get(threadKey);
+    setMessages(cached ? preserveRemovedMessages(threadKey, cached.messages) : []);
+    setHasOlder(cached?.hasOlder ?? false);
+    if (cached) setLoadedThreadKey(threadKey);
+  }, [threadKey]);
 
   useEffect(() => {
     if (loadedThreadKey && loadedThreadKey === threadKey) {
@@ -526,92 +492,86 @@ export default function Conversations() {
   }, [loadedThreadKey, messages, hasOlder, threadKey]);
 
   useEffect(() => {
-    if (selectedGroupId) {
-      let cancelled = false;
-      const refresh = (initial = false) => loadGroupMessages(selectedGroupId, null, initial, initial)
-        .then(() => {
-          if (cancelled) return;
-          if (initial) setLoadedThreadKey(`group:${selectedGroupId}`);
-          return api.post(`/groups/${selectedGroupId}/read`, {}).then(refreshUnreadCounts);
-        })
-        .catch((requestError) => {
-          if (!cancelled) {
-            setError(errorMessage(requestError, t, t('conversations.error')));
-            if (initial) setLoadedThreadKey(`group:${selectedGroupId}`);
-          }
-        });
-      refresh(true);
-      const channel = supabase.channel(`group-${selectedGroupId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${selectedGroupId}` }, async ({ new: row }) => {
-          let name = row.sender_id === user?.id ? user.name : senderNamesRef.current.get(row.sender_id);
-          if (!cancelled) { preserveReadingPosition(); setMessages((current) => appendMessage(current, { ...row, sender_name: name || t('nav.groups') })); }
-          if (!name) {
-            const { data } = await supabase.rpc('peer_profile', { p_user_id: row.sender_id });
-            name = data?.name || t('nav.groups');
-            senderNamesRef.current.set(row.sender_id, name);
-            if (!cancelled) setMessages((current) => current.map((item) => item.id === row.id ? { ...item, sender_name: name } : item));
-          }
-          if (row.sender_id !== user?.id) api.post(`/groups/${selectedGroupId}/read`, {}).then(refreshUnreadCounts).catch(() => {});
-        })
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${selectedGroupId}` }, ({ new: row }) => {
-          if (!cancelled && row.unsent_at) {
-            preserveRemovedMessages(`group:${selectedGroupId}`, [row]);
-            preserveReadingPosition();
-            setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
-            loadGroups().catch(() => {});
-          }
-        })
-        .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
-      const refreshOnFocus = () => refresh();
-      const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refresh(); };
-      const poll = window.setInterval(refreshWhenVisible, 12_000);
-      window.addEventListener('focus', refreshOnFocus);
-      document.addEventListener('visibilitychange', refreshWhenVisible);
-      return () => { cancelled = true; window.clearInterval(poll); window.removeEventListener('focus', refreshOnFocus); document.removeEventListener('visibilitychange', refreshWhenVisible); supabase.removeChannel(channel); };
-    }
-    if (!selectedId) return undefined;
+    if (!threadKey) return;
+    const group = Boolean(selectedGroupId);
+    const id = selectedGroupId || selectedId;
+    const kind = group ? 'group' : 'session';
+    const filter = group ? `group_id=eq.${id}` : `session_id=in.(${peerSessionIds || id})`;
+    const active = () => !cancelled && activeThreadRef.current === threadKey;
+    const visible = () => active() && document.visibilityState === 'visible' && document.hasFocus();
     let cancelled = false;
-    const refresh = async (initial = false) => {
+    let connected = false;
+    let loaded = false;
+    let refreshing = false;
+    let retry = false;
+    let lastRead = null;
+
+    async function markRead(marker) {
+      if (!visible() || !loaded || marker === lastRead) return;
+      lastRead = marker;
       try {
-        await loadMessages(selectedId, null, initial, initial);
-        if (cancelled) return;
-        if (initial) setLoadedThreadKey(`session:${selectedId}`);
-        await api.post(`/sessions/${selectedId}/read`, {});
+        await api.post(`/${kind}s/${id}/read`, {});
         await refreshUnreadCounts();
-      } catch (requestError) {
-        if (!cancelled) {
-          setError(errorMessage(requestError, t, t('conversations.error')));
-          if (initial) setLoadedThreadKey(`session:${selectedId}`);
-        }
+      } catch {
+        if (lastRead === marker) lastRead = null;
       }
-    };
-    refresh(true);
-    const channel = supabase.channel(`session-${selectedId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages', filter: `session_id=eq.${selectedId}` }, ({ new: row }) => {
-        if (cancelled) return;
-        preserveReadingPosition();
-        setMessages((current) => appendMessage(current, row));
-        if (row.sender_id !== user?.id) api.post(`/sessions/${selectedId}/read`, {}).then(refreshUnreadCounts).catch(() => {});
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${selectedId}` }, () => {
-        loadSessions().catch(() => {});
-        loadMessages(selectedId, null, false).catch(() => {});
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages', filter: `session_id=in.(${peerSessionIds || selectedId})` }, ({ new: row }) => {
-        if (!cancelled && row.unsent_at) {
-          preserveRemovedMessages(`session:${selectedId}`, [row]);
-          preserveReadingPosition();
-          setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
-          loadSessions().catch(() => {});
+    }
+
+    async function refresh() {
+      if (!active()) return;
+      if (refreshing) { retry = true; return; }
+      refreshing = true;
+      try {
+        const rows = await loadThread(kind, id, null, !loaded);
+        if (!active() || !rows) return;
+        loaded = true;
+        setLoadedThreadKey(threadKey);
+        await markRead(rows.at(-1)?.id ?? 'empty');
+      } catch (error) {
+        if (active()) {
+          setError(errorMessage(error, t, t('conversations.error')));
+          setLoadedThreadKey(threadKey);
         }
+      } finally {
+        refreshing = false;
+        if (retry && active()) { retry = false; void refresh(); }
+      }
+    }
+
+    void refresh();
+    const channel = supabase.channel(`${kind}-${id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: `${kind}_messages`, filter }, ({ new: row }) => {
+        if (!active()) return;
+        const name = row.sender_id === user?.id ? user.name : senderNamesRef.current.get(row.sender_id);
+        if (group && !name) { void refresh(); return; }
+        preserveReadingPosition();
+        setMessages(current => appendMessage(current, group ? { ...row, sender_name: name } : row));
+        if (!loaded) retry = true;
+        else if (row.sender_id !== user?.id) void markRead(row.id);
       })
-      .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
-    const refreshOnFocus = () => refresh();
-    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refresh(); };
-    const poll = window.setInterval(refreshWhenVisible, 12_000);
-    window.addEventListener('focus', refreshOnFocus);
-    document.addEventListener('visibilitychange', refreshWhenVisible);
-    return () => { cancelled = true; window.clearInterval(poll); window.removeEventListener('focus', refreshOnFocus); document.removeEventListener('visibilitychange', refreshWhenVisible); supabase.removeChannel(channel); };
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: `${kind}_messages`, filter }, ({ new: row }) => {
+        if (!active() || !row.unsent_at) return;
+        preserveRemovedMessages(threadKey, [row]);
+        preserveReadingPosition();
+        setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
+      });
+    if (!group) channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${id}` }, refresh);
+    channel.subscribe(status => {
+      connected = status === 'SUBSCRIBED';
+      if (connected) void refresh();
+    });
+    const resume = () => { if (visible() && !refreshing) void refresh(); };
+    // Realtime handles healthy connections. Poll only while reconnecting.
+    const poll = window.setInterval(() => { if (!connected || !loaded) resume(); }, 12_000);
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+      supabase.removeChannel(channel);
+    };
   }, [selectedId, selectedGroupId, peerSessionIds]);
 
   useLayoutEffect(() => {
@@ -714,7 +674,7 @@ export default function Conversations() {
       const response = await api.put(`/sessions/${sessionId}`, body);
       setSessions((items) => items.map((item) => item.id === sessionId ? response.data : item));
       preserveScrollRef.current = null;
-      loadMessages(sessionId, null, false).catch(() => {});
+      loadThread('session', sessionId).catch(() => {});
       loadSessions().catch(() => {});
       if (body.status === 'scheduled') Promise.resolve(refreshPendingAcceptances?.()).catch(() => {});
       if (['cancelled', 'declined'].includes(body.status) && !['all', 'past'].includes(filter)) {
