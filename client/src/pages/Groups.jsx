@@ -21,21 +21,8 @@ function requestExpiryLabel(value, t) {
   return t('conversations.expiresIn', { days });
 }
 
-export default function Groups() {
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+function useGroupReview(load, refreshGroupRequests, saving, setSaving) {
   const { t } = useT();
-  const { refreshGroupRequests } = useAuth();
-  const [confirm, confirmDialog] = useConfirm();
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [joinTarget, setJoinTarget] = useState(null);
-  const [reason, setReason] = useState('');
   const [reviewTarget, setReviewTarget] = useState(null);
   const [requests, setRequests] = useState([]);
   const [reviewState, setReviewState] = useState('idle');
@@ -55,8 +42,61 @@ export default function Groups() {
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewState]);
-  const listVersion = useRef(0);
-  const [groupActionsTarget, setGroupActionsTarget] = useState(null);
+  function openReview(group) {
+    setReviewTarget(group);
+    setRequests([]);
+    void loadRequests(group);
+  }
+
+  function closeReview() {
+    reviewVersion.current += 1;
+    reviewFetch.current = false;
+    restoreReviewFocus.current = false;
+    setReviewTarget(null);
+  }
+
+  async function loadRequests(group, retry = false) {
+    if (reviewFetch.current) return;
+    reviewFetch.current = true;
+    restoreReviewFocus.current = retry;
+    const version = ++reviewVersion.current;
+    setReviewState(retry ? 'retrying' : 'loading');
+    setReviewError('');
+    try {
+      const { data } = await api.get(`/groups/${group.id}/requests`);
+      if (version !== reviewVersion.current) return;
+      if (!Array.isArray(data)) throw new Error('invalid_group_requests');
+      setRequests(data);
+      setReviewState('ready');
+    } catch {
+      if (version === reviewVersion.current) setReviewState('error');
+    } finally {
+      if (version === reviewVersion.current) reviewFetch.current = false;
+    }
+  }
+
+  async function reviewRequest(request, accept) {
+    if (saving || reviewSave.current) return;
+    reviewSave.current = true;
+    setSaving(true); setReviewError('');
+    try {
+      await api.post(`/groups/${reviewTarget.id}/requests`, { user_id: request.user_id, accept });
+      setRequests(current => current.filter(item => item.user_id !== request.user_id));
+      await Promise.all([load(), refreshGroupRequests().catch(() => {})]);
+    } catch {
+      setReviewError(t('groups.error.save'));
+    } finally {
+      reviewSave.current = false;
+      setSaving(false);
+    }
+  }
+
+
+  return { reviewTarget, requests, reviewState, reviewError, reviewHeader, openReview, closeReview, loadRequests, reviewRequest };
+}
+
+function useGroupRoster(load, confirm) {
+  const { t } = useT();
   const [manageTarget, setManageTarget] = useState(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [roster, setRoster] = useState({ members: [], candidates: [] });
@@ -65,6 +105,71 @@ export default function Groups() {
   const [manageError, setManageError] = useState('');
   const [rosterRevision, setRosterRevision] = useState(0);
 
+  useEffect(() => {
+    if (!manageTarget) return;
+    let cancelled = false;
+    setManageLoading(true);
+    setRoster({ members: [], candidates: [] });
+    const timer = setTimeout(async () => {
+      const { data, error: rosterError } = await supabase.rpc('group_member_directory', {
+        p_group_id: manageTarget.id, p_query: memberSearch.trim() || null,
+      });
+      if (!cancelled) {
+        if (rosterError || !Array.isArray(data?.members) || !Array.isArray(data?.candidates)) {
+          setManageError(t('groups.membersError'));
+        } else { setRoster(data); setManageError(''); }
+        setManageLoading(false);
+      }
+    }, memberSearch ? 250 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [manageTarget?.id, memberSearch, rosterRevision]);
+
+  async function changeMember(member, add) {
+    if (!manageTarget || manageSaving) return;
+    if (!add && !(await confirm(t('groups.confirmRemove', { name: member.name })))) return;
+    await updateRoster('manage_group_member', member.id, { p_add: add });
+  }
+
+  async function changeAdmin(member, admin) {
+    if (!manageTarget?.is_owner || manageSaving) return;
+    await updateRoster('manage_group_admin', member.id, { p_admin: admin });
+  }
+
+  async function updateRoster(rpc, userId, options) {
+    setManageSaving(true); setManageError('');
+    try {
+      const { error } = await supabase.rpc(rpc, {
+        p_group_id: manageTarget.id, p_user_id: userId, ...options,
+      });
+      if (error) throw error;
+      setRosterRevision(current => current + 1);
+      await load();
+    } catch { setManageError(t('groups.error.save')); }
+    finally { setManageSaving(false); }
+  }
+
+  return { manageTarget, setManageTarget, memberSearch, setMemberSearch, roster, manageLoading, manageSaving, manageError, setManageError, changeMember, changeAdmin };
+}
+
+export default function Groups() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { t } = useT();
+  const { refreshGroupRequests } = useAuth();
+  const [confirm, confirmDialog] = useConfirm();
+  const [groups, setGroups] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [joinTarget, setJoinTarget] = useState(null);
+  const [reason, setReason] = useState('');
+  const { reviewTarget, requests, reviewState, reviewError, reviewHeader, openReview, closeReview, loadRequests, reviewRequest } = useGroupReview(load, refreshGroupRequests, saving, setSaving);
+  const { manageTarget, setManageTarget, memberSearch, setMemberSearch, roster, manageLoading, manageSaving, manageError, setManageError, changeMember, changeAdmin } = useGroupRoster(load, confirm);
+  const listVersion = useRef(0);
+  const [groupActionsTarget, setGroupActionsTarget] = useState(null);
   const tab = params.get('tab') === 'explore' ? 'explore' : 'mine';
   function setTab(next) {
     setParams(current => {
@@ -114,24 +219,6 @@ export default function Groups() {
       return next;
     }, { replace: true });
   }, [groups, params, setParams]);
-
-  useEffect(() => {
-    if (!manageTarget) return;
-    let cancelled = false;
-    setManageLoading(true);
-    const timer = setTimeout(async () => {
-      const { data, error: rosterError } = await supabase.rpc('group_member_directory', {
-        p_group_id: manageTarget.id, p_query: memberSearch.trim() || null,
-      });
-      if (!cancelled) {
-        if (rosterError || !Array.isArray(data?.members) || !Array.isArray(data?.candidates)) {
-          setManageError(t('groups.membersError'));
-        } else { setRoster(data); setManageError(''); }
-        setManageLoading(false);
-      }
-    }, memberSearch ? 250 : 0);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [manageTarget?.id, memberSearch, rosterRevision]);
 
   async function createGroup() {
     if (name.trim().length < 2 || saving) return;
@@ -184,84 +271,6 @@ export default function Groups() {
       await load(); setJoinTarget(null);
     } catch { setError(t('groups.error.save')); }
     finally { setSaving(false); }
-  }
-
-  function openReview(group) {
-    setReviewTarget(group);
-    setRequests([]);
-    void loadRequests(group);
-  }
-
-  function closeReview() {
-    reviewVersion.current += 1;
-    reviewFetch.current = false;
-    restoreReviewFocus.current = false;
-    setReviewTarget(null);
-  }
-
-  async function loadRequests(group, retry = false) {
-    if (reviewFetch.current) return;
-    reviewFetch.current = true;
-    restoreReviewFocus.current = retry;
-    const version = ++reviewVersion.current;
-    setReviewState(retry ? 'retrying' : 'loading');
-    setReviewError('');
-    try {
-      const { data } = await api.get(`/groups/${group.id}/requests`);
-      if (version !== reviewVersion.current) return;
-      if (!Array.isArray(data)) throw new Error('invalid_group_requests');
-      setRequests(data);
-      setReviewState('ready');
-    } catch {
-      if (version === reviewVersion.current) setReviewState('error');
-    } finally {
-      if (version === reviewVersion.current) reviewFetch.current = false;
-    }
-  }
-
-  async function reviewRequest(request, accept) {
-    if (saving || reviewSave.current) return;
-    reviewSave.current = true;
-    setSaving(true); setReviewError('');
-    try {
-      await api.post(`/groups/${reviewTarget.id}/requests`, { user_id: request.user_id, accept });
-      setRequests(current => current.filter(item => item.user_id !== request.user_id));
-      await Promise.all([load(), refreshGroupRequests().catch(() => {})]);
-    } catch {
-      setReviewError(t('groups.error.save'));
-    } finally {
-      reviewSave.current = false;
-      setSaving(false);
-    }
-  }
-
-  async function changeMember(member, add) {
-    if (!manageTarget || manageSaving) return;
-    if (!add && !(await confirm(t('groups.confirmRemove', { name: member.name })))) return;
-    setManageSaving(true); setManageError('');
-    try {
-      const { error: changeError } = await supabase.rpc('manage_group_member', {
-        p_group_id: manageTarget.id, p_user_id: member.id, p_add: add,
-      });
-      if (changeError) throw changeError;
-      setRosterRevision(current => current + 1);
-      await load();
-    } catch { setManageError(t('groups.error.save')); }
-    finally { setManageSaving(false); }
-  }
-
-  async function changeAdmin(member, admin) {
-    if (!manageTarget?.is_owner || manageSaving) return;
-    setManageSaving(true); setManageError('');
-    try {
-      const { error: changeError } = await supabase.rpc('manage_group_admin', {
-        p_group_id: manageTarget.id, p_user_id: member.id, p_admin: admin,
-      });
-      if (changeError) throw changeError;
-      setRosterRevision(current => current + 1);
-      await load();
-    } catch { setManageError(t('groups.error.save')); }
-    finally { setManageSaving(false); }
   }
 
   return (

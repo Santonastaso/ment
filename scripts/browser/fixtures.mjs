@@ -467,6 +467,9 @@ export const test = base.extend({
             sessionStorage.removeItem('ment.fixture.pendingNotificationEmail');
             return {data:true,error:null};
           }
+          if(name==='chat_group_roster') return {data:(state.groupMembers[args.p_group_id]||[]).map(m=>({
+            ...m,name:m.user_id===state.user.id?state.user.name:state.groupProfiles[m.user_id]?.name
+          })),error:null};
           if(name==='group_member_directory') {
             const members=state.groupMembers[args.p_group_id]||[];
             const query=args.p_query?.toLowerCase();

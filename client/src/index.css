@@ -1111,11 +1111,9 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .surface-header { gap: .75rem; }
   .surface-header > :last-child { padding-left: 0; }
   .surface-header > :last-child > :is(button, select, [data-slot="button"]) { max-width: 100%; }
-  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { width: 100%; justify-content: flex-start; }
+  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { justify-content: flex-start; }
   .directory-filter { min-width: 0; }
-}
-@media (max-width: 700px) { .directory-search-panel { position: static; } }
-@media (max-width: 700px) {
+  .directory-search-panel { position: static; }
   .directory-filter-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .directory-more-filters { grid-column: 1 / -1; }
   .directory-filter-advanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1138,7 +1136,6 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .page-tabs { overflow-x: auto; scrollbar-width: none; }
   .page-tabs::-webkit-scrollbar { display: none; }
   .page-tab { flex: 0 0 auto; }
-  .conversation-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); margin-inline: 8px; }
   .conversation-list { overflow-x: hidden; }
   .conversation-message { max-width: calc(100% - 8px); }
 }
@@ -1147,7 +1144,6 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .profile-identity-fact-wide { grid-column: auto; }
   .profile-identity-row { align-items: flex-start; }
   .profile-identity-main { width: 100%; }
-  .conversation-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1001px) and (max-width: 1200px) { .conversations-shell { grid-template-columns: 296px minmax(0, 1fr); } }
 @media (max-width: 1000px) {
@@ -1159,15 +1155,11 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .conversation-peer-link, .conversation-header-actions > [data-slot="button"] { min-width: 44px; min-height: 44px; }
   .conversation-header { grid-template-columns: 44px 44px minmax(0, 1fr) auto; gap: 4px; margin: 12px 16px 0; padding: 8px 0; }
   .conversation-header-actions { gap: 3px; }
-  .conversation-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .conversation-messages { padding-inline: 16px; }
   .conversation-composer { width: calc(100% - 32px); }
   .conversation-list > header { justify-content: space-between; padding: 0 16px; }
   .conversation-list-heading { position: static; }
   .conversation-list-content { animation: none; }
-}
-@media (max-width: 700px) {
-  .directory-results .person-row:not(.person-row-skeleton) .person-row-actions { width: auto; }
 }
 
 @layer components {
