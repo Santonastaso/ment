@@ -85,3 +85,49 @@ test('profile source text expires after 30 days, including historical drafts', a
     await db.close();
   }
 });
+
+test('one provider per session, with stale claim recovery and a redacted inbox snapshot', async () => {
+  const db = new PGlite();
+  const peer = '10000000-0000-0000-0000-000000000002';
+  try {
+    await db.exec(`
+      create schema auth;
+      create role anon; create role authenticated; create role service_role;
+      create function auth.role() returns text language sql as $$ select 'service_role'::text $$;
+      create function auth.uid() returns uuid language sql as $$ select '${userId}'::uuid $$;
+      create table auth.users(id uuid primary key);
+      insert into auth.users values ('${userId}'), ('${peer}');
+      create table public.sessions(id bigint primary key, status text, scheduled_at timestamptz, mentor_id uuid, mentee_id uuid);
+      create table public.calendar_events(session_id bigint, scheduled_for timestamptz, provider text, owner_id uuid);
+      insert into public.sessions values (1, 'scheduled', now(), '${userId}', '${peer}');
+      create function public.my_sessions() returns jsonb language sql as $$
+        select jsonb_agg(to_jsonb(s)) from public.sessions s
+      $$;
+      create function public.peer_profile(id uuid) returns jsonb language sql as $$
+        select jsonb_build_object('id',id,'name','Redacted')
+      $$;
+    `);
+    await db.exec(await migration('20261004101000_0067_calendar_reconciliation.sql'));
+    await db.exec(await migration('20261214120000_meeting_claim.sql'));
+    await db.exec(await migration('20261214120100_inbox_snapshot.sql'));
+    const claim = async (provider, owner) => (await db.query(
+      'select public.claim_calendar_event(1, $1, $2::uuid) as token', [provider, owner])).rows[0].token;
+    assert.ok(await claim('google', userId));
+    assert.equal(await claim('microsoft', peer), null);
+    await db.exec("update public.calendar_event_claims set claimed_at = now() - interval '3 minutes'");
+    assert.ok(await claim('microsoft', peer));
+    await db.exec(`
+      insert into public.calendar_events select id, scheduled_at, 'microsoft', mentee_id from public.sessions;
+      delete from public.calendar_event_claims;
+    `);
+    assert.equal(await claim('google', userId), null);
+    assert.equal(await claim('microsoft', peer), null);
+    await db.exec("update public.sessions set scheduled_at = now() + interval '1 day'");
+    assert.equal(await claim('google', userId), null);
+    assert.ok(await claim('microsoft', peer));
+    const { rows } = await db.query('select public.my_inbox() as inbox');
+    assert.deepEqual(rows[0].inbox.peers, { [peer]: { id: peer, name: 'Redacted' } });
+  } finally {
+    await db.close();
+  }
+});

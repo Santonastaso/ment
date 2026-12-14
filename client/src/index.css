@@ -1145,6 +1145,7 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
   .profile-identity-row { align-items: flex-start; }
   .profile-identity-main { width: 100%; }
 }
+@media (min-width: 1001px) { .conversation-thread .inbox-load-error { display: none; } }
 @media (min-width: 1001px) and (max-width: 1200px) { .conversations-shell { grid-template-columns: 296px minmax(0, 1fr); } }
 @media (max-width: 1000px) {
   .conversations-shell { grid-template-columns: 1fr; }

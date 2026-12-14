@@ -131,6 +131,19 @@ def main() -> int:
     old_args = request_args(first)
     old_request = created("old-style call creates a request", *send(old_args))
 
+    status, snapshot = call("POST", "/rest/v1/rpc/my_inbox", student, {})
+    peers = snapshot.get("peers", {}) if isinstance(snapshot, dict) else {}
+    rows = snapshot.get("sessions", []) if isinstance(snapshot, dict) else []
+    check("inbox returns the new session and only related profiles",
+          status == 200 and any(row["id"] == old_request for row in rows)
+          and first in peers and second not in peers, f"status={status}")
+    profile_status, profile = call("POST", "/rest/v1/rpc/peer_profile", student, {"p_user_id": first})
+    check("inbox profile matches the redacted single-member response",
+          profile_status == 200 and isinstance(profile, dict) and peers.get(first) == profile,
+          f"status={profile_status}")
+    status, body = call("POST", "/rest/v1/rpc/my_inbox", None, {})
+    check("signed-out inbox is refused", denied(status, body), f"status={status}")
+
     # 2. Signed out, the function is not callable at all.
     status, body = call("POST", "/rest/v1/rpc/request_conversation", None, request_args(second))
     check("signed-out call is refused", denied(status, body), f"{status} {code_of(body)} {message_of(body)[:60]}")

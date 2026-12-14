@@ -1,3 +1,4 @@
+import { useMeetingClock } from '../../lib/useMeetingClock.js';
 import { errorMessage } from '../../lib/errors.mjs';
 import { formatDay } from '../../lib/utils.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -229,6 +230,9 @@ export default function DiscoveryFlow() {
   const restoreRetryFocus = useRef(false);
   const [connections, setConnections] = useState([]);
   const [historyReady, setHistoryReady] = useState(false);
+  useMeetingClock(connections);
+  const [connectionsFailed, setConnectionsFailed] = useState(false);
+  const [retryConnections, setRetryConnections] = useState(0);
   const [connectionsReady, setConnectionsReady] = useState(false);
   const [connectionCategory, setConnectionCategory] = useState(null);
   const [sessionId, setSessionId] = useState(null);
@@ -333,12 +337,22 @@ export default function DiscoveryFlow() {
   useEffect(() => {
     if (!user?.id || stage !== 'ask') return;
     let cancelled = false;
-    api.get('/sessions')
-      .then(({ data }) => { if (!cancelled) setConnections(data || []); })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setConnectionsReady(true); });
-    return () => { cancelled = true; };
-  }, [stage, user?.id]);
+    let sequence = 0;
+    function refresh() {
+      const request = ++sequence;
+      api.get('/sessions')
+        .then(({ data }) => {
+          if (cancelled || request !== sequence) return;
+          setConnections(data || []);
+          setConnectionsFailed(false);
+        })
+        .catch(() => { if (!cancelled && request === sequence) setConnectionsFailed(true); })
+        .finally(() => { if (!cancelled && request === sequence) setConnectionsReady(true); });
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { cancelled = true; window.removeEventListener('focus', refresh); };
+  }, [stage, user?.id, retryConnections]);
 
   // A retry is the same logical turn, not a second message in the transcript.
   // Keep the token across attempts so the server can recover a lost reply.
@@ -750,6 +764,14 @@ export default function DiscoveryFlow() {
           </div>
         </div>
         <div className="discovery-home-row">
+        {connectionsFailed && <div role="alert" className="text-sm">
+          <p>{t('conversations.loadFailed')}</p>
+          <Button type="button" variant="outline" onClick={() => {
+            setConnectionsFailed(false);
+            setConnectionsReady(false);
+            setRetryConnections(n => n + 1);
+          }}>{t('components.ics.retry')}</Button>
+        </div>}
         {(!historyReady || !connectionsReady) ? (
           <div className="discovery-meta-row discovery-home-skeleton" role="status" aria-label={t('common.loading')}>
             <div className="discovery-recent-row"><Skeleton className="size-[var(--connection-control-size)] rounded-full" /></div>

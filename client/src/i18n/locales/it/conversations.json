@@ -2,6 +2,7 @@
   "conversations.reflectionSavedInChat": "Riflessione salvata.",
   "conversations.updateProfileSkills": "Aggiorna le competenze del profilo",
   "conversations.addEmoji": "Aggiungi emoji",
+  "conversations.loadFailed": "Impossibile aggiornare le conversazioni.",
   "conversations.title": "Messaggi",
   "conversations.openList": "Mostra elenco messaggi",
   "conversations.closeList": "Nascondi elenco messaggi",

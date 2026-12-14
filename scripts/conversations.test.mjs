@@ -164,3 +164,18 @@ test('internal criteria stay private and only unfinished searches resume', () =>
   assert.equal(resumableSearch({ id: '1', archived: true, turns: [{ role: 'assistant', kind: 'draft' }] }), false);
   assert.equal(resumableSearch({ id: '1', turns: [{ role: 'assistant', kind: 'no_match' }] }), false);
 });
+
+test('both participants move from scheduled to live to reflection at the exact boundaries', () => {
+  for (const isMentor of [true, false]) {
+    const meeting = { status: 'scheduled', scheduled_at: new Date(now).toISOString(), duration_minutes: 30, isMentor, needs_my_completion: true };
+    assert.equal(sessionJourney(meeting, now - 1), 'meeting_set');
+    for (const time of [now, now + 1800000 - 1]) {
+      assert.equal(sessionJourney(meeting, time), 'in_progress');
+      assert.equal(conversationState(meeting, time), 'scheduled');
+      assert.equal(needsMeetingReflection(meeting, time), false);
+      assert.equal(peerSessionFlow([meeting], meeting, 'viewer', true, time).reflectionTarget, null);
+    }
+    assert.equal(sessionJourney(meeting, now + 1800000), 'reflect');
+    assert.equal(needsMeetingReflection(meeting, now + 1800000), true);
+  }
+});

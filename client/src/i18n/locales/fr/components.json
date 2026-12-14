@@ -1,4 +1,5 @@
 {
+  "components.ics.pending": "Une invitation est en cours de traitement. Réessayez dans un instant.",
   "components.ics.existing": "Une invitation existe déjà pour ce rendez-vous.",
   "components.ics.inProgress": "Rendez-vous en cours",
   "components.ics.retry": "Réessayer",

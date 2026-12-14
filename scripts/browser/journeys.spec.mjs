@@ -1965,6 +1965,10 @@ test('failed message history does not mark the chat read', async ({ page }) => {
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 2' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await page.evaluate(() => window.fixture.calls.some(call => call.path === '/sessions/2/read'))).toBe(false);
+  await page.evaluate(() => { window.fixture.failGet = null; });
+  await page.getByRole('alert').getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.fixture.calls.some(call => call.path === '/sessions/2/read'))).toBe(true);
 });
 
 test('all profile sections stay visible at phone width', async ({ page }) => {
