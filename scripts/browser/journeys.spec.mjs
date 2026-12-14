@@ -2932,12 +2932,14 @@ test('a member can switch AI off and delete their account', async ({ page }) => 
   await expect(page.getByRole('dialog')).toContainText(/never sent to the AI/);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.fixture.calls.find(call => call.method === 'put' && call.path === '/users/me')?.body)).toEqual({ ai_opt_out: true });
-  // Reading a CV needs AI, so the import is gone while it is off.
+  // Return from Settings to check the CV controls on the profile.
+  await page.locator('.profile-settings-link').click();
   await page.getByText('Experience', { exact: true }).click();
   await expect(page.getByRole('button', { name: '+ Add entry' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Update from CV' })).toHaveCount(0);
 
-  await page.getByText('Data', { exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
   await page.getByTestId('delete-account').click();
   const confirm = page.getByTestId('delete-account-confirm');
   await expect(confirm).toBeDisabled();
