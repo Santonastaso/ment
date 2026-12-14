@@ -112,7 +112,7 @@ function liveStage(session, due) {
   if (session.viewer_completed) return session.status === 'completed' ? 'complete' : 'waiting';
   if (session.status === 'completed') return 'reflect';
   if (!session.scheduled_at) return 'agree';
-  return new Date(session.scheduled_at).getTime() <= Date.now() ? 'reflect' : 'set';
+  return needsMeetingReflection(session) ? 'reflect' : 'set';
 }
 
 function PracticeJourney({ labels, lang }) {

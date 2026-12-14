@@ -312,9 +312,7 @@ async function enrichSession(session, viewerId, cache = new Map()) {
     } catch { /* noop */ }
   }
 
-  const scheduled = session.scheduled_at ? new Date(session.scheduled_at) : null;
   const myCompleted = isMentor ? session.mentor_completed_at : session.mentee_completed_at;
-  const needs_my_completion = !!((isMentor || isMentee) && scheduled && scheduled < new Date() && !myCompleted);
   // True once the viewer has submitted their own reflection/completion, even
   // if the counterpart hasn't yet (so status is still 'scheduled'). Used to
   // move the session out of the viewer's active lists into Past meetings.
@@ -327,7 +325,6 @@ async function enrichSession(session, viewerId, cache = new Map()) {
     isMentor,
     isMentee,
     topics,
-    needs_my_completion,
     viewer_completed,
     reflection: isMentee ? session.reflection : undefined,
     mentor_reflection: isMentor ? session.mentor_reflection : undefined,
@@ -545,10 +542,11 @@ async function get(url) {
   }
 
   if (url === '/sessions') {
-    const { data, error } = await supabase.rpc('my_sessions');
+    const { data, error } = await supabase.rpc('my_inbox');
     if (error) throw new ApiError(error.message);
-    const cache = new Map();
-    const enriched = await Promise.all((data || []).map((s) => enrichSession(s, viewer.id, cache)));
+    const cache = new Map(Object.entries(data.peers).map(([id, peer]) =>
+      [`${viewer.id}:${id}`, peer ? shapeUser(peer) : null]));
+    const enriched = await Promise.all(data.sessions.map(s => enrichSession(s, viewer.id, cache)));
     return ok(enriched);
   }
   if (/^\/sessions\/\d+\/messages(?:\?.*)?$/.test(url)) {

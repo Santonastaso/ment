@@ -41,8 +41,12 @@ test('a participant can join during the meeting and sees reflection after it end
   const card = page.getByTestId('meeting-next-step');
   await expect(card).toContainText('Meeting in progress');
   await expect(card.getByRole('link', { name: 'Join meeting' })).toBeVisible();
+  await expect(page.locator('.conversation-header')).toContainText('Meeting in progress');
+  await expect(page.getByText('Reflect now', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).getByTestId('conversation-reflection-badge')).toHaveCount(0);
   await page.clock.fastForward(31 * 60000);
   await expect(card).toContainText('Did you meet?');
+  await expect(page.getByRole('button', { name: 'Reflect now' })).toBeVisible();
   await expect(card.getByRole('link')).toHaveCount(0);
 });
 
@@ -61,4 +65,42 @@ test('an expired Outlook connection offers reconnect and keeps the personal copy
   await dialog.getByRole('button', { name: 'Send Outlook / Teams invite' }).click();
   await expect(dialog.getByRole('button', { name: 'Connect Outlook' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Download personal copy/ })).toBeEnabled();
+});
+
+for (const route of ['/', '/conversations']) {
+  test('failed session load can recover on ' + route + ' @responsive', async ({ page }) => {
+    await page.evaluate(() => sessionStorage.setItem('ment.fixture.failGet', '/sessions'));
+    await page.goto(route);
+    const alert = page.getByRole('alert').filter({ hasText: 'Could not refresh your conversations' });
+    await expect(alert).toBeVisible();
+    await page.evaluate(() => { window.fixture.failGet = null; });
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toHaveCount(0);
+    if (route === '/') await expect(page.getByText(/Needs you/).first()).toBeVisible();
+    else await expect(page.getByText('Peer 1', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  });
+}
+
+test('a declined calendar connection links back to the same meeting', async ({ page }) => {
+  const state = Buffer.from(JSON.stringify({ sessionId: 2, provider: 'microsoft' })).toString('base64url');
+  await page.goto('/calendar/callback?state=' + state + '.fixture&error=access_denied');
+  await page.getByRole('link', { name: 'Return to messages' }).click();
+  await expect(page.locator('.conversation-header')).toContainText('Peer 2');
+});
+
+test('an idle inbox moves a meeting out of Scheduled at its end without an open chat', async ({ page }) => {
+  await page.clock.install();
+  await page.evaluate(() => {
+    const session = window.fixture.sessions[0];
+    session.scheduled_at = new Date(Date.now() - 60000).toISOString();
+    session.duration_minutes = 30;
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify([session]));
+  });
+  await page.goto('/conversations?filter=scheduled');
+  await expect(page.locator('.conversation-list-item')).toContainText('Meeting in progress');
+  await page.clock.fastForward(30 * 60000);
+  await expect(page.locator('.conversation-list-item')).toHaveCount(0);
+  await expect(page.getByText('Nothing here right now.')).toBeVisible();
+  await page.getByRole('button', { name: /Needs you/ }).click();
+  await expect(page.getByTestId('conversation-reflection-badge')).toBeVisible();
 });

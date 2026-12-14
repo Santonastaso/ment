@@ -1,4 +1,5 @@
 {
+  "components.ics.pending": "Invito in elaborazione. Riprova tra poco.",
   "components.ics.existing": "Esiste già un invito per questo incontro.",
   "components.ics.inProgress": "Incontro in corso",
   "components.ics.retry": "Riprova",

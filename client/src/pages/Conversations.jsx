@@ -1,3 +1,4 @@
+import { useMeetingClock } from '../lib/useMeetingClock.js';
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -64,6 +65,7 @@ function stateLabel(session, state, t, lang) {
   if (stage === 'agree_time') return t('conversations.journey.agreeTimeShort');
   if (stage === 'time_proposed') return t('conversations.journey.timeProposedShort');
   if (stage === 'time_waiting') return t('conversations.journey.timeWaitingShort');
+  if (stage === 'in_progress') return t('components.ics.inProgress');
   if (stage === 'reflect') return t('conversations.state.markComplete');
   if (stage === 'waiting_for_other_reflection') return t('conversations.journey.waitingReflectionShort');
   if (stage === 'complete') return t('conversations.journey.completeShort');
@@ -163,9 +165,12 @@ export default function Conversations() {
   // rendered together inside the thread.
   const conversationList = useMemo(() => conversationThreads(sessions, user?.id), [sessions, user?.id]);
   const peerHistoryAvailable = supportsPeerConversationHistory(sessions);
-  const visibleItems = useMemo(() => conversationListItems(sessions, groups, filter, user?.id), [sessions, groups, filter, user?.id]);
+  const clock = useMeetingClock(sessions);
+  const visibleItems = useMemo(() => conversationListItems(sessions, groups, filter, user?.id), [sessions, groups, filter, user?.id, clock]);
 
   const [messages, setMessages] = useState([]);
+  const [failedThread, setFailedThread] = useState('');
+  const [retryThread, setRetryThread] = useState(0);
   const [loadedThreadKey, setLoadedThreadKey] = useState('');
   const messageCacheRef = useRef(new Map());
   // An older load must never bring back text after a removal in this view.
@@ -174,6 +179,8 @@ export default function Conversations() {
   const groupsFetchRef = useRef(0);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [inboxFailed, setInboxFailed] = useState(false);
+  const [retryInbox, setRetryInbox] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [drafts, setDrafts] = useState(() => pendingDrafts(window.sessionStorage, user?.id));
@@ -227,7 +234,7 @@ export default function Conversations() {
   const lifecycleSession = selectedGroup ? null : flow.current;
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
-  const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'reflect'].includes(lifecycleStage);
+  const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'in_progress', 'reflect'].includes(lifecycleStage);
   useEffect(() => {
     if (location.state?.calendarSession === lifecycleSession?.id && lifecycleSession) {
       navigate(location.pathname + location.search, { replace: true, state: null });
@@ -253,7 +260,7 @@ export default function Conversations() {
     composerActions.push({ icon: CircleX, label: t('conversations.withdraw'), disabled: !flow.canWithdraw, description: flow.canWithdraw ? null : t('conversations.action.withdrawPendingOnly'), onSelect: () => setWithdrawOpen(true), destructive: true });
   }
   if (!selectedGroup && selected) {
-    const futureMeeting = !!lifecycleSession?.scheduled_at && new Date(lifecycleSession.scheduled_at) > new Date();
+    const futureMeeting = lifecycleStage !== 'reflect' && !!lifecycleSession?.scheduled_at;
     composerActions.push({ icon: CircleX, label: t(futureMeeting ? 'conversations.journey.cancelMeeting' : 'conversations.journey.didNotMeet'), disabled: !canCancelMeeting, description: canCancelMeeting ? null : t('conversations.action.cancelScheduledOnly'), onSelect: () => cancelUnheldMeeting(lifecycleSession.id, futureMeeting), destructive: true });
   }
   if (!selectedGroup && selected) {
@@ -416,6 +423,7 @@ export default function Conversations() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setInboxFailed(false);
     Promise.all([loadSessions(), loadGroups()])
       .then(([nextSessions, nextGroups]) => {
         if (cancelled) return;
@@ -439,17 +447,15 @@ export default function Conversations() {
         else if (nextGroups[0]) navigate(groupPath(nextGroups[0]), { replace: true });
         else if (selectedId || selectedGroupId) setParams({}, { replace: true });
       })
-      .catch((requestError) => { if (!cancelled) setError(errorMessage(requestError, t, t('conversations.error'))); })
+      .catch(() => { if (!cancelled) setInboxFailed(true); })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [retryInbox]);
 
   useEffect(() => {
-    const refreshGroups = () => loadGroups().catch((requestError) => {
-      setError(errorMessage(requestError, t, t('conversations.error')));
-    });
+    const refreshGroups = () => loadGroups().catch(() => setInboxFailed(true));
     const channel = supabase.channel('conversation-group-list')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, refreshGroups)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, refreshGroups)
@@ -466,9 +472,15 @@ export default function Conversations() {
   }, []);
 
   useEffect(() => {
-    const refreshSessions = () => loadSessions().catch((requestError) => {
-      setError(errorMessage(requestError, t, t('conversations.error')));
-    });
+    // A message and the corresponding session update arrive together.
+    let timer;
+    const refreshSessions = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        loadSessions().catch(() => setInboxFailed(true));
+      }, 150);
+    };
     const channel = supabase.channel('conversation-session-list')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, refreshSessions)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages' }, refreshSessions)
@@ -478,6 +490,7 @@ export default function Conversations() {
       .subscribe();
     window.addEventListener('focus', refreshSessions);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('focus', refreshSessions);
       supabase.removeChannel(channel);
     };
@@ -530,11 +543,12 @@ export default function Conversations() {
         const rows = await loadThread(kind, id, null, !loaded);
         if (!active() || !rows) return;
         loaded = true;
+        setFailedThread('');
         setLoadedThreadKey(threadKey);
         await markRead(rows.at(-1)?.id ?? 'empty');
-      } catch (error) {
+      } catch {
         if (active()) {
-          setError(errorMessage(error, t, t('conversations.error')));
+          setFailedThread(threadKey);
           setLoadedThreadKey(threadKey);
         }
       } finally {
@@ -577,7 +591,7 @@ export default function Conversations() {
       document.removeEventListener('visibilitychange', resume);
       supabase.removeChannel(channel);
     };
-  }, [selectedId, selectedGroupId, peerSessionIds]);
+  }, [selectedId, selectedGroupId, peerSessionIds, retryThread]);
 
   useLayoutEffect(() => {
     const box = messagesRef.current;
@@ -660,20 +674,6 @@ export default function Conversations() {
     setScheduleOpen(false);
     setScheduledAt(localDateTime(lifecycleSession?.proposed_time_at || lifecycleSession?.scheduled_at));
   }, [lifecycleSession?.id, selectedGroupId, lifecycleSession?.scheduled_at, lifecycleSession?.proposed_time_at]);
-
-  // Keep the open thread current even when neither participant sends a message.
-  const [meetingTick, tickMeeting] = useState(0);
-  useEffect(() => {
-    const start = Date.parse(lifecycleSession?.scheduled_at);
-    const end = start + (lifecycleSession?.duration_minutes || 60) * 60000;
-    const now = Date.now();
-    const next = [start, end, Date.parse(lifecycleSession?.proposed_time_at)]
-      .filter(time => time > now).sort((a, b) => a - b)[0];
-    if (!next) return;
-    const timer = setTimeout(() => tickMeeting(n => n + 1), Math.min(next - now + 10, 2147483647));
-    return () => clearTimeout(timer);
-  }, [meetingTick, lifecycleSession?.scheduled_at, lifecycleSession?.duration_minutes, lifecycleSession?.proposed_time_at]);
-
 
   useEffect(() => {
     if (!selected?.isMentee || selected.status !== 'scheduled' || selected.mentee_acknowledged_at) return;
@@ -861,6 +861,12 @@ export default function Conversations() {
     </Button>;
   }
 
+  const inboxAlert = inboxFailed && (
+    <div className="inbox-load-error p-3 text-sm" role="alert">
+      <p>{t('conversations.loadFailed')}</p>
+      <Button type="button" variant="outline" onClick={() => setRetryInbox(n => n + 1)}>{t('components.ics.retry')}</Button>
+    </div>
+  );
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
                 session={lifecycleSession} busy={transitioning}
@@ -901,6 +907,7 @@ export default function Conversations() {
           <div className="mobile-filter-list">{FILTERS.map(filterButton)}</div>
         </MobileDetail>}
         <div id="conversation-list-chats" className="conversation-list-scroll" aria-busy={pageLoading}>
+        {inboxAlert}
         {pageLoading ? (
           <div className="conversation-list-skeleton" role="status" aria-label={t('common.loading')}>
             {Array.from({ length: 7 }, (_, index) => (
@@ -911,7 +918,7 @@ export default function Conversations() {
               </div>
             ))}
           </div>
-        ) : conversationList.length === 0 && groups.length === 0 ? (
+        ) : conversationList.length === 0 && groups.length === 0 ? !inboxFailed && (
           <div className="conversation-empty">
             <MessageCircle />
             <strong>{t('conversations.emptyTitle')}</strong>
@@ -972,7 +979,7 @@ export default function Conversations() {
       </aside>
 
       <div className={cn("conversation-thread", showStatusCard && "has-compact-status")} aria-busy={loading || threadLoading}>
-        {loading && !threadKey ? (
+        {inboxFailed && !selected && !selectedGroup && (selectedId || selectedGroupId) ? inboxAlert : loading && !threadKey ? (
           <div className="conversation-thread-pending" role="status" aria-label={t('common.loading')} />
         ) : showThreadSkeleton && !selected && !selectedGroup ? (
           <div className="conversation-thread-skeleton" role="status" aria-label={t('common.loading')}>
@@ -1001,11 +1008,16 @@ export default function Conversations() {
             </header>}
             {showStatusCard && <div className="conversation-lifecycle-dock">{lifecycleCard}</div>}
             <div className="conversation-messages" ref={messagesRef}>
+              {inboxAlert}
               {showThreadSkeleton ? <div className="conversation-messages-skeleton" role="status" aria-label={t('common.loading')}>
                 <Skeleton className="h-28 w-2/3 rounded-[var(--panel-radius)]" />
                 <Skeleton className="h-20 w-1/2 self-end rounded-[var(--panel-radius)]" />
                 <Skeleton className="h-24 w-3/5 rounded-[var(--panel-radius)]" />
               </div> : <>
+              {failedThread === threadKey && <div role="alert" className="p-3 text-sm">
+                <p>{t('conversations.loadFailed')}</p>
+                <Button type="button" variant="outline" onClick={() => setRetryThread(n => n + 1)}>{t('components.ics.retry')}</Button>
+              </div>}
               {hasOlder && <Button type="button" variant="ghost" size="sm" className="mx-auto mb-4 flex" disabled={loadingOlder} onClick={loadOlderMessages}>{t('conversations.loadOlder')}</Button>}
               {timelineItems.map((message, index) => {
                 const day = chatDayKey(message.created_at);

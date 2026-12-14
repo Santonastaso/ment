@@ -348,6 +348,7 @@ export const test = base.extend({
           ? JSON.parse(sessionStorage.getItem('ment.fixture.auth')) : user,
         persistAuth: sessionStorage.getItem('ment.fixture.persistAuth') === '1',
         pendingNotificationEmail: sessionStorage.getItem('ment.fixture.pendingNotificationEmail'),
+        failGet: sessionStorage.getItem('ment.fixture.failGet'),
         calendarCalls: [], calendar: JSON.parse(sessionStorage.getItem('ment.fixture.calendar') || 'null'),
         peer, calls: [], pending: [], pendingLoads: [], holdLoads: [], heldLoadStartedAt: [], nextMessageId: 10, profile: null, messages: JSON.parse(sessionStorage.getItem('ment.fixture.messages') || '{}'),
         unread: { sessions: 0, groups: 1, sessionMessages: {}, groupMessages: { 1: 2 } },

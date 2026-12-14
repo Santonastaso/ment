@@ -24,6 +24,7 @@ function providerErrorMessage(code, t) {
     return t('components.ics.notConfigured');
   }
   if (code === 'calendar_not_connected' || code === 'calendar_reconnect_required') return t('components.ics.reconnect');
+  if (code === 'calendar_creation_in_progress') return t('components.ics.pending');
   if (code === 'calendar_event_owner_only') return t('components.ics.ownerOnly');
   return t('components.ics.connectFailed');
 }
@@ -77,6 +78,7 @@ export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
       if (['calendar_not_connected', 'calendar_reconnect_required'].includes(code)) {
         setConnections(items => items.filter(item => item.provider !== provider));
       }
+      if (code === 'calendar_creation_in_progress') setProviders(null);
       setError(providerErrorMessage(code, t));
     } finally { setLoading(''); }
   }

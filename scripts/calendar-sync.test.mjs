@@ -92,6 +92,8 @@ test('event creation stops if a refreshed OAuth token cannot be saved', async ()
           update() { action = 'update'; return this; },
           delete() { action = 'delete'; return this; },
           upsert() { action = 'upsert'; return this; },
+          order() { return this; },
+          limit() { return this; },
           async maybeSingle() {
             return { data: table === 'sessions' ? session : table === 'calendar_connections' ? connection : null, error: null };
           },

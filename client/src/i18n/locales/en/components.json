@@ -1,4 +1,5 @@
 {
+  "components.ics.pending": "An invitation is being processed. Check again in a moment.",
   "components.ics.existing": "This meeting already has a calendar invitation.",
   "components.ics.inProgress": "Meeting in progress",
   "components.ics.retry": "Try again",

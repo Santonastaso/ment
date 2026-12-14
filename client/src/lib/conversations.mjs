@@ -16,7 +16,7 @@ export function conversationState(session, now = Date.now()) {
   const stage = sessionJourney(session, now);
   if (['request_received', 'agree_time', 'time_proposed', 'reflect'].includes(stage)) return 'needs';
   if (['request_sent', 'time_waiting', 'waiting_for_other_reflection'].includes(stage)) return 'waiting';
-  if (stage === 'meeting_set') return 'scheduled';
+  if (stage === 'meeting_set' || stage === 'in_progress') return 'scheduled';
   return ['complete', 'closed'].includes(stage) ? 'past' : 'closed';
 }
 
@@ -121,9 +121,13 @@ export function clearSentDraft(drafts, key, sentDraft) {
   return next;
 }
 
+export function meetingEnd(session) {
+  return Date.parse(session.scheduled_at) + (session.duration_minutes || 60) * 60000;
+}
+
 export function canCompleteMeeting(session, now = Date.now()) {
   return ['scheduled', 'completed'].includes(session?.status) && !session.viewer_completed
-    && (session.status === 'completed' || (!!session.scheduled_at && new Date(session.scheduled_at).getTime() <= now));
+    && (session.status === 'completed' || meetingEnd(session) <= now);
 }
 
 // The same participant-facing state drives the inbox, header and action card.
@@ -138,7 +142,7 @@ export function sessionJourney(session, now = Date.now()) {
   if (!['scheduled', 'completed'].includes(session.status)) return 'closed';
   if (session.viewer_completed) return session.status === 'completed' ? 'complete' : 'waiting_for_other_reflection';
   if (session.status === 'completed') return 'reflect'; // legacy rows with only the other party stamped
-  if (session.scheduled_at && new Date(session.scheduled_at).getTime() <= now) return 'reflect';
+  if (Date.parse(session.scheduled_at) <= now) return meetingEnd(session) > now ? 'in_progress' : 'reflect';
   if (session.proposed_time_at) {
     const proposedByViewer = session.isMentor
       ? session.proposed_time_by === session.mentor_id
@@ -146,13 +150,13 @@ export function sessionJourney(session, now = Date.now()) {
     return proposedByViewer ? 'time_waiting' : 'time_proposed';
   }
   if (!session.scheduled_at) return 'agree_time';
-  return new Date(session.scheduled_at).getTime() <= now ? 'reflect' : 'meeting_set';
+  return 'meeting_set';
 }
 
 export function sessionJourneyStep(stage) {
   if (['request_received', 'request_sent'].includes(stage)) return 1;
   if (['agree_time', 'time_proposed', 'time_waiting'].includes(stage)) return 2;
-  if (stage === 'meeting_set') return 3;
+  if (stage === 'meeting_set' || stage === 'in_progress') return 3;
   if (['reflect', 'waiting_for_other_reflection', 'complete'].includes(stage)) return 4;
   return null;
 }
@@ -161,8 +165,7 @@ export function sessionJourneyStep(stage) {
 // expired request into a reflection task. Reflections belong only to meetings
 // that happened (or whose completion has been explicitly recorded).
 export function needsMeetingReflection(session, now = Date.now()) {
-  if (!session || session.viewer_completed || !['scheduled', 'completed'].includes(session.status)) return false;
-  return session.status === 'completed' || session.needs_my_completion === true || canCompleteMeeting(session, now);
+  return canCompleteMeeting(session, now);
 }
 
 // Keep the inbox badge and the thread action bound to exactly the same

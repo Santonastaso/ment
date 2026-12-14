@@ -12,10 +12,8 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
   const duration = session.duration_minutes || 60;
-  const join = session.status === 'scheduled' && Date.parse(session.scheduled_at) + duration * 60000 > Date.now()
-    ? meetingLink(session.meeting_url) : '';
-  const underway = stage === 'reflect' && join;
-
+  const join = ['meeting_set', 'in_progress', 'time_waiting', 'time_proposed'].includes(stage)
+    && session.scheduled_at ? meetingLink(session.meeting_url) : '';
   const proposedTimeIsFuture = !!session.scheduled_at && new Date(session.scheduled_at).getTime() > Date.now();
   const proposalExpired = !!session.proposed_time_at && new Date(session.proposed_time_at).getTime() <= Date.now();
   const titles = {
@@ -25,9 +23,11 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
     time_proposed: t('conversations.journey.timeProposedTitle', { date: formatDayTime(session.proposed_time_at, lang) }),
     time_waiting: t('conversations.journey.timeWaitingTitle'),
     meeting_set: t('conversations.journey.meetingSetTitle', { date: time }),
-    reflect: underway ? t('components.ics.inProgress') : t('conversations.journey.reflectTitle'),
+    in_progress: t('components.ics.inProgress'),
+    reflect: t('conversations.journey.reflectTitle'),
   };
   const descriptions = {
+    in_progress: [time, duration + ' min', zone].join(' · '),
     meeting_set: `${duration} min · ${zone}`,
     request_sent: proposedTimeIsFuture
       ? t('conversations.journey.requestSentWithTime', { date: time })
@@ -46,7 +46,7 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
           <strong>{titles[stage] || conversationStatusLabel(session, t)}</strong>
           {descriptions[stage] && <span>{descriptions[stage]}</span>}
         </div>
-        {!editing && (join || !['request_received', 'reflect'].includes(stage)) && <div className="conversation-lifecycle-actions">
+        {!editing && (join || !['request_received', 'reflect', 'in_progress'].includes(stage)) && <div className="conversation-lifecycle-actions">
           {join && <a className={buttonVariants({ size: 'sm' })} href={join} target="_blank" rel="noreferrer">{t('components.ics.join')}</a>}
           {stage === 'request_sent' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t('conversations.editRequest')}</Button>}
           {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}
