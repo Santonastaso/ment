@@ -214,3 +214,25 @@ export function meetingFeedback(session, reflection, rating) {
     [session.isMentor ? 'mentor_rating' : 'mentee_rating']: rating,
   };
 }
+
+// Prefer a live or imminent meeting, then a decision, then the next booking.
+// Preserve the inbox's newest-first ordering for equally urgent requests.
+export function nextConversation(sessions, now = Date.now()) {
+  let next = null;
+  for (const session of sessions) {
+    if (session.conversation_archived) continue;
+    const stage = sessionJourney(session, now);
+    const start = Date.parse(session.scheduled_at);
+    const rank = {
+      in_progress: 0,
+      meeting_set: start <= now + 3600000 ? 1 : 3,
+      request_received: 2, time_proposed: 2, agree_time: 2,
+      reflect: 4,
+    }[stage];
+    if (rank == null) continue;
+    if (!next || rank < next.rank || (rank === next.rank && stage === 'meeting_set' && start < next.start)) {
+      next = { session, stage, rank, start };
+    }
+  }
+  return next;
+}

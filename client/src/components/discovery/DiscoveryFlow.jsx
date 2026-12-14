@@ -1,6 +1,6 @@
 import { useMeetingClock } from '../../lib/useMeetingClock.js';
 import { errorMessage } from '../../lib/errors.mjs';
-import { formatDay } from '../../lib/utils.js';
+import { formatDay, formatDayTime } from '../../lib/utils.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock3, Pencil, RefreshCw, Search, Send, ThumbsDown, ThumbsUp, Trash2, UsersRound, X } from 'lucide-react';
@@ -13,7 +13,7 @@ import { Skeleton } from '../ui/skeleton.jsx';
 import { MobileDetail } from '../MobileDetail.jsx';
 import { MobileNavigationButton, usePhoneLayout } from '../MobileNavigation.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
-import { CONVERSATION_FILTERS, conversationThreads, peerConversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
+import { nextConversation, CONVERSATION_FILTERS, conversationThreads, peerConversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
 import { homeCopy } from '../demo/homeCopy.js';
 import { avatarTint } from '../../lib/avatarTint.js';
@@ -84,6 +84,31 @@ function requestErrorMessage(error, copy) {
   if (code === 'ai_rate_limited' || code === 'ai_temporarily_unavailable' || code === 'ai_provider_unreachable') return copy.aiBusy;
   if (code === 'ai_provider_auth_failed' || code === 'ai_model_not_found') return copy.aiAdmin;
   return copy.error;
+}
+
+function NextConversation({ sessions, viewerId }) {
+  const { lang, t } = useT();
+  const next = nextConversation(sessions);
+  if (!next) return null;
+  const { session, stage } = next;
+  const peer = session.mentor_id === viewerId ? session.mentee : session.mentor;
+  const label = {
+    in_progress: 'components.ics.inProgress',
+    meeting_set: 'conversations.journey.meetingSetTitle',
+    request_received: 'conversations.journey.requestReceivedShort',
+    time_proposed: 'conversations.journey.timeProposedShort',
+    agree_time: 'conversations.journey.agreeTimeShort',
+    reflect: 'conversations.state.markComplete',
+  }[stage];
+  const name = peer?.name || t('components.match.unknown');
+  return <Link className="home-next" data-stage={stage} to={sessionPath(session)}>
+    <span className="discovery-avatar" aria-hidden="true" style={{ backgroundColor: avatarTint(name) }}>{initials(name)}</span>
+    <span className="home-next-copy">
+      <strong>{name}</strong>
+      <span>{t(label, { date: formatDayTime(session.scheduled_at, lang) })}</span>
+    </span>
+    <span className="home-next-action">{t('profile.btn.openChat')}<ChevronRight aria-hidden="true" /></span>
+  </Link>;
 }
 
 function initials(name) {
@@ -763,6 +788,9 @@ export default function DiscoveryFlow() {
             </div>
           </div>
         </div>
+        {connectionsReady && !connectionsFailed && (
+          <NextConversation sessions={connections} viewerId={user?.id} />
+        )}
         <div className="discovery-home-row">
         {connectionsFailed && <div role="alert" className="text-sm">
           <p>{t('conversations.loadFailed')}</p>
