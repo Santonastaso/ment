@@ -184,7 +184,22 @@ Deno.serve(async (req) => {
         try { providerConfig(item); return !!appOrigin() && (Deno.env.get('CALENDAR_TOKEN_ENCRYPTION_KEY') || '').length >= 32; }
         catch { return false; }
       });
-      return jsonOk({ connections: data || [], providers });
+      const sessionId = Number(body.session_id);
+      let event = null;
+      if (Number.isSafeInteger(sessionId) && sessionId > 0) {
+        const { data: session, error: sessionError } = await ctx.sb.from('sessions')
+          .select('mentor_id,mentee_id,status,scheduled_at').eq('id', sessionId).maybeSingle();
+        if (sessionError) return jsonError('calendar_status_failed', 500);
+        if (!session || ![session.mentor_id, session.mentee_id].includes(ctx.user.id)) return jsonError('not_found', 404);
+        if (session.status === 'scheduled' && session.scheduled_at) {
+          const { data: existing, error: eventError } = await ctx.sb.from('calendar_events')
+            .select('owner_id,join_url,html_url').eq('session_id', sessionId).eq('scheduled_for', session.scheduled_at)
+            .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+          if (eventError) return jsonError('calendar_status_failed', 500);
+          if (existing) event = { reused: true, join_url: existing.join_url, html_url: existing.owner_id === ctx.user.id ? existing.html_url : null };
+        }
+      }
+      return jsonOk({ connections: data || [], providers, event });
     }
     if (action === 'sync_session_events') {
       return syncSessionEvents(ctx.sb, Number(body.session_id), ctx.user.id);
@@ -221,7 +236,7 @@ Deno.serve(async (req) => {
       if (session.status !== 'scheduled' || !session.scheduled_at) return jsonError('session_not_scheduled', 409);
       const { data: existingEvent } = await ctx.sb.from('calendar_events').select('*').eq('session_id', session.id).eq('provider', provider).maybeSingle();
       if (existingEvent?.scheduled_for && new Date(existingEvent.scheduled_for).getTime() === new Date(session.scheduled_at).getTime()) {
-        return jsonOk({ provider, join_url: existingEvent.join_url, html_url: existingEvent.html_url, event_id: existingEvent.external_event_id, reused: true });
+        return jsonOk({ provider, join_url: existingEvent.join_url, html_url: existingEvent.owner_id === ctx.user.id ? existingEvent.html_url : null, reused: true });
       }
       if (existingEvent && existingEvent.owner_id !== ctx.user.id) return jsonError('calendar_event_owner_only', 403);
       const connectionOwnerId = ctx.user.id;
@@ -240,6 +255,7 @@ Deno.serve(async (req) => {
       }
       const participantIds = [session.mentor_id, session.mentee_id];
       const participants = await Promise.all(participantIds.map(async (id) => (await ctx.sb.auth.admin.getUserById(id)).data.user?.email || ''));
+      if (participants.some(email => !email)) return jsonError('calendar_participant_unavailable', 409);
       const start = new Date(session.scheduled_at);
       const end = new Date(start.getTime() + Number(session.duration_minutes || 60) * 60_000);
       let externalEventId = ''; let joinUrl = ''; let htmlUrl = '';
@@ -280,6 +296,7 @@ Deno.serve(async (req) => {
     }
     return jsonError('unsupported_action', 400);
   } catch (error) {
+    if (error instanceof Error && error.message === 'calendar_reconnect_required') return jsonError('calendar_reconnect_required', 409);
     console.error(JSON.stringify({ event: 'calendar_request_failed', error: error instanceof Error ? error.name : 'unknown' }));
     return jsonError('calendar_request_failed', 502);
   }

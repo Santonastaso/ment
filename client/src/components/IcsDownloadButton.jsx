@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Download, ExternalLink } from 'lucide-react';
-import api, { invokeUserFunction } from '../api/index.js';
-import { buildSessionIcs, downloadIcs } from '../lib/ics.js';
+import { invokeUserFunction } from '../api/index.js';
+import { buildSessionIcs, downloadIcs, meetingLink } from '../lib/ics.js';
 import { useT } from '../i18n/index.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog.jsx';
@@ -10,12 +10,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 // supabase-js surfaces a non-2xx edge response as a FunctionsHttpError whose
 // body hangs off `context`, not `data` — so the specific reason was being
 // swallowed and every failure read as "Could not connect the calendar".
-async function providerErrorMessage(error, t) {
+async function providerErrorCode(error) {
   let code = error?.message;
   const response = error?.context;
   if (response?.json) {
     try { code = (await response.clone().json())?.error || code; } catch { /* non-JSON body */ }
   }
+  return code;
+}
+
+function providerErrorMessage(code, t) {
   if (code === 'calendar_provider_not_configured' || code === 'calendar_not_configured') {
     return t('components.ics.notConfigured');
   }
@@ -24,88 +28,96 @@ async function providerErrorMessage(error, t) {
   return t('components.ics.connectFailed');
 }
 
-export default function IcsDownloadButton({ sessionId, session, className = '', label, meetingUrl }) {
-  const { t } = useT();
-  const [open, setOpen] = useState(false);
+export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
+  const { t, lang } = useT();
+  const sessionId = session.id;
+  const peer = session.isMentor ? session.mentee : session.mentor;
+  const [open, setOpen] = useState(defaultOpen);
   const [connections, setConnections] = useState([]);
-  const [providers, setProviders] = useState([]);
+  const [providers, setProviders] = useState(null);
   const [loading, setLoading] = useState('');
   const [created, setCreated] = useState(null);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const join = meetingLink(created?.join_url || session.meeting_url);
+  const eventLink = meetingLink(created?.html_url);
 
   useEffect(() => {
+    if (!open || created) return;
     let cancelled = false;
-    setCreated(null); setError('');
-    invokeUserFunction('calendar-provider', { action: 'status' })
-      .then(({ data, error: invokeError }) => {
-        if (invokeError || data?.error) throw invokeError || new Error(data.error);
+    setProviders(null);
+    setError('');
+    invokeUserFunction('calendar-provider', { action: 'status', session_id: sessionId })
+      .then(({ data, error }) => {
         if (cancelled) return;
+        if (error || !Array.isArray(data?.providers)) throw new Error();
         setConnections(data.connections || []);
-        setProviders(data.providers || []);
+        setProviders(data.providers);
+        if (data.event) setCreated(data.event);
       })
-      .catch(() => { if (!cancelled) { setConnections([]); setProviders([]); } });
+      .catch(() => { if (!cancelled) setError(t('components.ics.connectFailed')); });
     return () => { cancelled = true; };
-  }, [sessionId, session?.scheduled_at]);
+  }, [open, created, sessionId, attempt, t]);
 
-  async function connect(provider) {
+  async function submit(provider, connected) {
+    if (loading) return;
     setLoading(provider); setError('');
     try {
-      const { data, error: invokeError } = await invokeUserFunction('calendar-provider', { action: 'authorization_url', provider, session_id: sessionId });
-      if (invokeError || data?.error) throw invokeError || new Error(data.error);
-      window.location.assign(data.url);
-    } catch (requestError) {
-      setError(await providerErrorMessage(requestError, t));
-      setLoading('');
-    }
-  }
-
-  async function createEvent(provider) {
-    setLoading(provider); setError('');
-    try {
-      const { data, error: invokeError } = await invokeUserFunction('calendar-provider', { action: 'create_event', provider, session_id: sessionId });
-      if (invokeError || data?.error) throw invokeError || new Error(data.error);
+      const action = connected ? 'create_event' : 'authorization_url';
+      const { data, error } = await invokeUserFunction('calendar-provider', { action, provider, session_id: sessionId });
+      if (error || data?.error) throw error || new Error(data.error);
+      if (!connected) {
+        window.location.assign(data.url);
+        return;
+      }
       setCreated(data);
+      onCreated(data);
     } catch (requestError) {
-      setError(await providerErrorMessage(requestError, t));
+      const code = await providerErrorCode(requestError);
+      if (['calendar_not_connected', 'calendar_reconnect_required'].includes(code)) {
+        setConnections(items => items.filter(item => item.provider !== provider));
+      }
+      setError(providerErrorMessage(code, t));
     } finally { setLoading(''); }
   }
 
-  async function download() {
-    setLoading('ics'); setError('');
+  function download() {
     try {
-      const current = session || (await api.get('/sessions/' + sessionId)).data;
-      if (!current?.scheduled_at) throw new Error('no_scheduled_at');
-      // The calendar entry is named for whoever the viewer is meeting, not the
-      // session's internal title — "Event 61" tells nobody anything.
-      const peer = current.isMentor ? current.mentee : current.mentor;
       const summary = t('components.ics.summary', { name: peer?.name || t('components.match.unknown') });
       const slug = (peer?.name || 'ment').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      downloadIcs(`chat-with-${slug}.ics`, buildSessionIcs(current, current.mentor, current.mentee, { summary }));
+      downloadIcs(`chat-with-${slug || 'ment'}.ics`, buildSessionIcs({ ...session, meeting_url: join }, session.mentor, session.mentee, { summary }));
       setOpen(false);
-    } catch {
-      setError(t('components.ics.downloadFailed'));
-    } finally { setLoading(''); }
+    } catch { setError(t('components.ics.downloadFailed')); }
   }
 
-  const connected = new Set(connections.map((item) => item.provider));
-  const actionLabel = label || t('components.ics.addToCalendar');
-
   return <>
-    <Button type="button" size="sm" className={className} onClick={() => setOpen(true)}><CalendarDays aria-hidden="true" />{actionLabel}</Button>
+    <Button type="button" size="sm" variant={join ? 'outline' : 'default'} onClick={() => setOpen(true)}>
+      <CalendarDays aria-hidden="true" />{t('components.ics.addToCalendar')}
+    </Button>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
+      <DialogContent className="calendar-options">
         <DialogHeader>
-          <DialogTitle>{t('components.ics.addToCalendar')}</DialogTitle>
-          <DialogDescription>{t('components.ics.chooseMethod')}</DialogDescription>
+          <DialogTitle>{t('components.ics.summary', { name: peer?.name || t('components.match.unknown') })}</DialogTitle>
+          <DialogDescription>
+            {new Date(session.scheduled_at).toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })} · {session.duration_minutes || 60} min
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2">
-          {providers.length === 0 && <p className="text-sm text-muted-foreground">{t('components.ics.noProvider')}</p>}
-          {providers.map(provider => <Button key={provider} type="button" variant="outline" className="w-full justify-start" disabled={!!loading} onClick={() => connected.has(provider) ? createEvent(provider) : connect(provider)}><CalendarDays aria-hidden="true" />{loading === provider ? t('common.loading') : t(`components.ics.${connected.has(provider) ? 'add' : 'connect'}.${provider}`)}</Button>)}
-          <Button type="button" variant="outline" className="w-full justify-start" disabled={!!loading} onClick={download}><Download aria-hidden="true" />{loading === 'ics' ? t('components.ics.downloading') : t('components.ics.download')}</Button>
-          {(created?.html_url || created?.join_url || meetingUrl) && <a className="inline-flex items-center gap-2 rounded-[var(--control-radius)] px-4 py-2 text-sm font-medium hover:bg-[var(--control-surface)]" href={created?.html_url || created?.join_url || meetingUrl} target="_blank" rel="noreferrer"><ExternalLink className="size-4" aria-hidden="true" />{created?.html_url ? t('components.ics.openEvent') : t('components.ics.join')}</a>}
-        </div>
-        {created && <p role="status" className="text-sm text-muted-foreground">{t('components.ics.ready')}</p>}
+        {created ? <p role="status" className="calendar-confirmed">{t(created.reused ? 'components.ics.existing' : 'components.ics.ready')}</p>
+          : providers === null ? !error && <p role="status">{t('common.loading')}</p>
+          : <p className="text-sm text-muted-foreground">{t(providers.length ? 'components.ics.chooseMethod' : 'components.ics.noProvider')}</p>}
+        {!created && providers?.map(provider => {
+          const account = connections.find(item => item.provider === provider);
+          return <Button key={provider} type="button" variant={account ? 'default' : 'outline'} disabled={!!loading}
+            onClick={() => submit(provider, !!account)}>
+            <CalendarDays aria-hidden="true" /><span>{loading === provider ? t('common.loading') : t(`components.ics.${account ? 'add' : 'connect'}.${provider}`)}
+            {account?.provider_email && <small>{account.provider_email}</small>}</span>
+          </Button>;
+        })}
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        {error && !providers && <Button onClick={() => setAttempt(n => n + 1)}>{t('components.ics.retry')}</Button>}
+        {eventLink && <a href={eventLink} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{t('components.ics.openEvent')}</a>}
+        {join && <a href={join} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{t('components.ics.join')}</a>}
+        <Button type="button" variant="outline" disabled={!!loading} onClick={download}><Download aria-hidden="true" />{t('components.ics.download')}</Button>
       </DialogContent>
     </Dialog>
   </>;

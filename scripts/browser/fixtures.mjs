@@ -348,6 +348,7 @@ export const test = base.extend({
           ? JSON.parse(sessionStorage.getItem('ment.fixture.auth')) : user,
         persistAuth: sessionStorage.getItem('ment.fixture.persistAuth') === '1',
         pendingNotificationEmail: sessionStorage.getItem('ment.fixture.pendingNotificationEmail'),
+        calendarCalls: [], calendar: JSON.parse(sessionStorage.getItem('ment.fixture.calendar') || 'null'),
         peer, calls: [], pending: [], pendingLoads: [], holdLoads: [], heldLoadStartedAt: [], nextMessageId: 10, profile: null, messages: JSON.parse(sessionStorage.getItem('ment.fixture.messages') || '{}'),
         unread: { sessions: 0, groups: 1, sessionMessages: {}, groupMessages: { 1: 2 } },
         groups: [{ id: 1, name: 'Test Group', description: 'A group for testing', joined: true, is_owner: true, member_count: 3 }],
@@ -490,7 +491,13 @@ export const test = base.extend({
       if (url.pathname === '/src/api/index.js') return route.fulfill({ contentType: 'text/javascript', body: `
         import { ApiError } from '/src/lib/apiError.mjs';
         export default (${fixtureApi.toString()})(window.fixture, ApiError);
-        export const invokeUserFunction=async()=>({data:{providers:[],connections:[]}});
+        export const invokeUserFunction=async(name,body)=>{
+          if(name==='calendar-provider' && window.fixture.calendar){
+            window.fixture.calendarCalls.push(body.action);
+            return window.fixture.calendar[body.action];
+          }
+          return {data:{providers:[],connections:[]}};
+        };
       ` });
       await route.continue();
     });
