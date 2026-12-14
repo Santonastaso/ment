@@ -9,7 +9,7 @@ export function useMeetingClock(sessions) {
     let next = Infinity;
     for (const session of sessions) {
       for (const boundary of [Date.parse(session.request_expires_at), Date.parse(session.proposed_time_at),
-        Date.parse(session.scheduled_at), meetingEnd(session)]) {
+        Date.parse(session.scheduled_at) - 3600000, Date.parse(session.scheduled_at), meetingEnd(session)]) {
         if (boundary > now && boundary < next) next = boundary;
       }
     }

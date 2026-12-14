@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { ArrowLeft, Download, Info, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Settings, Download, Info, Plus, Trash2, X } from 'lucide-react';
 import api from '../api/index.js';
 import { supabase } from '../lib/supabase.js';
 import { useT } from '../i18n/index.jsx';
@@ -109,9 +109,9 @@ export default function Profile() {
   // in the URL (?tab=) so back/forward and deep links behave.
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'overview';
-  const validTabs = isOwnProfile
-    ? ['overview', 'skills', 'availability', 'data', 'experience', 'reflections']
-    : ['overview', 'experience'];
+  const settings = isOwnProfile && ['availability', 'data'].includes(rawTab);
+  const validTabs = settings ? ['availability', 'data']
+    : isOwnProfile ? ['overview', 'skills', 'experience', 'reflections'] : ['overview', 'experience'];
   const tab = validTabs.includes(rawTab) ? rawTab : 'overview';
   // Arrived from a chat result: offer the way back to that conversation.
   const fromChat = !isOwnProfile && searchParams.get('from') === 'chat';
@@ -528,7 +528,7 @@ export default function Profile() {
   const linkedinDisplay = linkedinHref ? linkedinHref.replace(/^https:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : '';
   const headlineSummary = conciseHeadline(profile || {});
 
-  const pageTitle = isOwnProfile ? t('nav.myProfile') : t('profile.pageTitle');
+  const pageTitle = settings ? t('profile.settingsTitle') : isOwnProfile ? t('nav.myProfile') : t('profile.pageTitle');
 
   if (loading) {
     return (
@@ -543,6 +543,7 @@ export default function Profile() {
   if (loadError || !profile) return <PageShell><p role="alert">{t(loadError === 'rate_limited' ? 'profile.error.lookupLimit' : 'profile.error.load')}</p><Button onClick={() => setLoadAttempt(value => value + 1)}>{t('explorer.retry')}</Button></PageShell>;
 
   const skills = profile.skills || [];
+  const hasSkills = Boolean(profile.skillProgress?.length || skills.length);
   const teachSkills = skills.filter(s => s.type === 'can_teach');
   const teachEditorValue = teachSkills.map(s => ({ id: s.id, skill: s.skill, example_project: s.example_project || '' }));
 
@@ -562,7 +563,14 @@ export default function Profile() {
     <PageShell className="profile-page gap-0">
       <PageHeader
         title={pageTitle}
-        action={fromChat ? (
+        action={isOwnProfile ? (
+          <ButtonLink variant="outline" size="sm" className="profile-settings-link"
+            to={settings ? '/profile' : '/profile?tab=availability'}
+            aria-label={t(settings ? 'nav.myProfile' : 'profile.settingsTitle')}>
+            {settings ? <ArrowLeft aria-hidden="true" /> : <Settings aria-hidden="true" />}
+            <span>{t(settings ? 'nav.myProfile' : 'profile.settingsTitle')}</span>
+          </ButtonLink>
+        ) : fromChat ? (
           <Button type="button" variant="ghost" size="sm"
             onClick={() => navigate(chatThread ? `/?thread=${encodeURIComponent(chatThread)}` : '/')}>
             <ArrowLeft aria-hidden="true" />
@@ -596,7 +604,7 @@ export default function Profile() {
             <div className="profile-identity-main flex min-w-0 items-center gap-3">
               <Avatar className="size-12">
                 <AvatarFallback className="text-base">
-                  {profile.name?.charAt(0)}
+                  {profile.name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
@@ -610,7 +618,12 @@ export default function Profile() {
                 </div>
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
+          {isOwnProfile && !editing && (
+            <Link className="profile-availability" to="/profile?tab=availability" data-paused={!!profile.mentorship_paused}>
+              {t(profile.mentorship_paused ? 'profile.availability.paused' : 'profile.openRequests')}
+            </Link>
+          )}
+            <div className="flex shrink-0 flex-wrap gap-2">
               {isOwnProfile ? (
                 editing ? (
                   <>
@@ -618,7 +631,12 @@ export default function Profile() {
                     <Button onClick={handleSaveProfile} disabled={saving}>{saving ? t('profile.btn.saving') : t('profile.btn.save')}</Button>
                   </>
                 ) : (
-                  <Button variant="outline" onClick={() => setEditing(true)}>{t('profile.btn.editProfile')}</Button>
+                  <>
+                    <Button variant="outline" onClick={() => setEditing(true)}>{t('profile.btn.editProfile')}</Button>
+                    {!profile.bio && !headlineSummary && !linkedinHref && (
+                      <Button variant="ghost" onClick={() => setEditing(true)}>{t('profile.linkedin.add')}</Button>
+                    )}
+                  </>
                 )
               ) : profile.session_id ? (
                 <ButtonLink variant="outline" to={sessionPath({ id: profile.session_id, route_token: profile.session_token })}>
@@ -633,7 +651,7 @@ export default function Profile() {
               )}
             </div>
           </div>
-          {!editing && (profile.bio || headlineSummary || linkedinHref || isOwnProfile) && (
+          {!editing && (profile.bio || headlineSummary || linkedinHref) && (
             <section className="profile-about" aria-label={t('profile.about.title')}>
               <div className="profile-about-heading">
                 <h3>{t('profile.about.title')}</h3>
@@ -708,10 +726,10 @@ export default function Profile() {
       <Surface className="profile-section overflow-visible">
         <SurfaceHeader
           title={skillTitle}
-          action={isOwnProfile ? <SkillCloudFilters value={skillFilter} onChange={setSkillFilter} /> : null}
+          action={isOwnProfile && hasSkills ? <SkillCloudFilters value={skillFilter} onChange={setSkillFilter} /> : null}
         />
         <SurfaceBody className="min-w-0 pt-3">
-          {isOwnProfile && !(profile.skillProgress?.length ? profile.skillProgress : profile.skills || []).length ? (
+          {isOwnProfile && !hasSkills ? (
             <div>
               <p className="text-sm text-muted-foreground">{t('profile.skillLandscape.firstDay')}</p>
               <Button size="sm" variant="outline" className="mt-3" onClick={() => setTab('skills')}>{t('profile.skillLandscape.addSkills')}</Button>

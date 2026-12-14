@@ -26,16 +26,7 @@ import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import { groupPath, sessionPath } from '../lib/conversationLinks.mjs';
 import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../lib/pendingMessage.mjs';
 
-// A person's circle carries the state of the conversation, in the same
-// colours as the Home counters: Needs you, Waiting, Scheduled, Past.
 const COMPOSER_EMOJIS = ['👍', '🙌', '😊', '🎉', '🙏', '❤️'];
-const STATE_FILL = {
-  needs: 'var(--status-attention-bg)',
-  waiting: 'var(--status-waiting-bg)',
-  scheduled: 'var(--status-scheduled-bg)',
-  past: 'var(--status-closed-bg)',
-  closed: 'var(--status-closed-bg)',
-};
 
 function initials(name = '') {
   return name.split(' ').map((part) => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
@@ -950,7 +941,7 @@ export default function Conversations() {
             const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
             return (
             <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
-              <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[state] }}>{initials(peer?.name)}</AvatarFallback></Avatar>
+              <Avatar className="size-9"><AvatarFallback>{initials(peer?.name)}</AvatarFallback></Avatar>
               <span className="min-w-0">
                 {/* Who, what state, when — the scannable line. */}
                 <span className="conversation-list-top">
@@ -999,8 +990,8 @@ export default function Conversations() {
             </header> : <header className="conversation-header">
               <Button className="conversation-back" type="button" variant="ghost" size="icon" onClick={closeThread} aria-label={t('common.close')}><ChevronLeft aria-hidden="true" /></Button>
               {person?.id ? <Link to={`/profile/${person.id}`} className="conversation-peer-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label={`${t('conversations.profile')}: ${person.name || ''}`} title={t('conversations.profile')}>
-                <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>
-              </Link> : <Avatar className="size-9"><AvatarFallback style={{ backgroundColor: STATE_FILL[rowState(selected)] }}>{initials(person?.name)}</AvatarFallback></Avatar>}
+                <Avatar className="size-9"><AvatarFallback>{initials(person?.name)}</AvatarFallback></Avatar>
+              </Link> : <Avatar className="size-9"><AvatarFallback>{initials(person?.name)}</AvatarFallback></Avatar>}
               <div className="conversation-header-person"><strong>{person?.name}</strong><span>{stateLabel(lifecycleSession, rowState(lifecycleSession), t, lang)}</span></div>
               <div className="conversation-header-actions">
                 <Button type="button" variant="ghost" size="icon" onClick={() => setOverviewOpen(true)} aria-label={t('conversations.requestDetails')} title={t('conversations.requestDetails')} aria-haspopup="dialog"><Info aria-hidden="true" /></Button>

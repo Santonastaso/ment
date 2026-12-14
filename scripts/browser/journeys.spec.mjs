@@ -1441,7 +1441,9 @@ test('Profile skill filters share the navigation pill geometry', async ({ page }
   expect(await learning.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.profile-tab-content')).toHaveCSS('view-transition-name', 'none');
   expect(await page.locator('.profile-tab-content').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
-  for (const tab of ['overview', 'availability', 'experience', 'reflections', 'skills']) {
+  for (const tab of ['overview', 'availability', 'data', 'experience', 'reflections', 'skills']) {
+    if (tab === 'availability') await page.locator('.profile-settings-link').click();
+    if (tab === 'experience') await page.locator('.profile-settings-link').click();
     await page.getByTestId(`profile-tab-${tab}`).click();
     await expect(page.locator('.profile-tab-content')).toHaveCSS('animation-name', 'none');
     await expect(page.locator('.profile-tab-content')).toHaveCSS('view-transition-name', 'none');
@@ -1980,7 +1982,7 @@ test('all profile sections stay visible at phone width', async ({ page }) => {
   const tabs = page.locator('.profile-tabs');
   const tabBounds = await tabs.boundingBox();
   expect(await tabs.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  for (const section of ['overview', 'skills', 'availability', 'experience', 'reflections']) {
+  for (const section of ['overview', 'skills', 'experience', 'reflections']) {
     const target = tabs.getByTestId(`profile-tab-${section}`);
     await target.click();
     await expect(target).toBeInViewport();
@@ -1991,6 +1993,10 @@ test('all profile sections stay visible at phone width', async ({ page }) => {
     expect(bounds.height).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(tabs.getByTestId('profile-tab-availability')).toHaveAttribute('aria-selected', 'true');
+  await tabs.getByTestId('profile-tab-data').click();
+  await expect(page).toHaveURL(/tab=data/);
   await tabs.getByTestId('profile-tab-availability').click();
   const availabilityStatus = page.getByTestId('availability-status');
   const pause = page.getByTestId('toggle-availability');
@@ -2926,12 +2932,14 @@ test('a member can switch AI off and delete their account', async ({ page }) => 
   await expect(page.getByRole('dialog')).toContainText(/never sent to the AI/);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.fixture.calls.find(call => call.method === 'put' && call.path === '/users/me')?.body)).toEqual({ ai_opt_out: true });
-  // Reading a CV needs AI, so the import is gone while it is off.
+  // Return from Settings to check the CV controls on the profile.
+  await page.locator('.profile-settings-link').click();
   await page.getByText('Experience', { exact: true }).click();
   await expect(page.getByRole('button', { name: '+ Add entry' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Update from CV' })).toHaveCount(0);
 
-  await page.getByText('Data', { exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
   await page.getByTestId('delete-account').click();
   const confirm = page.getByTestId('delete-account-confirm');
   await expect(confirm).toBeDisabled();

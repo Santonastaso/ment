@@ -3,6 +3,8 @@
   "profile.tabs.label": "Sections du profil",
   "profile.pageTitle": "Profil",
   "profile.about.title": "À propos",
+  "profile.settingsTitle": "Paramètres",
+  "profile.openRequests": "Demandes ouvertes",
   "profile.tab.overview": "Vue d'ensemble",
   "profile.tab.skills": "Compétences",
   "profile.tab.availability": "Disponibilité",

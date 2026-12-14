@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../client/src/lib/conversations.mjs';
+import { nextConversation, conversationState, conversationListItems, peerConversationState, CONVERSATION_FILTERS, requestText, resumableSearch, clearSentDraft, canCompleteMeeting, needsMeetingReflection, meetingFeedback, conversationThreads, peerConversationSessions, peerSessionFlow, conversationUnreadCount, supportsPeerConversationHistory, threadReflectionSession, sessionJourney, sessionJourneyStep } from '../client/src/lib/conversations.mjs';
 
 const now = Date.parse('2026-10-01T12:00:00Z');
 test('Home and Messages use identical request and meeting states', () => {
@@ -178,4 +178,20 @@ test('both participants move from scheduled to live to reflection at the exact b
     assert.equal(sessionJourney(meeting, now + 1800000), 'reflect');
     assert.equal(needsMeetingReflection(meeting, now + 1800000), true);
   }
+});
+
+test('Home chooses a single relevant thread and never resurfaces archived meetings', () => {
+  const booking = minutes => ({ status: 'scheduled', scheduled_at: new Date(now + minutes * 60000).toISOString(), duration_minutes: 30 });
+  const request = { status: 'pending', isMentor: true };
+  const live = booking(-5);
+  const soon = booking(20);
+  const later = booking(120);
+  const done = booking(-90);
+  const choose = (...items) => nextConversation(items, now)?.session;
+  assert.equal(choose(request, later, soon, live), live);
+  assert.equal(choose(request, soon), soon);
+  assert.equal(choose(later, request), request);
+  assert.equal(choose(done, booking(240), later), later);
+  assert.equal(choose({ ...live, conversation_archived: true }, done), done);
+  assert.equal(choose({ ...request, isMentor: false }, { ...done, viewer_completed: true }), undefined);
 });

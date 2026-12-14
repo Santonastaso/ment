@@ -104,3 +104,29 @@ test('an idle inbox moves a meeting out of Scheduled at its end without an open 
   await page.getByRole('button', { name: /Needs you/ }).click();
   await expect(page.getByTestId('conversation-reflection-badge')).toBeVisible();
 });
+
+test('Home opens the next scheduled chat with compact accessible meeting controls @responsive', async ({ page }) => {
+  await page.evaluate(() => {
+    const session = window.fixture.sessions[0];
+    Object.assign(session, { scheduled_at: new Date(Date.now() + 86400000).toISOString(), route_token: 'next-chat', meeting_url: 'https://meet.google.com/example' });
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
+  });
+  await page.goto('/');
+  const next = page.locator('.home-next');
+  await expect(next).toHaveAttribute('href', '/c/next-chat');
+  await expect(next).toContainText('Peer 1');
+  const tint = await next.locator('.discovery-avatar').evaluate(el => getComputedStyle(el).backgroundColor);
+  await next.click();
+  await expect(page.locator('.conversation-header [data-slot="avatar-fallback"]')).toHaveCSS('background-color', tint);
+  const step = page.getByTestId('meeting-next-step');
+  await expect(step.getByRole('link', { name: 'Join meeting' })).toBeVisible();
+  const calendar = step.getByRole('button', { name: 'Add to calendar' });
+  if (page.viewportSize().width <= 490) {
+    const reschedule = step.getByRole('button', { name: 'Change time' });
+    await expect(reschedule).toBeVisible();
+    expect((await calendar.boundingBox()).y).toBeCloseTo((await reschedule.boundingBox()).y, 0);
+    expect((await calendar.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await calendar.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
