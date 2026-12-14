@@ -1530,6 +1530,7 @@ test('Messages shows chat skeleton rows until sessions and groups load', async (
 
   const skeleton = page.locator('.conversation-list-skeleton');
   try {
+    await page.waitForFunction(() => window.fixture.pendingLoads.length >= 2);
     await expect(skeleton).toBeVisible();
     await expect(skeleton.locator('.conversation-list-skeleton-row')).toHaveCount(7);
     await expect(page.locator('.conversation-list-item')).toHaveCount(0);
@@ -1538,6 +1539,7 @@ test('Messages shows chat skeleton rows until sessions and groups load', async (
     expect(await page.evaluate(() => window.fixture.skeletonShownAt - Math.min(...window.fixture.heldLoadStartedAt))).toBeLessThan(900);
   } finally {
     await page.evaluate(() => {
+      window.fixture.holdLoads = [];
       window.fixture.releasedLoadAt = Date.now();
       window.fixture.pendingLoads.splice(0).forEach(resolve => resolve());
     });
@@ -1556,6 +1558,7 @@ test('Explorer shows profile-shaped skeletons until directory results load', asy
   const skeletons = page.locator('.person-row-skeleton');
   const pagination = page.locator('.directory-pagination');
   try {
+    await page.waitForFunction(() => window.fixture.pendingLoads.length > 0);
     await expect(skeletons).toHaveCount(6);
     await expect(skeletons.first()).toBeVisible();
     await expect(page.locator('.directory-results .person-row:not(.person-row-skeleton)')).toHaveCount(0);
@@ -1565,6 +1568,7 @@ test('Explorer shows profile-shaped skeletons until directory results load', asy
     expect(await page.evaluate(() => Date.now() - Math.min(...window.fixture.heldLoadStartedAt))).toBeLessThan(900);
   } finally {
     await page.evaluate(() => {
+      window.fixture.holdLoads = [];
       window.fixture.releasedLoadAt = Date.now();
       window.fixture.pendingLoads.splice(0).forEach(resolve => resolve());
     });
@@ -1627,11 +1631,14 @@ test('Groups keeps its skeleton until the whole group list is ready', async ({ p
 
   const skeleton = page.locator('main [role="status"]');
   try {
+    // The route fallback can appear before the Groups effect starts its request.
+    await page.waitForFunction(() => window.fixture.pendingLoads.length > 0);
     await expect(skeleton).toBeVisible();
     await expect(page.locator('main article.person-row')).toHaveCount(0);
     expect(await page.evaluate(() => Date.now() - Math.min(...window.fixture.heldLoadStartedAt))).toBeLessThan(900);
   } finally {
     await page.evaluate(() => {
+      window.fixture.holdLoads = [];
       window.fixture.releasedLoadAt = Date.now();
       window.fixture.pendingLoads.splice(0).forEach(resolve => resolve());
     });
@@ -1647,6 +1654,7 @@ test('Home holds history and conversation controls in skeletons until both are r
   await page.locator('nav').getByRole('link', { name: 'Home' }).click();
 
   const skeleton = page.locator('.discovery-home-skeleton');
+  await page.waitForFunction(() => window.fixture.pendingLoads.length >= 2);
   await expect(skeleton).toBeVisible();
   await expect(skeleton.locator('[data-slot="skeleton"]')).toHaveCount(5);
   await expect(page.locator('.discovery-history, .discovery-connection-bubble')).toHaveCount(0);
@@ -1654,7 +1662,10 @@ test('Home holds history and conversation controls in skeletons until both are r
   await page.evaluate(() => window.fixture.pendingLoads.splice(0, 1).forEach(resolve => resolve()));
   await expect(skeleton).toBeVisible();
 
-  await page.evaluate(() => window.fixture.pendingLoads.splice(0).forEach(resolve => resolve()));
+  await page.evaluate(() => {
+    window.fixture.holdLoads = [];
+    window.fixture.pendingLoads.splice(0).forEach(resolve => resolve());
+  });
   await expect(skeleton).toHaveCount(0);
   await expect(page.locator('.discovery-connection-bubble')).toHaveCount(4);
 });
