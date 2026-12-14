@@ -228,6 +228,11 @@ export default function Conversations() {
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
   const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'reflect'].includes(lifecycleStage);
+  useEffect(() => {
+    if (location.state?.calendarSession === lifecycleSession?.id && lifecycleSession) {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, [location, lifecycleSession?.id, navigate]);
   const canRequestAgain = flow.canRequestAgain;
   const requestBlockReason = flow.requestBlock === 'pending' ? t('conversations.action.requestPending')
     : flow.requestBlock === 'meeting' ? t('conversations.action.finishMeeting')
@@ -653,8 +658,22 @@ export default function Conversations() {
   useEffect(() => {
     if (selectedGroupId) return;
     setScheduleOpen(false);
-    setScheduledAt(localDateTime(selected?.scheduled_at));
-  }, [selectedId, selectedGroupId, selected?.scheduled_at]);
+    setScheduledAt(localDateTime(lifecycleSession?.proposed_time_at || lifecycleSession?.scheduled_at));
+  }, [lifecycleSession?.id, selectedGroupId, lifecycleSession?.scheduled_at, lifecycleSession?.proposed_time_at]);
+
+  // Keep the open thread current even when neither participant sends a message.
+  const [meetingTick, tickMeeting] = useState(0);
+  useEffect(() => {
+    const start = Date.parse(lifecycleSession?.scheduled_at);
+    const end = start + (lifecycleSession?.duration_minutes || 60) * 60000;
+    const now = Date.now();
+    const next = [start, end, Date.parse(lifecycleSession?.proposed_time_at)]
+      .filter(time => time > now).sort((a, b) => a - b)[0];
+    if (!next) return;
+    const timer = setTimeout(() => tickMeeting(n => n + 1), Math.min(next - now + 10, 2147483647));
+    return () => clearTimeout(timer);
+  }, [meetingTick, lifecycleSession?.scheduled_at, lifecycleSession?.duration_minutes, lifecycleSession?.proposed_time_at]);
+
 
   useEffect(() => {
     if (!selected?.isMentee || selected.status !== 'scheduled' || selected.mentee_acknowledged_at) return;
@@ -793,8 +812,8 @@ export default function Conversations() {
   }
 
   async function saveSchedule() {
-    if (!scheduledAt) return;
-    if (new Date(scheduledAt).getTime() < Date.now() + 60 * 60 * 1000) { setError(t('components.sessionRequest.step3Invalid')); return; }
+    if (!scheduledAt || savingSchedule) return;
+    if (!Number.isFinite(Date.parse(scheduledAt)) || localDateTime(scheduledAt) !== scheduledAt || new Date(scheduledAt).getTime() < Date.now() + 60 * 60 * 1000) { setError(t('components.sessionRequest.step3Invalid')); return; }
     setSavingSchedule(true);
     try {
       await mutateSession({ scheduled_at: new Date(scheduledAt).toISOString() }, lifecycleSession?.id);
@@ -845,6 +864,10 @@ export default function Conversations() {
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
                 session={lifecycleSession} busy={transitioning}
+                calendarReturn={location.state?.calendarSession === lifecycleSession.id}
+                onCalendarCreated={event => {
+                  if (event.join_url) setSessions(rows => rows.map(row => row.id === lifecycleSession.id ? { ...row, meeting_url: event.join_url } : row));
+                }}
                 onEdit={openEditRequest}
                 onSchedule={() => setScheduleOpen(true)}
                 onRespondTime={respondTime}

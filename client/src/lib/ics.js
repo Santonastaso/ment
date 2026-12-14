@@ -9,7 +9,7 @@ function escapeIcsText(str) {
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\n/g, '\\n');
+    .replace(/\r\n?|\n/g, '\\n');
 }
 
 function foldLine(line) {
@@ -28,6 +28,13 @@ function foldLine(line) {
   return parts.join('\r\n ');
 }
 
+export function meetingLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch { return ''; }
+}
+
 export function buildSessionIcs(session, mentor, mentee, options = {}) {
   if (!session?.scheduled_at) throw new Error('session_has_no_scheduled_at');
   const now = toIcsDate(new Date().toISOString());
@@ -36,17 +43,18 @@ export function buildSessionIcs(session, mentor, mentee, options = {}) {
 
   const description = escapeIcsText(
     `Mentoring session: ${session.title}\n` +
-    `Mentor: ${mentor.name}\n` +
-    `Mentee: ${mentee.name}` +
+    `Mentor: ${mentor?.name || 'Ment'}\n` +
+    `Mentee: ${mentee?.name || 'Ment'}` +
     (session.pre_session_question ? `\n\nFocus question: ${session.pre_session_question}` : '')
   );
 
+  const link = meetingLink(session.meeting_url);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//MENT//MicroMentoring//EN',
     'CALSCALE:GREGORIAN',
-    'METHOD:REQUEST',
+    // Personal imports must not send an invitation or impersonate the organizer.
     'BEGIN:VEVENT',
     `UID:session-${session.id}@ment`,
     `DTSTAMP:${now}`,
@@ -54,9 +62,7 @@ export function buildSessionIcs(session, mentor, mentee, options = {}) {
     `DTEND:${end}`,
     `SUMMARY:${escapeIcsText(options.summary || session.title || 'Ment conversation')}`,
     `DESCRIPTION:${description}`,
-    ...(session.meeting_url ? [`LOCATION:${escapeIcsText(session.meeting_url)}`, `URL:${escapeIcsText(session.meeting_url)}`] : []),
-    `ORGANIZER;CN=${escapeIcsText(mentor.name)}:mailto:${mentor.email || ''}`,
-    `ATTENDEE;CN=${escapeIcsText(mentee.name)};ROLE=REQ-PARTICIPANT:mailto:${mentee.email || ''}`,
+    ...(link ? [`LOCATION:${escapeIcsText(link)}`, `URL:${link}`] : []),
     'STATUS:CONFIRMED',
     'END:VEVENT',
     'END:VCALENDAR',

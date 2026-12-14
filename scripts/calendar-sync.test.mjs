@@ -119,3 +119,47 @@ test('event creation stops if a refreshed OAuth token cannot be saved', async ()
   delete globalThis.__calendarFixture;
   delete globalThis.__calendarHandler;
 });
+
+test('personal calendar export preserves UTC, duration and the join link without issuing an invite', async () => {
+  const { buildSessionIcs } = await import('../client/src/lib/ics.js');
+  const ics = buildSessionIcs({
+    id: 23, scheduled_at: '2026-12-14T17:00:00+01:00', duration_minutes: 30,
+    title: 'Career planning', meeting_url: 'https://meet.google.com/example',
+  }, { name: 'Mentor' }, { name: 'Student' });
+  assert.match(ics, /DTSTART:20261214T160000Z/);
+  assert.match(ics, /DTEND:20261214T163000Z/);
+  assert.ok(ics.includes('URL:https://meet.google.com/example'));
+  assert.doesNotMatch(ics, /METHOD:REQUEST|ATTENDEE|ORGANIZER|mailto:/);
+});
+
+test('calendar status shares the join link with participants and the event link only with its owner', async t => {
+  const run = await handler();
+  const user = { id: 'mentor' };
+  const session = { mentor_id: 'mentor', mentee_id: 'mentee', status: 'scheduled', scheduled_at: '2030-01-01T12:00:00Z' };
+  const event = { owner_id: 'mentor', join_url: 'https://join.test', html_url: 'https://calendar.test' };
+  globalThis.__calendarFixture = { ctx: { user, sb: { from(table) {
+    return {
+      select() { return this; },
+      eq(column, value) {
+        if (table === 'calendar_connections') return { data: [] };
+        if (column === 'scheduled_for') assert.equal(value, session.scheduled_at);
+        return this;
+      },
+      order() { return this; },
+      limit() { return this; },
+      maybeSingle() { return { data: table === 'sessions' ? session : event }; },
+    };
+  } } } };
+  t.after(() => {
+    delete globalThis.__calendarFixture;
+    delete globalThis.__calendarHandler;
+  });
+  const status = () => run(new Request('https://fixture.invalid/calendar', {
+    method: 'POST', body: JSON.stringify({ action: 'status', session_id: 1 }),
+  }));
+  assert.equal((await (await status()).json()).event.html_url, event.html_url);
+  user.id = 'mentee';
+  assert.deepEqual((await (await status()).json()).event, { reused: true, join_url: event.join_url, html_url: null });
+  user.id = 'other';
+  assert.equal((await status()).status, 404);
+});

@@ -303,14 +303,6 @@ async function enrichSession(session, viewerId, cache = new Map()) {
   if (mentor?.deactivated_at) mentor.name = '[Former colleague]';
   if (mentee?.deactivated_at) mentee.name = '[Former colleague]';
 
-  // legacy: viewer's own email visible on mentor/mentee for ICS
-  if (mentor?.id === viewerId || mentee?.id === viewerId) {
-    const { data } = await supabase.auth.getSession();
-    const myEmail = data?.session?.user?.email || '';
-    if (mentor?.id === viewerId) mentor.email = myEmail;
-    if (mentee?.id === viewerId) mentee.email = myEmail;
-  }
-
   let topics = [];
   if (Array.isArray(session.topics)) topics = session.topics;
   else if (session.topics) {

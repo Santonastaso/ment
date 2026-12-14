@@ -1792,3 +1792,25 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
   .app-sidebar, .app-sidebar.is-collapsed { --nav-travel: 0ms; --nav-label: 0ms; --nav-exit: 0ms; transition: none; }
   .app-sidebar :is(.sidebar-nav-link, .sidebar-control, .sidebar-account button:first-child) { scale: 1; transition: none; }
 }
+
+/* Size actions to the chat pane, including when the inbox is open. */
+.conversation-lifecycle-dock { container-type: inline-size; }
+.conversation-lifecycle-actions > a { border-radius: 999px; }
+@container (max-width: 610px) {
+  .conversation-lifecycle-details { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .conversation-lifecycle-actions { justify-content: flex-start; }
+  .conversation-lifecycle-actions > :is(a, button) {
+    flex: 1 1 auto; min-height: 44px; height: auto; white-space: normal; padding-block: 8px;
+  }
+}
+.calendar-options[data-slot="dialog-content"] { width: min(420px, calc(100vw - 32px)); gap: 12px; }
+.calendar-options > :is(button:not([data-slot="dialog-close"]), a) {
+  display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+  min-width: 0; min-height: 46px; height: auto; padding: 10px 16px; text-align: left;
+  font-size: var(--type-label); white-space: normal; overflow-wrap: anywhere;
+}
+.calendar-options > a { border-radius: var(--item-radius); }
+.calendar-options > a:hover { background: var(--quiet-control); }
+.calendar-options > a svg { width: 16px; height: 16px; }
+.calendar-options small { display: block; margin-top: 2px; font-weight: 400; }
+.calendar-confirmed { border-radius: var(--item-radius); padding: 12px; font-size: var(--type-label); background: var(--status-scheduled-bg); color: var(--status-scheduled-fg); }
