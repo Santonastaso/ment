@@ -1017,7 +1017,7 @@ test('Groups and Explorer share a frame while Profile uses an open workspace', a
     expect(frame.right).toBeCloseTo(groups.right, 0);
     expect(frame.headerTop).toBeCloseTo(groups.headerTop, 0);
     expect(frame.headerHeight).toBeCloseTo(68, 0);
-    expect(frame.border).toBe('1px solid rgb(226, 224, 241)');
+    expect(frame.border).toBe('1px solid rgb(223, 228, 236)');
     expect(frame.radius).toBe('16px');
     expect(frame.background).toBe(groups.background);
     expect(frame.panels).toBe(0);
@@ -1145,7 +1145,7 @@ test('buttons and fields on a page share one height', async ({ page }) => {
   await expect(profile).toHaveAttribute('href', /\/profile\//);
   await expect(page.locator('.directory-results .person-row').first().locator('.person-row-actions > *')).toHaveCount(1);
   const fill = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
-  expect(await fill(action)).toBe('rgb(30, 27, 58)');
+  expect(await fill(action)).toBe('rgb(23, 62, 212)');
   expect(await fill(profile)).toBe('rgba(0, 0, 0, 0)');
 });
 
@@ -1176,21 +1176,21 @@ test('quiet controls keep a visible edge and avatars share one style', async ({ 
   for (const control of [
     page.locator('.directory-filter').first(),
     page.locator('.directory-search-panel input').first(),
-  ]) expect(await edge(control)).toBe('1px solid rgb(139, 134, 168)');
+  ]) expect(await edge(control)).toBe('1px solid rgb(114, 126, 146)');
   expect(await edge(page.getByRole('button', { name: 'Search', exact: true }))).toContain('rgba(0, 0, 0, 0)');
   // Initials sit on one of four brand tints, always in Ink, and the same
   // person keeps the same tint wherever they appear.
-  const tints = ['rgb(231, 229, 245)', 'rgb(255, 227, 222)', 'rgb(217, 244, 236)', 'rgb(227, 226, 234)'];
+  const tints = ['rgb(223, 232, 255)', 'rgb(255, 240, 212)', 'rgb(218, 245, 237)', 'rgb(230, 235, 243)'];
   const ink = locator => locator.evaluate(element => getComputedStyle(element).color);
   const avatar = page.locator('.person-row [data-slot="avatar-fallback"]').first();
   expect(tints).toContain(await fill(avatar));
-  expect(await ink(avatar)).toBe('rgb(30, 27, 58)');
+  expect(await ink(avatar)).toBe('rgb(17, 24, 39)');
   const own = page.locator('.app-sidebar [data-slot="avatar-fallback"]').first();
   const ownTint = await fill(own);
   expect(tints).toContain(ownTint);
-  expect(await ink(own)).toBe('rgb(30, 27, 58)');
+  expect(await ink(own)).toBe('rgb(17, 24, 39)');
   await page.goto('/groups');
-  expect(await fill(page.locator('.group-row-mark').first())).toBe('rgb(231, 229, 245)');
+  expect(await fill(page.locator('.group-row-mark').first())).toBe('rgb(223, 232, 255)');
   await page.goto('/profile');
   expect(await fill(page.getByRole('tabpanel').locator('[data-slot="avatar-fallback"]').first())).toBe(ownTint);
 });
@@ -1418,7 +1418,7 @@ test('Profile tabs support keyboard navigation and history', async ({ page }) =>
 test('Profile skill filters share the navigation pill geometry', async ({ page }) => {
   await page.goto('/profile');
   await page.getByTestId('profile-tab-skills').click();
-  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--background').trim())).toBe('#f7f7fb');
+  expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--background').trim())).toBe('#f6f8fb');
   const skillsType = await page.getByRole('heading', { name: 'Your strengths' }).evaluate(element => {
     const style = getComputedStyle(element);
     return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight };
@@ -1434,8 +1434,8 @@ test('Profile skill filters share the navigation pill geometry', async ({ page }
   expect(await page.locator(':root').evaluate(element => getComputedStyle(element).getPropertyValue('--panel-radius').trim())).toBe('1rem');
   await expect(skillPanels).toHaveCount(2);
   const [teaching, learning] = await skillPanels.all();
-  expect(await teaching.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(30, 27, 58)');
-  expect(await learning.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(30, 27, 58)');
+  expect(await teaching.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(17, 24, 39)');
+  expect(await learning.locator('h3').evaluate(element => getComputedStyle(element).color)).toBe('rgb(17, 24, 39)');
   // Both sections belong to the shared Profile surface; only a divider separates them.
   expect(await teaching.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await learning.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');

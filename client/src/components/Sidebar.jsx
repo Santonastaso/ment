@@ -30,7 +30,7 @@ export default function Sidebar({ collapsed = false, onNavigate, onToggle }) {
     <div className="flex h-full w-full flex-col px-2.5 pb-3 pt-4 max-[700px]:px-3">
       <div className="relative mb-1.5 flex max-[700px]:mb-2 h-[var(--workspace-top-row)] shrink-0 items-center">
         <button type="button" onClick={onToggle} className="sidebar-control grid size-11 shrink-0 max-[700px]:size-12 place-items-center rounded-full outline-none hover:bg-[var(--sidebar-accent)] focus-visible:ring-3 focus-visible:ring-[var(--sidebar-ring)]" aria-label={collapsed ? 'Open sidebar' : 'Close sidebar'} title={collapsed ? 'Open sidebar' : 'Close sidebar'}>
-          <span className="grid size-8 place-items-center rounded-full bg-[var(--ink)] text-xs font-semibold text-primary-foreground">M</span>
+          <span className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">M</span>
         </button>
         <Link to={user?.is_admin ? '/admin' : '/'} onClick={onNavigate} tabIndex={collapsed ? -1 : undefined} aria-hidden={collapsed} className={cn('sidebar-brand-label pl-1 text-base font-semibold tracking-[-0.025em] text-foreground', collapsed && 'is-hidden')}>
           MENT
@@ -65,7 +65,7 @@ export default function Sidebar({ collapsed = false, onNavigate, onToggle }) {
                 'relative flex h-[var(--navigation-row-height)] items-center rounded-[var(--item-radius)] text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)]',
                 'sidebar-nav-link gap-3',
                 active
-                  ? 'is-active bg-[var(--sidebar-accent)] text-foreground'
+                  ? 'is-active bg-[var(--sidebar-accent)] text-primary'
                   : 'text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-accent)]'
               )}
               aria-current={active ? 'page' : undefined}

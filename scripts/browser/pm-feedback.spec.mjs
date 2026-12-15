@@ -59,11 +59,11 @@ test('Request notification remains legible in both color schemes @responsive', a
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setContent(email.html);
   const action = page.getByRole('link', { name: 'View the request' });
-  await expect(action).toHaveCSS('background-color', 'rgb(32, 37, 33)');
+  await expect(action).toHaveCSS('background-color', 'rgb(23, 62, 212)');
   await expect(action).toHaveCSS('color', 'rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(action).toHaveCSS('background-color', 'rgb(225, 236, 228)');
-  await expect(action).toHaveCSS('color', 'rgb(32, 37, 33)');
+  await expect(action).toHaveCSS('background-color', 'rgb(223, 232, 255)');
+  await expect(action).toHaveCSS('color', 'rgb(17, 24, 39)');
   await expect(action).toHaveAttribute('href', 'https://example.test/c/abcdefghijklmnop');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });

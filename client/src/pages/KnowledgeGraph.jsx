@@ -18,22 +18,22 @@ const GRAPH_HEIGHT = 640;
 // The largest departments get the brand palette, in order; the long tail
 // shares one quiet colour, so the picture reads at a glance instead of as a
 // rainbow of near-identical greens.
-const DEPARTMENT_PALETTE = ['#1e1b3a', '#ff6b57', '#2fbf9e', '#5a5870', '#8e89c4', '#1f7f69', '#c93f2d', '#ff9d8f'];
-const OTHER_DEPARTMENT = '#c9c6dc';
-const SKILL_COLOR = '#8e89c4';
+const DEPARTMENT_PALETTE = ['#111827', '#173ed4', '#11816e', '#505b70', '#6276b5', '#096455', '#894400', '#bd7818'];
+const OTHER_DEPARTMENT = '#aab4c4';
+const SKILL_COLOR = '#6276b5';
 
 // Links are quiet until something is in focus; then the focused node's links
 // take their meaning colour.
 const EDGE_COLORS = {
-  can_teach: '#2fbf9e',
-  wants_to_learn: '#ff6b57',
-  session: '#1e1b3a',
-  connection: '#8e89c4',
-  skill_link: '#8e89c4',
+  can_teach: '#11816e',
+  wants_to_learn: '#894400',
+  session: '#111827',
+  connection: '#6276b5',
+  skill_link: '#6276b5',
 };
-const QUIET_LINK = 'rgba(90, 88, 112, 0.14)';
-const FADED_LINK = 'rgba(90, 88, 112, 0.04)';
-const REAL_LINK = 'rgba(30, 27, 58, 0.55)';
+const QUIET_LINK = 'rgba(80, 91, 112, 0.14)';
+const FADED_LINK = 'rgba(80, 91, 112, 0.04)';
+const REAL_LINK = 'rgba(17, 24, 39, 0.55)';
 
 // Links backed by aggregate interaction counts (minimum five participants).
 const REAL_LINK_TYPES = new Set(['session', 'connection']);
@@ -512,7 +512,7 @@ export default function KnowledgeGraph() {
                     ctx.beginPath();
                     ctx.arc(node.x, node.y, r + 3.5 / globalScale + 1, 0, 2 * Math.PI);
                     ctx.lineWidth = 2 / globalScale;
-                    ctx.strokeStyle = '#ff6b57';
+                    ctx.strokeStyle = '#173ed4';
                     ctx.stroke();
                   }
                   // Labels stay one size on screen, with a white halo.
@@ -525,7 +525,7 @@ export default function KnowledgeGraph() {
                     ctx.lineWidth = 3 / globalScale;
                     ctx.strokeStyle = 'rgba(255,255,255,0.92)';
                     ctx.strokeText(node.label, node.x + r + 4 / globalScale, node.y);
-                    ctx.fillStyle = isDepartment ? '#1e1b3a' : '#5a5870';
+                    ctx.fillStyle = isDepartment ? '#111827' : '#505b70';
                     ctx.fillText(node.label, node.x + r + 4 / globalScale, node.y);
                   }
                   ctx.globalAlpha = 1;
