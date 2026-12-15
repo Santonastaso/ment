@@ -5,13 +5,15 @@ test('visitors can explore matches and availability before requesting access @re
   await page.waitForFunction(() => Boolean(window.fixture?.setUser));
   await page.evaluate(() => window.fixture.setUser(null));
   const hero = page.getByRole('heading', { level: 1 });
-  await expect(hero).toContainText('Talk to someone');
+  await expect(hero).toHaveText('What did they ask in your interview?');
   await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
   await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
   await expect.poll(() => page.locator('.landing-hero img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   for (const lang of ['fr', 'it', 'en']) {
     await page.getByRole('combobox').selectOption(lang);
-    await expect(hero).toContainText({fr:'Parlez',it:'Parla con',en:'Talk to'}[lang]);
+    await expect(hero).toContainText({fr:'en entretien',it:'al colloquio',en:'in your interview'}[lang]);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(hero).toHaveCSS('font-family', /Newsreader/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await page.locator('.landing-hero a[href="#how"]').click();
