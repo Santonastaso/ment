@@ -1,12 +1,11 @@
 {
   "landing.nav.signIn": "Accedi",
-  "landing.nav.bookDemo": "Richiedi un progetto pilota",
   "landing.control.title": "La tua privacy",
   "landing.control.body": "Decidi tu chi contattare. Ment non invia richieste senza il tuo consenso.",
   "landing.control.point1": "I nomi delle persone suggerite non vengono mai inviati all'IA.",
   "landing.control.point2": "Chiunque può disattivare l'IA, scaricare o cancellare i propri dati.",
-  "landing.control.point3": "Le università vedono l'attività in forma aggregata, mai le singole persone.",
-  "landing.control.demo.caption": "Prova le impostazioni di disponibilità",
+  "landing.control.point3": "Le università ricevono report aggregati sulle attività.",
+  "landing.control.demo.caption": "Anteprima disponibilità",
   "landing.control.demo.available": "Disponibile per nuove richieste",
   "landing.control.demo.paused": "In pausa. Non compari nei suggerimenti.",
   "landing.control.demo.pause": "Metti in pausa le richieste",
@@ -20,10 +19,10 @@
   "landing.footer.copyright": "© 2026 MENT. Tutti i diritti riservati.",
   "landing.hero.title": "Parla con chi ci è già passato.",
   "landing.hero.emphasis": "già passato.",
-  "landing.hero.subtitle": "Conosci studenti e alumni della tua università che possono aiutarti a preparare un colloquio, scegliere un corso o ambientarti in una nuova città.",
+  "landing.hero.subtitle": "Con Ment puoi parlare per 20 minuti dei tuoi progetti con studenti e alumni della tua università.",
   "landing.how.title": "Come funziona",
-  "landing.how.body": "Fai una domanda. Ment ti suggerisce persone con esperienza diretta. Scegli chi contattare e modifica il messaggio prima di inviarlo. Prova un esempio.",
-  "landing.example": "Esempio di profilo e messaggio",
+  "landing.how.body": "Scegli una domanda per scoprire chi potrebbe suggerirti Ment e come iniziare la conversazione.",
+  "landing.example": "Profilo suggerito",
   "landing.interview.question": "Come mi preparo per un colloquio in consulenza?",
   "landing.interview.reason": "Sam lavora nella consulenza e organizza simulazioni di colloqui nella tua università.",
   "landing.interview.note": "«Ciao Sam, avresti 20 minuti per provare insieme la prima parte di un caso?»",
@@ -34,5 +33,8 @@
   "landing.course.reason": "Luca ha seguito il corso l’anno scorso senza aver mai programmato.",
   "landing.course.note": "«Ciao Luca, quanto Python serviva per il primo esercizio?»",
   "landing.alumni": "Per gli alumni",
-  "landing.alumni.body": "Dedica 20 minuti a uno studente quando puoi. Imposta un limite mensile, scegli quali richieste accettare e metti in pausa quando vuoi."
+  "landing.alumni.body": "Scegli la frequenza degli incontri, accetta le richieste adatte alla tua esperienza e fai una pausa quando vuoi.",
+  "landing.nav.pilot": "Richiedi un progetto pilota",
+  "landing.language": "Lingua",
+  "landing.draft": "Bozza di messaggio"
 }

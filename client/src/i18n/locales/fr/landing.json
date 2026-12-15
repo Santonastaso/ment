@@ -1,12 +1,11 @@
 {
   "landing.nav.signIn": "Se connecter",
-  "landing.nav.bookDemo": "Demander un pilote",
   "landing.control.title": "Vos données personnelles",
   "landing.control.body": "Vous choisissez qui contacter. Ment n’envoie aucune demande sans votre accord.",
   "landing.control.point1": "Les noms des personnes suggérées ne sont jamais transmis à l'IA.",
   "landing.control.point2": "Chacun peut désactiver l'IA, télécharger ou supprimer ses données.",
-  "landing.control.point3": "Les universités voient l'activité de façon agrégée, jamais les individus.",
-  "landing.control.demo.caption": "Testez les réglages de disponibilité",
+  "landing.control.point3": "Les universités reçoivent des rapports d’activité agrégés.",
+  "landing.control.demo.caption": "Aperçu des disponibilités",
   "landing.control.demo.available": "Ouvert aux nouvelles demandes",
   "landing.control.demo.paused": "En pause. Vous n'apparaissez plus dans les suggestions.",
   "landing.control.demo.pause": "Mettre les demandes en pause",
@@ -20,10 +19,10 @@
   "landing.footer.copyright": "© 2026 MENT. Tous droits réservés.",
   "landing.hero.title": "Parlez à quelqu’un qui l’a déjà vécu.",
   "landing.hero.emphasis": "déjà vécu.",
-  "landing.hero.subtitle": "Échangez avec des étudiants et diplômés de votre université pour préparer un entretien, choisir un cours ou découvrir une nouvelle ville.",
+  "landing.hero.subtitle": "Ment vous met en relation avec des étudiants et diplômés de votre université pour un échange de 20 minutes sur vos projets.",
   "landing.how.title": "Comment ça marche",
-  "landing.how.body": "Posez une question. Ment vous propose des personnes qui ont cette expérience. Choisissez qui contacter et personnalisez votre message avant de l’envoyer. Essayez un exemple.",
-  "landing.example": "Exemple de profil et de message",
+  "landing.how.body": "Choisissez une question pour découvrir un profil et un exemple de premier message.",
+  "landing.example": "Profil suggéré",
   "landing.interview.question": "Comment préparer un entretien en conseil ?",
   "landing.interview.reason": "Sam travaille dans le conseil et anime des simulations d’entretien dans votre université.",
   "landing.interview.note": "« Bonjour Sam, auriez-vous 20 minutes pour travailler le début d’une étude de cas ? »",
@@ -34,5 +33,8 @@
   "landing.course.reason": "Luca a suivi ce cours l’année dernière sans avoir jamais programmé.",
   "landing.course.note": "« Bonjour Luca, quel niveau en Python fallait-il pour le premier devoir ? »",
   "landing.alumni": "Pour les diplômés",
-  "landing.alumni.body": "Accordez 20 minutes à un étudiant selon vos disponibilités. Fixez une limite mensuelle, choisissez les demandes à accepter et faites une pause à tout moment."
+  "landing.alumni.body": "Fixez votre rythme, acceptez les demandes qui correspondent à votre expérience et faites une pause à tout moment.",
+  "landing.nav.pilot": "Demander un pilote",
+  "landing.language": "Langue",
+  "landing.draft": "Brouillon de message"
 }

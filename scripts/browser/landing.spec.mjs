@@ -10,13 +10,16 @@ test('visitors can explore matches and availability before requesting access @re
   await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
   await expect.poll(() => page.locator('.landing-hero img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   for (const lang of ['fr', 'it', 'en']) {
-    await page.getByTestId('lang-' + lang).click();
+    await page.getByRole('combobox').selectOption(lang);
     await expect(hero).toContainText({fr:'Parlez',it:'Parla con',en:'Talk to'}[lang]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await page.locator('.landing-hero a[href="#how"]').click();
   await page.getByRole('button', { name: /Milan/ }).click();
   await expect(page.locator('#match')).toContainText('Mia White');
+  if (page.viewportSize().width <= 760) {
+    await expect(page.locator('#match blockquote')).toBeInViewport({ ratio: 0.95 });
+  }
   await page.getByRole('button', { name: /data science/ }).click();
   await expect(page.locator('#match')).toContainText('Luca Rossi');
   await page.getByRole('button', { name: 'More' }).click();
