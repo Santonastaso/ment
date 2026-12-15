@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { meetingEnd } from './conversations.mjs';
+import { meetingEnd } from './conversations.ts';
 
 // One timer per screen, including threads outside the current filter.
 export function useMeetingClock(sessions) {

@@ -13,7 +13,7 @@ import { Skeleton } from '../ui/skeleton.jsx';
 import { MobileDetail } from '../MobileDetail.jsx';
 import { MobileNavigationButton, usePhoneLayout } from '../MobileNavigation.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
-import { nextConversation, CONVERSATION_FILTERS, conversationThreads, peerConversationState, requestText, resumableSearch, isExpired } from '../../lib/conversations.mjs';
+import { nextConversation, CONVERSATION_FILTERS, indexConversations, requestText, resumableSearch, isExpired } from '../../lib/conversations.ts';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
 import { homeCopy } from '../demo/homeCopy.js';
 import { avatarTint } from '../../lib/avatarTint.js';
@@ -255,7 +255,7 @@ export default function DiscoveryFlow() {
   const restoreRetryFocus = useRef(false);
   const [connections, setConnections] = useState([]);
   const [historyReady, setHistoryReady] = useState(false);
-  useMeetingClock(connections);
+  const clock = useMeetingClock(connections);
   const [connectionsFailed, setConnectionsFailed] = useState(false);
   const [retryConnections, setRetryConnections] = useState(0);
   const [connectionsReady, setConnectionsReady] = useState(false);
@@ -665,9 +665,8 @@ export default function DiscoveryFlow() {
   const connectionFilters = CONVERSATION_FILTERS.filter(option => ['needs', 'waiting', 'scheduled', 'past'].includes(option.key));
   // A peer can have several requests. Keep Home aligned with Messages by
   // showing and counting the single representative thread for that peer.
-  const connectionThreads = useMemo(() => conversationThreads(connections, user?.id), [connections, user?.id]);
+  const connectionStates = useMemo(() => indexConversations(connections, user?.id).threads, [connections, user?.id, clock]);
   const selectedConnectionFilter = connectionFilters.find(option => option.key === connectionCategory);
-  const connectionStates = connectionThreads.map(session => ({ session, state: peerConversationState(connections, session, user?.id) }));
   const connectionsByCategory = Object.fromEntries(connectionFilters.map(option => [
     option.key,
     connectionStates.filter(({ session, state }) => option.match(state, session)).map(({ session }) => session),

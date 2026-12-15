@@ -1,8 +1,9 @@
+import { useInboxData } from '../components/conversations/useInboxData.js';
 import { useMeetingClock } from '../lib/useMeetingClock.js';
 import { errorMessage } from '../lib/errors.mjs';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleCheck, CircleX, Info, ListFilter, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Smile, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleX, Info, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Smile, Trash2, UserRound, UsersRound } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
@@ -14,27 +15,20 @@ import { Avatar, AvatarFallback } from '../components/ui/avatar.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import MeetingFeedback from '../components/MeetingFeedback.jsx';
 import SessionLifecycleCard from '../components/conversations/SessionLifecycleCard.jsx';
-import { MobileDetail } from '../components/MobileDetail.jsx';
-import { MobileNavigationButton, usePhoneLayout } from '../components/MobileNavigation.jsx';
+import ConversationList, { InboxError } from '../components/conversations/ConversationList.jsx';
+import { initials, otherPerson, stateLabel, timelineEvent } from '../components/conversations/presentation.js';
+import { usePhoneLayout } from '../components/MobileNavigation.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import { useConfirm } from '../components/ui/confirm.jsx';
 import { cn } from '@/lib/utils';
 import { supabase } from '../lib/supabase.js';
-import { CONVERSATION_FILTERS as FILTERS, conversationListItems, conversationState as rowState, peerConversationState, isExpired, needsMeetingReflection, requestText, clearSentDraft, conversationThreads, peerConversationSessions, peerSessionFlow, threadReflectionSession, conversationUnreadCount, supportsPeerConversationHistory, sessionJourney, localDateTime, conversationStatusLabel } from '../lib/conversations.mjs';
+import { CONVERSATION_FILTERS as FILTERS, indexConversations, historyFlow, conversationState as rowState, isExpired, needsMeetingReflection, requestText, clearSentDraft, localDateTime } from '../lib/conversations.ts';
 import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import { groupPath, sessionPath } from '../lib/conversationLinks.mjs';
 import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../lib/pendingMessage.mjs';
 
 const COMPOSER_EMOJIS = ['👍', '🙌', '😊', '🎉', '🙏', '❤️'];
-
-function initials(name = '') {
-  return name.split(' ').map((part) => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
-}
-
-function otherPerson(session, viewerId) {
-  return session.mentor_id === viewerId ? session.mentee : session.mentor;
-}
 
 function expiryInDays(value) {
   const remaining = new Date(value).getTime() - Date.now();
@@ -46,26 +40,6 @@ function expiryLabel(days, t) {
   if (days === 0) return t('conversations.expiresToday');
   if (days === 1) return t('conversations.expiresOneDay');
   return t('conversations.expiresIn', { days });
-}
-
-// Short enough to sit inline beside the name.
-function stateLabel(session, state, t, lang) {
-  const stage = sessionJourney(session);
-  if (stage === 'request_received') return t('conversations.journey.requestReceivedShort');
-  if (stage === 'request_sent') return t('conversations.journey.requestSentShort');
-  if (stage === 'agree_time') return t('conversations.journey.agreeTimeShort');
-  if (stage === 'time_proposed') return t('conversations.journey.timeProposedShort');
-  if (stage === 'time_waiting') return t('conversations.journey.timeWaitingShort');
-  if (stage === 'in_progress') return t('components.ics.inProgress');
-  if (stage === 'reflect') return t('conversations.state.markComplete');
-  if (stage === 'waiting_for_other_reflection') return t('conversations.journey.waitingReflectionShort');
-  if (stage === 'complete') return t('conversations.journey.completeShort');
-  if (state === 'needs') {
-    return t('conversations.filter.needsYou');
-  }
-  if (state === 'waiting') return t('conversations.state.awaitingReply');
-  if (state === 'scheduled') return formatDayTime(session.scheduled_at, lang);
-  return conversationStatusLabel(session, t);
 }
 
 function chatDayKey(value) {
@@ -90,29 +64,8 @@ function mergeLatestMessages(current, latest) {
   return changed || incoming.size ? [...updated, ...incoming.values()].sort((a, b) => a.id - b.id) : current;
 }
 
-function timelineEvent(message, t) {
-  if (message.body === 'Request withdrawn.' || message.body === 'Meeting cancelled.') {
-    return { title: t('conversations.status.cancelled'), icon: CircleX };
-  }
-  if (message.body === 'Request declined.') return { title: t('conversations.status.declined'), icon: CircleX };
-  if (message.body === 'Request accepted.') return { title: t('conversations.status.scheduled'), icon: CircleCheck };
-  if (message.body === 'Request details updated.') return { title: t('conversations.action.requestUpdated'), icon: Info };
-  if (message.body === 'Session completed.') return { title: t('conversations.status.completed'), icon: CircleCheck };
-  return { title: message.body, icon: Info };
-}
-
-function sessionPreview(session, t) {
-  const source = !session.latest_message
-    ? requestText(session.title, t('conversations.requestTitle'))
-    : session.latest_message_kind === 'system'
-      ? timelineEvent({ body: session.latest_message }, t).title
-      : session.latest_message;
-  const singleLine = String(source || '').replace(/\s+/g, ' ').trim();
-  return singleLine.length > 84 ? `${singleLine.slice(0, 81).trimEnd()}…` : singleLine;
-}
-
 export default function Conversations() {
-  const { user, unreadCounts, refreshPendingAcceptances, refreshUnreadCounts } = useAuth();
+  const { user, refreshPendingAcceptances, refreshUnreadCounts } = useAuth();
   const { t, lang } = useT();
   const [confirm, confirmDialog] = useConfirm();
   const navigate = useNavigate();
@@ -121,19 +74,18 @@ export default function Conversations() {
   const [params, setParams] = useSearchParams();
   const querySessionId = Number(params.get('session')) || null;
   const queryGroupId = Number(params.get('group')) || null;
-  const [sessions, setSessions] = useState([]);
-  const [groups, setGroups] = useState([]);
+  const { sessions, setSessions, groups, loadSessions, loadGroups, refreshSessions, refreshGroups, inboxFailed } = useInboxData();
   const requestedSession = sessionToken ? sessions.find(session => session.route_token === sessionToken) : sessions.find(session => session.id === querySessionId);
-  const selectedConversationSessions = peerConversationSessions(sessions, requestedSession, user?.id);
+  const clock = useMeetingClock(sessions);
+  const inbox = useMemo(() => indexConversations(sessions, user?.id), [sessions, user?.id, clock]);
+  const selectedConversationSessions = inbox.bySession.get(requestedSession?.id) || [];
   const selectedId = selectedConversationSessions[0]?.id || requestedSession?.id || null;
   const peerSessionIds = selectedConversationSessions.map(session => session.id).sort((a, b) => a - b).join(',');
   const selectedGroupId = groupToken ? groups.find(group => group.route_token === groupToken)?.id : queryGroupId;
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const phone = usePhoneLayout();
   const location = useLocation();
   const inboxEntry = useRef({ key: location.key, phone });
   inboxEntry.current = { key: location.key, phone };
-  const filterTrigger = useRef(null);
   const filter = FILTERS.some(option => option.key === params.get('filter')) ? params.get('filter') : 'all';
   // A thread opened by its own link lives in the path, so leaving it means going
   // back to the list; the filter keeps the list from reopening the first chat.
@@ -141,24 +93,6 @@ export default function Conversations() {
     if (sessionToken || groupToken) navigate(`/conversations?filter=${filter}`);
     else setParams({ filter });
   }
-  function selectThread(key, id) {
-    const item = key === 'session' ? sessions.find(session => session.id === id) : groups.find(group => group.id === id);
-    if (item?.route_token) {
-      navigate(key === 'session' ? sessionPath(item) : groupPath(item));
-      return;
-    }
-    const next = new URLSearchParams(params);
-    next.delete('session'); next.delete('group');
-    next.set(key, String(id));
-    setParams(next);
-  }
-  // One inbox row per person. Individual session records remain intact and are
-  // rendered together inside the thread.
-  const conversationList = useMemo(() => conversationThreads(sessions, user?.id), [sessions, user?.id]);
-  const peerHistoryAvailable = supportsPeerConversationHistory(sessions);
-  const clock = useMeetingClock(sessions);
-  const visibleItems = useMemo(() => conversationListItems(sessions, groups, filter, user?.id), [sessions, groups, filter, user?.id, clock]);
-
   const [messages, setMessages] = useState([]);
   const [failedThread, setFailedThread] = useState('');
   const [retryThread, setRetryThread] = useState(0);
@@ -166,11 +100,8 @@ export default function Conversations() {
   const messageCacheRef = useRef(new Map());
   // An older load must never bring back text after a removal in this view.
   const unsentRowsRef = useRef(new Map());
-  const sessionsFetchRef = useRef(0);
-  const groupsFetchRef = useRef(0);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [inboxFailed, setInboxFailed] = useState(false);
   const [retryInbox, setRetryInbox] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -180,7 +111,8 @@ export default function Conversations() {
   const threadKey = selectedGroupId ? `group:${selectedGroupId}` : selectedId ? `session:${selectedId}` : '';
   const activeThreadRef = useRef(threadKey);
   activeThreadRef.current = threadKey;
-  const pageLoading = loading;
+  const retryLoad = useCallback(() => setRetryInbox(n => n + 1), []);
+  const inboxAlert = !loading && inboxFailed && <InboxError onRetry={retryLoad} />;
   const threadLoading = !!threadKey && loadedThreadKey !== threadKey;
   const showThreadSkeleton = !!threadKey && (loading || !loadedThreadKey);
   const draft = drafts[threadKey] || '';
@@ -221,7 +153,7 @@ export default function Conversations() {
   const person = selected ? otherPerson(selected, user?.id) : null;
   // One persistent lifecycle card owns the next step for this person. A
   // reflection remains a private action, never a replacement for the composer.
-  const flow = peerSessionFlow(sessions, selected || requestedSession, user?.id, person?.mentorship_available !== false);
+  const flow = historyFlow(selectedConversationSessions, selected || requestedSession, person?.mentorship_available !== false);
   const lifecycleSession = selectedGroup ? null : flow.current;
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
@@ -339,22 +271,6 @@ export default function Conversations() {
     }
   }
 
-  async function loadSessions() {
-    const requestId = ++sessionsFetchRef.current;
-    const response = await api.get('/sessions');
-    const next = response.data || [];
-    if (requestId === sessionsFetchRef.current) setSessions(next);
-    return next;
-  }
-
-  async function loadGroups() {
-    const requestId = ++groupsFetchRef.current;
-    const response = await api.get('/groups');
-    const next = (response.data || []).filter((group) => group.joined);
-    if (requestId === groupsFetchRef.current) setGroups(next);
-    return next;
-  }
-
   function preserveRemovedMessages(key, rows) {
     let removed = unsentRowsRef.current.get(key);
     for (const row of rows) {
@@ -390,7 +306,10 @@ export default function Conversations() {
     if (before) {
       const box = messagesRef.current;
       if (box) preserveScrollRef.current = { mode: 'prepend', height: box.scrollHeight, top: box.scrollTop };
-      setMessages((current) => [...rows.filter((item) => !current.some((old) => old.id === item.id)), ...current]);
+      setMessages(current => {
+        const ids = new Set(current.map(item => item.id));
+        return [...rows.filter(item => !ids.has(item.id)), ...current];
+      });
     } else {
       preserveReadingPosition();
       setMessages((current) => mergeLatestMessages(current, rows));
@@ -414,7 +333,6 @@ export default function Conversations() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setInboxFailed(false);
     Promise.all([loadSessions(), loadGroups()])
       .then(([nextSessions, nextGroups]) => {
         if (cancelled) return;
@@ -438,54 +356,12 @@ export default function Conversations() {
         else if (nextGroups[0]) navigate(groupPath(nextGroups[0]), { replace: true });
         else if (selectedId || selectedGroupId) setParams({}, { replace: true });
       })
-      .catch(() => { if (!cancelled) setInboxFailed(true); })
+      .catch(() => { /* The failing list displays its retry action. */ })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
   }, [retryInbox]);
-
-  useEffect(() => {
-    const refreshGroups = () => loadGroups().catch(() => setInboxFailed(true));
-    const channel = supabase.channel('conversation-group-list')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, refreshGroups)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, refreshGroups)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, refreshGroups)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages' }, ({ new: message }) => {
-        if (message.unsent_at) refreshGroups();
-      })
-      .subscribe();
-    window.addEventListener('focus', refreshGroups);
-    return () => {
-      window.removeEventListener('focus', refreshGroups);
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  useEffect(() => {
-    // A message and the corresponding session update arrive together.
-    let timer;
-    const refreshSessions = () => {
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = null;
-        loadSessions().catch(() => setInboxFailed(true));
-      }, 150);
-    };
-    const channel = supabase.channel('conversation-session-list')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, refreshSessions)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages' }, refreshSessions)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages' }, ({ new: message }) => {
-        if (message.unsent_at) refreshSessions();
-      })
-      .subscribe();
-    window.addEventListener('focus', refreshSessions);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('focus', refreshSessions);
-      supabase.removeChannel(channel);
-    };
-  }, []);
 
   useLayoutEffect(() => {
     const cached = messageCacheRef.current.get(threadKey);
@@ -792,8 +668,8 @@ export default function Conversations() {
         setMessages(items => appendMessage(items, response.data));
       }
       setDrafts(items => clearSentDraft(items, key, sentDraft));
-      if (selected) loadSessions().catch(() => {});
-      if (selectedGroup) loadGroups().catch(() => {});
+      if (selected) refreshSessions();
+      if (selectedGroup) refreshGroups();
     } catch (requestError) {
       if (activeThreadRef.current === key) setError(errorMessage(requestError, t, t('conversations.error')));
     } finally {
@@ -837,27 +713,6 @@ export default function Conversations() {
       ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || String(a.id).localeCompare(String(b.id)))
     : messages.filter(message => message.kind !== 'request');
   const dayFormatter = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const primaryFilters = ['all', 'needs'];
-  const visibleFilters = FILTERS.filter(option => phone
-    ? ['all', primaryFilters.includes(filter) ? 'needs' : filter].includes(option.key)
-    : primaryFilters.includes(option.key) || showMoreFilters || option.key === filter);
-  function filterButton(option) {
-    const count = option.key === 'all'
-      ? conversationList.filter(session => option.match(rowState(session), session)).length + groups.length
-      : option.key === 'groups' ? groups.length
-        : conversationList.filter(session => option.match(peerConversationState(sessions, session, user?.id), session)).length;
-    return <Button key={option.key} type="button" variant="ghost" size="sm" className="filter-control"
-      aria-pressed={filter === option.key} onClick={() => { setParams({ filter: option.key }); if (phone) setShowMoreFilters(false); }}>
-      {t(option.label)}<span className="conversation-filter-count">{count}</span>
-    </Button>;
-  }
-
-  const inboxAlert = inboxFailed && (
-    <div className="inbox-load-error p-3 text-sm" role="alert">
-      <p>{t('conversations.loadFailed')}</p>
-      <Button type="button" variant="outline" onClick={() => setRetryInbox(n => n + 1)}>{t('components.ics.retry')}</Button>
-    </div>
-  );
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
                 session={lifecycleSession} busy={transitioning}
@@ -874,101 +729,9 @@ export default function Conversations() {
 
   return (
     <section ref={shellRef} className={cn('conversations-shell', (selectedId || selectedGroupId) && 'has-selection')}>
-      <aside className="conversation-list" aria-label={t('conversations.title')}>
-        <header>
-          <MobileNavigationButton />
-          <div className="conversation-list-heading"><h1>{t('conversations.title')}</h1>{pageLoading ? <Skeleton className="h-5 w-8 rounded-full" /> : <span className="conversation-list-count">{conversationList.filter(session => !session.conversation_archived).length + groups.length}</span>}</div>
-          {phone && !pageLoading && (conversationList.length > 0 || groups.length > 0) && <Button ref={filterTrigger} type="button" variant="ghost" size="icon" className="conversation-mobile-filter"
-            aria-label={t('conversations.filter.more')} aria-haspopup="dialog" onClick={() => setShowMoreFilters(true)}><ListFilter aria-hidden="true" /></Button>}
-        </header>
-        <div className="conversation-list-content">
-        {pageLoading ? (
-          <div className="conversation-filters conversation-filters-skeleton" aria-hidden="true">
-            {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-10 rounded-full" />)}
-          </div>
-        ) : (conversationList.length > 0 || groups.length > 0) && (
-          <div id="conversation-list-filters" className="conversation-filters" role="group" aria-label={t('conversations.filter.label')}>
-            {visibleFilters.map(filterButton)}
-            {!phone && <Button type="button" variant="ghost" size="sm" className="filter-control conversation-more-filter" aria-expanded={showMoreFilters} onClick={() => setShowMoreFilters(current => !current)}>
-              {t(showMoreFilters ? 'conversations.filter.less' : 'conversations.filter.more')}
-            </Button>}
-          </div>
-        )}
-        {phone && <MobileDetail title={t('conversations.filter.label')} open={showMoreFilters} onOpenChange={setShowMoreFilters} finalFocus={filterTrigger}>
-          <div className="mobile-filter-list">{FILTERS.map(filterButton)}</div>
-        </MobileDetail>}
-        <div id="conversation-list-chats" className="conversation-list-scroll" aria-busy={pageLoading}>
-        {inboxAlert}
-        {pageLoading ? (
-          <div className="conversation-list-skeleton" role="status" aria-label={t('common.loading')}>
-            {Array.from({ length: 7 }, (_, index) => (
-              <div key={index} className="conversation-list-skeleton-row">
-                <Skeleton className="size-9 shrink-0 rounded-full" />
-                <span className="conversation-list-skeleton-copy"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-3 w-5/6" /></span>
-                <Skeleton className="h-4 w-12 rounded-full" />
-              </div>
-            ))}
-          </div>
-        ) : conversationList.length === 0 && groups.length === 0 ? !inboxFailed && (
-          <div className="conversation-empty">
-            <MessageCircle />
-            <strong>{t('conversations.emptyTitle')}</strong>
-            <p>{t('conversations.emptyBody')}</p>
-            <Link to="/explorer">{t('conversations.findPeople')}</Link>
-          </div>
-        ) : <>
-          {visibleItems.map((item) => {
-            if (item.kind === 'group') {
-              const group = item.data;
-              const unreadCount = unreadCounts.groupMessages[group.id] || 0;
-              return (
-                <button key={`group-${group.id}`} type="button" onClick={() => selectThread('group', group.id)} className={cn('conversation-list-item', group.id === selectedGroupId && 'is-active')}>
-                  <Avatar className="size-9"><AvatarFallback className="text-secondary-foreground"><UsersRound className="size-4" /></AvatarFallback></Avatar>
-                  <span className="min-w-0">
-                    <span className="conversation-list-top"><strong>{group.name}</strong></span>
-                    <small>{group.latest_message ? sessionPreview({ latest_message: group.latest_message }, t) : t('nav.groups')}</small>
-                  </span>
-                  {unreadCount > 0 && <span className="conversation-unread-badge" aria-label={t('conversations.unreadCount', { count: unreadCount })}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
-                </button>
-              );
-            }
-            const session = item.data;
-            const peer = otherPerson(session, user?.id);
-            const threadSessions = peerConversationSessions(sessions, session, user?.id);
-            const rowFlow = peerSessionFlow(sessions, session, user?.id);
-            const state = rowState(rowFlow.current);
-            const reflectionSession = threadReflectionSession(sessions, session, user?.id);
-            const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
-            return (
-            <button key={session.id} type="button" onClick={() => selectThread('session', session.id)} className={cn('conversation-list-item', session.id === selectedId && 'is-active')}>
-              <Avatar className="size-9"><AvatarFallback>{initials(peer?.name)}</AvatarFallback></Avatar>
-              <span className="min-w-0">
-                {/* Who, what state, when — the scannable line. */}
-                <span className="conversation-list-top">
-                  <strong>{peer?.name}</strong>
-                  <em
-                    className={`conversation-state ${reflectionSession ? 'is-reflection' : `is-${state}`}`}
-                    data-testid={reflectionSession ? 'conversation-reflection-badge' : undefined}
-                  >
-                    {reflectionSession
-                      ? t('conversations.state.markComplete')
-                      : stateLabel(rowFlow.current, state, t, lang)}
-                  </em>
-                </span>
-                <small>{sessionPreview(session, t)}</small>
-              </span>
-              {unreadCount > 0 && <span className="conversation-unread-badge" aria-label={t('conversations.unreadCount', { count: unreadCount })}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
-            </button>
-          );
-        })}
-        {(filter === 'archived' || (!visibleItems.length && filter !== 'all')) && (
-          <p className="conversation-list-empty">{filter === 'archived' ? t('conversations.archiveHelp') : t('conversations.filter.empty')}</p>
-        )}
-        </>}
-        </div>
-        </div>
-      </aside>
-
+      <ConversationList threads={inbox.threads} groups={groups} filter={filter} phone={phone}
+        selectedId={selectedId} selectedGroupId={selectedGroupId} pageLoading={loading}
+        inboxFailed={inboxFailed} onRetry={retryLoad} />
       <div className={cn("conversation-thread", showStatusCard && "has-compact-status")} aria-busy={loading || threadLoading}>
         {inboxFailed && !selected && !selectedGroup && (selectedId || selectedGroupId) ? inboxAlert : loading && !threadKey ? (
           <div className="conversation-thread-pending" role="status" aria-label={t('common.loading')} />
@@ -1117,8 +880,8 @@ export default function Conversations() {
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
           <div className="conversation-overview-actions">
-            {peerHistoryAvailable && <Button type="button" variant="outline" size="sm" disabled={archiving} onClick={toggleArchive}>{selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}{t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}</Button>}
-            {peerHistoryAvailable && <Button type="button" variant="danger" size="sm" className="conversation-overview-delete" disabled={deleting} onClick={deleteConversation}><Trash2 aria-hidden="true" />{t('conversations.delete')}</Button>}
+            {inbox.grouped && <Button type="button" variant="outline" size="sm" disabled={archiving} onClick={toggleArchive}>{selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}{t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}</Button>}
+            {inbox.grouped && <Button type="button" variant="danger" size="sm" className="conversation-overview-delete" disabled={deleting} onClick={deleteConversation}><Trash2 aria-hidden="true" />{t('conversations.delete')}</Button>}
           </div>
         </DialogContent>
       </Dialog>}

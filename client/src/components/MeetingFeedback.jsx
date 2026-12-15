@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Check, Pencil } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
-import { canCompleteMeeting, meetingFeedback } from '../lib/conversations.mjs';
+import { canCompleteMeeting, meetingFeedback } from '../lib/conversations.ts';
 import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
