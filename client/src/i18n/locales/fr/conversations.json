@@ -72,6 +72,7 @@
   "conversations.restore": "Restaurer",
   "conversations.archiveHelp": "Les conversations retirées ne sont pas supprimées. Elles restent disponibles ici et reviennent dans la boîte de réception après un nouveau message ou une nouvelle demande.",
   "conversations.delete": "Supprimer la conversation",
+  "conversations.messageActions": "Actions du message",
   "conversations.unsend": "Retirer le message",
   "conversations.unsendConfirm": "Retirer ce message ?",
   "conversations.unsendDescription": "Toutes les personnes de la conversation verront qu’un message a été supprimé.",

@@ -53,7 +53,8 @@
     --secondary: var(--control-surface);
     --secondary-foreground: var(--muted-foreground);
     --muted: var(--control-surface);
-    --muted-foreground: #505b70;
+    --slate: #505b70;
+    --muted-foreground: var(--slate);
     --accent: #dfe8ff;
     --accent-foreground: var(--ink);
     --destructive: #b42318;
@@ -1768,3 +1769,30 @@ textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactiv
 .calendar-options > a svg { width: 16px; height: 16px; }
 .calendar-options small { display: block; margin-top: 2px; font-weight: 400; }
 .calendar-confirmed { border-radius: var(--item-radius); padding: 12px; font-size: var(--type-label); background: var(--status-scheduled-bg); color: var(--status-scheduled-fg); }
+
+button.conversation-lifecycle-card.is-reflect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--primary);
+  background: var(--accent);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-semibold);
+}
+button.conversation-lifecycle-card.is-reflect:hover { background: var(--control-surface-hover); }
+button.conversation-lifecycle-card.is-reflect:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.conversation-message.is-mine { position: relative; max-width: min(78%, 560px, calc(100% - 44px)); }
+.conversation-message.is-mine:has(.message-actions) { -webkit-touch-callout: none; }
+.conversation-message .message-actions {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: 0 -50%;
+  background: transparent;
+  color: var(--slate);
+}
+.conversation-message .message-actions:is(:hover, :focus-visible, [aria-expanded=true]) { background: var(--control-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .conversation-message:not(:hover, :focus-within) .message-actions:not([aria-expanded=true]) { opacity: 0; }
+}

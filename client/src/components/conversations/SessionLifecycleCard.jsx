@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { meetingLink } from '../../lib/ics.js';
 import { Button, buttonVariants } from '../ui/button.jsx';
 import { Field } from '../ui/field.jsx';
@@ -6,8 +7,17 @@ import TimeSlotSelect from '../TimeSlotSelect.jsx';
 import { conversationStatusLabel, localDateTime, sessionJourney } from '../../lib/conversations.ts';
 import { formatDayTime, cn } from '../../lib/utils.js';
 
-export default function SessionLifecycleCard({ session, calendarReturn, onCalendarCreated, onEdit, onSchedule, onRespondTime, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
+export default function SessionLifecycleCard({ session, calendarReturn, onCalendarCreated, onReflect, onEdit, onSchedule, onRespondTime, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
   const stage = sessionJourney(session);
+  if (stage === 'reflect') {
+    return (
+      <button type="button" className="conversation-lifecycle-card is-reflect" data-testid="meeting-next-step"
+        aria-haspopup="dialog" disabled={busy} onClick={onReflect}>
+        {t('conversations.journey.reflectTitle')}
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+    );
+  }
   const editing = scheduleOpen && ['agree_time', 'meeting_set', 'time_proposed', 'time_waiting'].includes(stage);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
@@ -24,7 +34,6 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
     time_waiting: t('conversations.journey.timeWaitingTitle'),
     meeting_set: t('conversations.journey.meetingSetTitle', { date: time }),
     in_progress: t('components.ics.inProgress'),
-    reflect: t('conversations.journey.reflectTitle'),
   };
   const descriptions = {
     in_progress: [time, duration + ' min', zone].join(' · '),
@@ -46,7 +55,7 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
           <strong>{titles[stage] || conversationStatusLabel(session, t)}</strong>
           {descriptions[stage] && <span>{descriptions[stage]}</span>}
         </div>
-        {!editing && (join || !['request_received', 'reflect', 'in_progress'].includes(stage)) && <div className="conversation-lifecycle-actions">
+        {!editing && (join || !['request_received', 'in_progress'].includes(stage)) && <div className="conversation-lifecycle-actions">
           {join && <a className={buttonVariants({ size: 'sm' })} href={join} target="_blank" rel="noreferrer">{t('components.ics.join')}</a>}
           {stage === 'request_sent' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t('conversations.editRequest')}</Button>}
           {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}

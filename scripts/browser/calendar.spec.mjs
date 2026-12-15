@@ -48,6 +48,17 @@ test('a participant can join during the meeting and sees reflection after it end
   await expect(card).toContainText('Did you meet?');
   await expect(page.getByRole('button', { name: 'Reflect now' })).toBeVisible();
   await expect(card.getByRole('link')).toHaveCount(0);
+  const prompt = page.getByRole('button', { name: 'Did you meet?' });
+  await prompt.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(prompt).toBeVisible();
+  await prompt.press('Enter');
+  await dialog.getByRole('textbox').fill('I will practise the case.');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.conversation-header-person')).toContainText('Waiting for their reflection');
 });
 
 test('an expired Outlook connection offers reconnect and keeps the personal copy available', async ({ page }) => {
