@@ -53,13 +53,19 @@ function appendMessage(current, row) {
   return current.some((item) => item.id === row.id) ? current : [...current, row].sort((a, b) => a.id - b.id);
 }
 
+// Realtime, cached history and in-flight requests can arrive out of order.
+// A deletion always wins, even over an edit with a higher revision.
+function isNewerMessage(current, next) {
+  return !current?.unsent_at && (next?.unsent_at || (next?.revision || 0) > (current?.revision || 0));
+}
+
 function mergeLatestMessages(current, latest) {
   const incoming = new Map(latest.map(item => [item.id, item]));
   let changed = false;
   const updated = current.map(item => {
     const next = incoming.get(item.id);
     incoming.delete(item.id);
-    if (!item.unsent_at && next?.unsent_at) { changed = true; return { ...item, ...next }; }
+    if (isNewerMessage(item, next)) { changed = true; return { ...item, ...next }; }
     return item;
   });
   return changed || incoming.size ? [...updated, ...incoming.values()].sort((a, b) => a.id - b.id) : current;
@@ -100,7 +106,7 @@ export default function Conversations() {
   const [loadedThreadKey, setLoadedThreadKey] = useState('');
   const messageCacheRef = useRef(new Map());
   // An older load must never bring back text after a removal in this view.
-  const unsentRowsRef = useRef(new Map());
+  const changedRowsRef = useRef(new Map());
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [retryInbox, setRetryInbox] = useState(0);
@@ -272,17 +278,17 @@ export default function Conversations() {
     }
   }
 
-  function preserveRemovedMessages(key, rows) {
-    let removed = unsentRowsRef.current.get(key);
+  function preserveMessageChanges(key, rows) {
+    let changes = changedRowsRef.current.get(key);
     for (const row of rows) {
-      if (!row.unsent_at) continue;
-      if (!removed) {
-        removed = new Map();
-        unsentRowsRef.current.set(key, removed);
+      if (!isNewerMessage(changes?.get(row.id), row)) continue;
+      if (!changes) {
+        changes = new Map();
+        changedRowsRef.current.set(key, changes);
       }
-      removed.set(row.id, { body: row.body, unsent_at: row.unsent_at });
+      changes.set(row.id, { body: row.body, unsent_at: row.unsent_at, revision: row.revision });
     }
-    return removed ? rows.map(row => removed.has(row.id) ? { ...row, ...removed.get(row.id) } : row) : rows;
+    return changes ? rows.map(row => changes.has(row.id) ? { ...row, ...changes.get(row.id) } : row) : rows;
   }
 
   function preserveReadingPosition() {
@@ -297,7 +303,7 @@ export default function Conversations() {
     const query = before ? `?before=${before}` : '';
     const { data } = await api.get(`/${kind}s/${id}/messages${query}`);
     if (activeThreadRef.current !== key) return;
-    const rows = preserveRemovedMessages(key, data.messages);
+    const rows = preserveMessageChanges(key, data.messages);
     const pending = pendingMessage(window.sessionStorage, user?.id, key);
     if (pending && rows.some(item => item.client_id === pending.id)) {
       finishPendingMessage(window.sessionStorage, user?.id, key, pending.id);
@@ -366,7 +372,7 @@ export default function Conversations() {
 
   useLayoutEffect(() => {
     const cached = messageCacheRef.current.get(threadKey);
-    setMessages(cached ? preserveRemovedMessages(threadKey, cached.messages) : []);
+    setMessages(cached ? preserveMessageChanges(threadKey, cached.messages) : []);
     setHasOlder(cached?.hasOlder ?? false);
     if (cached) setLoadedThreadKey(threadKey);
   }, [threadKey]);
@@ -437,10 +443,10 @@ export default function Conversations() {
         else if (row.sender_id !== user?.id) void markRead(row.id);
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: `${kind}_messages`, filter }, ({ new: row }) => {
-        if (!active() || !row.unsent_at) return;
-        preserveRemovedMessages(threadKey, [row]);
+        if (!active() || (!row.unsent_at && !row.revision)) return;
+        const rows = preserveMessageChanges(threadKey, [row]);
         preserveReadingPosition();
-        setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, [row]) : current);
+        setMessages(current => current.some(item => item.id === row.id) ? mergeLatestMessages(current, rows) : current);
       });
     if (!group) channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sessions', filter: `id=eq.${id}` }, refresh);
     channel.subscribe(status => {
@@ -612,6 +618,22 @@ export default function Conversations() {
     } finally { setArchiving(false); }
   }
 
+  async function editMessage(message, body) {
+    const key = threadKey;
+    const collection = selectedGroupId ? 'groups' : 'sessions';
+    const parent = selectedGroupId || message.session_id || selectedId;
+    const { data } = await api.put(`/${collection}/${parent}/messages/${message.id}`, {
+      body, revision: message.revision || 0,
+    });
+    const rows = preserveMessageChanges(key, [data]);
+    if (activeThreadRef.current === key) {
+      preserveReadingPosition();
+      setMessages(current => mergeLatestMessages(current, rows));
+    }
+    if (selectedGroupId) refreshGroups();
+    else refreshSessions();
+  }
+
   async function unsendMessage(message) {
     const key = threadKey;
     const collection = selectedGroupId ? 'groups' : 'sessions';
@@ -624,7 +646,7 @@ export default function Conversations() {
       setUnsending(true);
       setError('');
       const { data } = await api.delete(`/${collection}/${parent}/messages/${message.id}`);
-      preserveRemovedMessages(key, [data]);
+      preserveMessageChanges(key, [data]);
       if (key === activeThreadRef.current) {
         preserveReadingPosition();
         setMessages(current => mergeLatestMessages(current, [data]));
@@ -782,7 +804,7 @@ export default function Conversations() {
                 const EventIcon = event?.icon;
                 const itemSession = message.kind === 'request-card' ? message.session : selectedConversationSessions.find(session => session.id === message.session_id) || selected;
                 const itemNeedsReflection = itemSession && needsMeetingReflection(itemSession);
-                return <React.Fragment key={message.id}>
+                return <React.Fragment key={`${threadKey}:${message.id}`}>
                   {showDay && <div className="conversation-day"><time dateTime={day}>{dayFormatter.format(new Date(message.created_at))}</time></div>}
                   {message.kind === 'request-card' ? <article className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
                 <div className="conversation-request-top"><span><MessageSquareText aria-hidden="true" />{t('conversations.requestCard')}</span><time dateTime={itemSession.created_at}>{formatChatClock(itemSession.created_at)}</time></div>
@@ -809,7 +831,7 @@ export default function Conversations() {
                 </div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
                     : <ChatMessage message={message} mine={message.sender_id === user?.id}
-                        group={!!selectedGroup} unsending={unsending} onUnsend={unsendMessage} />}
+                        group={!!selectedGroup} unsending={unsending} onEdit={editMessage} onUnsend={unsendMessage} />}
                 </React.Fragment>;
               })}
               </>}

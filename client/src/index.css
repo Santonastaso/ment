@@ -948,7 +948,7 @@ a.person-row-name:focus-visible { outline: 2px solid var(--primary); outline-off
 .conversation-message.is-theirs { margin-left: 0; margin-right: auto; border-radius: 16px 16px 16px 4px; }
 /* Group threads name the sender; one-to-one threads already know who it is. */
 .conversation-message strong { display: block; margin-bottom: 2px; color: var(--muted-foreground); font-size: var(--type-caption); line-height: 16px; font-weight: var(--font-weight-semibold); }
-.conversation-message p { margin: 0; white-space: pre-wrap; font-size: var(--type-body-large); line-height: 24px; }
+.conversation-message .message-body { display: block; margin: 0; white-space: pre-wrap; font-size: var(--type-body-large); line-height: 24px; }
 .conversation-message time { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: var(--type-micro); line-height: 16px; text-align: right; }
 .conversation-request-card { width: min(90%, 560px); box-sizing: border-box; margin: var(--space-4) 0; border: 1px solid var(--border-subtle); border-radius: var(--item-radius); background: var(--card); padding: var(--space-4); box-shadow: none; overflow-wrap: anywhere; }
 .conversation-request-card.is-mine { margin-left: auto; }
@@ -1782,17 +1782,8 @@ button.conversation-lifecycle-card.is-reflect {
 }
 button.conversation-lifecycle-card.is-reflect:hover { background: var(--control-surface-hover); }
 button.conversation-lifecycle-card.is-reflect:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.conversation-message.is-mine { position: relative; max-width: min(78%, 560px, calc(100% - 44px)); }
-.conversation-message.is-mine:has(.message-actions) { -webkit-touch-callout: none; }
-.conversation-message .message-actions {
-  position: absolute;
-  right: 100%;
-  top: 50%;
-  translate: 0 -50%;
-  background: transparent;
-  color: var(--graphite);
-}
-.conversation-message .message-actions:is(:hover, :focus-visible, [aria-expanded=true]) { background: var(--control-surface); }
-@media (hover: hover) and (pointer: fine) {
-  .conversation-message:not(:hover, :focus-within) .message-actions:not([aria-expanded=true]) { opacity: 0; }
+button.conversation-message { cursor: pointer; min-height: 44px; min-width: 44px; }
+button.conversation-message:is(:focus-visible, [aria-expanded=true]) {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
 }

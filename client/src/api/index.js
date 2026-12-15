@@ -1126,6 +1126,16 @@ async function post(url, body = {}, opts = {}) {
 async function put(url, body = {}) {
   const viewer = await getViewer();
 
+  const message = url.match(/^\/(sessions|groups)\/(\d+)\/messages\/(\d+)$/);
+  if (message) {
+    const { data, error } = await supabase.rpc('edit_chat_message', {
+      p_collection: message[1], p_thread_id: Number(message[2]), p_message_id: Number(message[3]),
+      p_body: body.body, p_revision: body.revision,
+    });
+    if (error) throw new ApiError(error.message, error.message === 'message_unavailable' ? 409 : 500);
+    return ok(data);
+  }
+
   if (/^\/discovery\/threads\/[^/]+$/.test(url)) {
     const id = url.split('/')[3];
     const changes = {};

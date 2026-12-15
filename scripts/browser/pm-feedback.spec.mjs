@@ -28,34 +28,37 @@ test('Chat can insert an emoji without sending or discarding the message @respon
 });
 
 for (const [type, route] of [['session', '/conversations?session=1'], ['group', '/conversations?group=1']]) {
-  test(`Sender can unsend a ${type} message and the tombstone persists @responsive`, async ({ page }) => {
+  test(`Sender can edit and unsend a ${type} message and the tombstone persists @responsive`, async ({ page }) => {
     await page.goto(route);
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     await composer.fill('Fixture message to remove');
     await page.getByRole('button', { name: 'Send message', exact: true }).click();
-    const bubble = page.locator('.conversation-message').filter({ hasText: 'Fixture message to remove' });
-    const confirm = page.getByRole('dialog', { name: 'Unsend this message?' });
-    const actions = bubble.getByRole('button', { name: 'Message actions' });
-    const unsend = page.getByRole('menuitem', { name: 'Unsend message' });
-    await expect(bubble.getByRole('button', { name: 'Unsend message' })).toHaveCount(0);
-    if (test.info().project.name === 'phone-webkit') {
-      const touch = { pointerType: 'touch', isPrimary: true, clientX: 80, clientY: 100 };
-      await bubble.dispatchEvent('pointerdown', touch);
-      await bubble.dispatchEvent('pointermove', { ...touch, clientY: 130 });
-      await page.waitForTimeout(550);
-      await expect(unsend).toHaveCount(0);
-      await bubble.dispatchEvent('pointerdown', touch);
-      await expect(unsend).toBeVisible();
-      await bubble.dispatchEvent('pointerup', touch);
-    } else {
-      await bubble.locator('p').dblclick();
-    }
+    const bubble = page.locator('button.conversation-message').filter({ hasText: 'Fixture message' });
+    const confirm = page.getByRole('dialog', { name: 'Delete this message for everyone?' });
+    const unsend = page.getByRole('menuitem', { name: 'Delete' });
+    await expect(bubble.locator('svg')).toHaveCount(0);
+    if (test.info().project.name === 'phone-webkit') await bubble.tap();
+    else await bubble.click();
+    await expect(unsend).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit message' });
+    const draft = edit.getByRole('textbox');
+    await expect(draft).toHaveValue('Fixture message to remove');
+    await draft.fill('  ');
+    await expect(edit.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await draft.fill('Fixture message corrected');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(bubble).toContainText('Fixture message corrected');
+    await page.reload();
+    await expect(bubble).toContainText('Edited');
+    await expect(bubble).toContainText('Fixture message corrected');
+    await bubble.click();
     await unsend.click();
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(bubble).toBeVisible();
-    await actions.press('Enter');
+    await bubble.press('Enter');
     await unsend.click();
-    await confirm.getByRole('button', { name: 'Unsend message' }).click();
+    await confirm.getByRole('button', { name: 'Delete' }).click();
     await expect(page.locator('.conversation-messages').getByText('Message deleted.', { exact: true })).toBeVisible();
     await expect(bubble).toHaveCount(0);
     await page.reload();
@@ -65,7 +68,7 @@ for (const [type, route] of [['session', '/conversations?session=1'], ['group', 
     await page.goto('/conversations?filter=all');
     const latest = page.locator('.conversation-list-item').filter({ hasText: 'Message deleted.' });
     await expect(latest).toHaveCount(1);
-    await expect(page.locator('.conversation-list-item').filter({ hasText: 'Fixture message to remove' })).toHaveCount(0);
+    await expect(page.locator('.conversation-list-item').filter({ hasText: 'Fixture message' })).toHaveCount(0);
   });
 }
 
@@ -101,25 +104,29 @@ test('A saved AI draft wraps at phone width without clipping its text @responsiv
   expect(result.overflow).toBeLessThanOrEqual(1);
 });
 
-test.describe('Touch message actions', () => {
-  test.use({ hasTouch: true, viewport: { width: 375, height: 760 } });
-
-  test('lifting a finger after a long press keeps the menu usable', async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium DevTools');
-    await page.goto('/conversations?session=1');
-    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Sì');
-    await page.getByRole('button', { name: 'Send message', exact: true }).click();
-    const bubble = page.locator('.conversation-message').filter({ hasText: 'Sì' });
-    await expect(bubble).toBeVisible();
-    await bubble.scrollIntoViewIfNeeded();
-    const { x, y } = await bubble.boundingBox();
-    const input = await page.context().newCDPSession(page);
-    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 20, y: y + 16 }] });
-    const unsend = page.getByRole('menuitem', { name: 'Unsend message' });
-    await expect(unsend).toBeVisible();
-    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await unsend.tap();
-    await expect(page.getByRole('dialog', { name: 'Unsend this message?' })).toBeVisible();
-    await expect(bubble).toBeVisible();
+test('Only the sender can edit and a failed save keeps both drafts @responsive', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.fixture.messages['/sessions/1/messages'] = [
+      { id: 2, kind: 'message', body: 'Their message', sender_id: 'peer-1', created_at: new Date().toISOString() },
+      { id: 3, kind: 'message', body: 'My message', sender_id: 'viewer', created_at: new Date().toISOString() },
+    ];
+    window.fixture.failPut = '/sessions/1/messages/3';
   });
+  await page.goto('/conversations?session=1');
+  const incoming = page.locator('.conversation-message').filter({ hasText: 'Their message' });
+  await incoming.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('Another thought');
+  const mine = page.locator('.conversation-message').filter({ hasText: 'My message' });
+  await mine.click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit message' });
+  await dialog.getByRole('textbox').fill('Revised message');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveValue('Revised message');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(mine).toBeVisible();
+  await expect(composer).toHaveValue('Another thought');
 });

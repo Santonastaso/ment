@@ -6,10 +6,13 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migration = await readFile(new URL('../supabase/migrations/20261210220000_unsend_chat_messages.sql', import.meta.url), 'utf8');
 
-test('unsend erases text without allowing bulk or cross-user mutation', async () => {
+test('chat edits and deletions respect ownership, membership and revision order', async () => {
   const db = new PGlite();
   const sender = randomUUID(), peer = randomUUID(), outsider = randomUUID();
   const identify = id => db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
+  const edit = async (collection, id, body, revision = 0) => (await db.query(
+    'select edit_chat_message($1, 1, $2, $3, $4) result', [collection, id, revision, body]
+  )).rows[0].result;
   const data = async (rpc, args) => (await db.query(`select ${rpc}($1, $2) result`, args)).rows[0].result;
   try {
     await db.exec(`
@@ -42,12 +45,17 @@ test('unsend erases text without allowing bulk or cross-user mutation', async ()
       create function redacted_name(text) returns text language sql as $$ select 'Masked'::text $$;
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20261213120000_chat_read_and_roster.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261216120000_edit_chat_messages.sql', import.meta.url), 'utf8'));
     await db.exec('set role anon');
+    await assert.rejects(edit('sessions', 1, 'no'), /permission denied/);
     await assert.rejects(data('unsend_session_message',[1,1]), /permission denied/);
     await db.exec('set role authenticated');
     await identify(peer);
     await assert.rejects(data('unsend_session_message',[1,1]), /not_found/);
     await assert.rejects(data('unsend_group_message',[1,1]), /not_found/);
+    for (const collection of ['sessions', 'groups']) {
+      await assert.rejects(edit(collection, 1, 'peer'), /message_unavailable/);
+    }
     const roster = async () => (await db.query('select chat_group_roster(1) as members')).rows[0].members;
     assert.equal((await roster()).find(m => m.user_id === sender).name, 'Masked');
     await identify(outsider);
@@ -57,11 +65,30 @@ test('unsend erases text without allowing bulk or cross-user mutation', async ()
     await identify(sender);
     await assert.rejects(data('unsend_session_message',[1,2]), /not_found/);
     await assert.rejects(data('unsend_session_message',[2,1]), /not_found/);
+    await assert.rejects(edit('sessions', 2, 'request'), /message_unavailable/);
+    await assert.rejects(edit('sessions', 3, 'wrong thread'), /message_unavailable/);
+    for (const collection of ['sessions', 'groups']) {
+      await assert.rejects(edit(collection, 1, '  '), /invalid_message/);
+      await assert.rejects(edit(collection, 1, 'x'.repeat(6001)), /invalid_message/);
+      const updated = await edit(collection, 1, '  correction  ');
+      assert.equal(updated.body, 'correction');
+      assert.equal(updated.revision, 1);
+      await assert.rejects(edit(collection, 1, 'stale'), /message_unavailable/);
+    }
+    await identify(peer);
+    for (const page of [await data('my_session_messages',[2,null]), await data('my_group_messages',[1,50])]) {
+      assert.equal(page.messages[0].body, 'correction');
+      assert.equal(page.messages[0].revision, 1);
+    }
+    await identify(sender);
     const first = await data('unsend_session_message',[1,1]);
     assert.equal(first.body, 'Message deleted.');
     assert.ok(first.unsent_at);
     assert.deepEqual(await data('unsend_session_message',[1,1]), first);
     assert.equal((await data('unsend_group_message',[1,1])).body, 'Message deleted.');
+    for (const collection of ['sessions', 'groups']) {
+      await assert.rejects(edit(collection, 1, 'resurrect', 1), /message_unavailable/);
+    }
     await assert.rejects(db.exec("update session_messages set body='resume' where id=1"), /permission denied/);
     await identify(peer);
     const counts = (await db.query('select my_unread_message_counts() as counts')).rows[0].counts;
@@ -80,5 +107,6 @@ test('unsend erases text without allowing bulk or cross-user mutation', async ()
     await db.exec('set role authenticated');
     await identify(sender);
     await assert.rejects(data('unsend_group_message',[1,1]), /not_found/);
+    await assert.rejects(edit('groups', 1, 'former member'), /not_found/);
   } finally { await db.close(); }
 });

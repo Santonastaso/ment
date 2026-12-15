@@ -274,11 +274,14 @@ function fixtureApi(state, ApiError) {
       state.hiddenPeerIds[state.user.id] = [...new Set([...(state.hiddenPeerIds[state.user.id] || []), peerId])];
       return { id: session.id, deleted: true };
     }
-    if (method === 'delete' && /^\/(sessions|groups)\/\d+\/messages\/\d+$/.test(path)) {
+    if (['delete', 'put'].includes(method) && /^\/(sessions|groups)\/\d+\/messages\/\d+$/.test(path)) {
       const pos = path.lastIndexOf('/');
       const row = (state.messages[path.slice(0, pos)] || []).find(item => item.id === Number(path.slice(pos + 1)) && item.sender_id === state.user.id && (!item.kind || item.kind === 'message'));
       if (!row) throw new ApiError('not_found', 404);
-      if (!row.unsent_at) Object.assign(row, { body: 'Message deleted.', unsent_at: new Date().toISOString() });
+      if (method === 'put') {
+        if (row.unsent_at || (row.revision || 0) !== body.revision) throw new ApiError('message_unavailable', 409);
+        Object.assign(row, { body: body.body, revision: body.revision + 1 });
+      } else if (!row.unsent_at) Object.assign(row, { body: 'Message deleted.', unsent_at: new Date().toISOString() });
       sessionStorage.setItem('ment.fixture.messages', JSON.stringify(state.messages));
       return row;
     }
