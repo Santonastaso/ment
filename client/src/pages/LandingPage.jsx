@@ -1,70 +1,8 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Minus, Plus, Globe2, ChevronDown, ArrowLeft, CalendarCheck, RotateCcw } from 'lucide-react';
+import { Check, Minus, Plus, Globe2, ChevronDown, X } from 'lucide-react';
 import { useT } from '../i18n/index.jsx';
-import SkillNetwork from './SkillNetwork.jsx';
 import './landing.css';
-
-const Relay = lazy(() => import('@lucasmarkes/hairline/react').then(({ Relay }) => ({ default: Relay })));
-
-function UniversityNetwork({ label }) {
-  const host = useRef(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      setVisible(true);
-    }, { rootMargin: '480px' });
-    observer.observe(host.current);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={host} className="school-relay">
-      <Suspense fallback={null}>
-        {visible && <Relay theme="dark" label={label} />}
-      </Suspense>
-    </div>
-  );
-}
-
-function AccessLink({ t }) {
-  return (
-    <Link to="/request-access" className="landing-access">
-      {t('landing.nav.pilot')}
-    </Link>
-  );
-}
-
-function NavBar({ t }) {
-  const { lang, setLang } = useT();
-  return (
-    <header className="landing-wrap landing-nav">
-      <Link to="/" className="landing-wordmark">ment<span>.</span></Link>
-      <nav>
-        <a href="#how">{t('landing.how.title')}</a>
-        <a href="#alumni">{t('landing.alumni')}</a>
-        <a href="#schools">{t('landing.schools')}</a>
-      </nav>
-      <label className="landing-language">
-        <Globe2 size={17} aria-hidden="true" />
-        {lang.toUpperCase()}
-        <ChevronDown size={14} aria-hidden="true" />
-        <select aria-label={t('landing.language')} value={lang} onChange={event => setLang(event.target.value)}>
-          <option value="en" lang="en">English</option>
-          <option value="fr" lang="fr">Français</option>
-          <option value="it" lang="it">Italiano</option>
-        </select>
-      </label>
-      <Link className="landing-login" to="/login">{t('landing.nav.signIn')}</Link>
-    </header>
-  );
-}
 
 const people = [
   { name: 'Sam Okafor', face: 'sam', topic: 'landing.interview.topic', question: 'landing.interview.question', reason: 'landing.interview.reason', note: 'landing.interview.note' },
@@ -73,126 +11,128 @@ const people = [
   { name: 'Noor Haddad', face: 'noor', topic: 'landing.job.topic', question: 'landing.job.question', reason: 'landing.job.reason', note: 'landing.job.note' },
 ];
 
-function Face({ person }) {
-  return <span aria-hidden="true" className={'ment-face ' + person.face} />;
-}
-
-function Hero({ t, choose }) {
-  return (
-    <section className="landing-wrap landing-hero">
-      <div className="hero-type">
-        <h1>{t('landing.hero.title')}</h1>
-        <p>{t('landing.hero.subtitle')}</p>
-        <a className="landing-access" href="#how">{t('landing.try')}</a>
-      </div>
-      <SkillNetwork people={people} t={t} choose={choose} />
-    </section>
-  );
-}
-
-const stages = ['landing.example', 'landing.draft', 'landing.times', 'landing.ready'];
 const slots = ['landing.slot1', 'landing.slot2', 'landing.slot3'];
 
-function Exchange({ t, person }) {
-  const [step, setStep] = useState(0);
-  const [note, setNote] = useState(() => t(person.note));
-  const [slot, setSlot] = useState(null);
-  const heading = useRef(null);
-  const card = useRef(null);
-  const name = person.name.split(' ')[0];
+function MentorStrip({ t, selected, onSelect }) {
+  const start = useRef(null);
+  const strip = useRef(null);
 
-  function move(next) {
-    setStep(next);
-    requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true });
-      card.current?.scrollIntoView({ block: 'nearest' });
-    });
+  function select(index, focus) {
+    const next = (index + people.length) % people.length;
+    if (focus) strip.current.children[next].focus({ preventScroll: true });
+    onSelect(next);
+  }
+
+  function swipe(event) {
+    if (!start.current) return;
+    const dx = event.clientX - start.current.x;
+    const dy = event.clientY - start.current.y;
+    start.current = null;
+    if (Math.abs(dx) > Math.max(40, 1.5 * Math.abs(dy))) {
+      select(selected + Math.sign(-dx), false);
+    }
   }
 
   return (
-    <div className="ment-exchange" ref={card}>
-      <div className="ment-track" aria-hidden="true">
-        {stages.map((key, index) => <span key={key} data-on={index <= step} />)}
-      </div>
-      <div className="ment-step" key={step}>
-        <h3 tabIndex={-1} ref={heading}>{t(stages[step], { name })}</h3>
-        <div className="ment-person"><Face person={person} />{person.name}</div>
-        {step === 0 && (
-          <>
-            <p className="ment-prompt">{t(person.question)}</p>
-            <p>{t(person.reason)}</p>
-          </>
-        )}
-        {step === 1 && (
-          <textarea aria-label={t('landing.draft', { name })} rows={4} maxLength={500}
-            value={note} onChange={event => setNote(event.target.value)} />
-        )}
-        {step === 2 && (
-          <div className="ment-slots">
-            {slots.map(key => (
-              <button type="button" key={key} aria-pressed={key === slot} onClick={() => setSlot(key)}>
-                {t(key)}
-              </button>
-            ))}
-          </div>
-        )}
-        {step === 3 && (
-          <div className="ment-ticket">
-            <CalendarCheck aria-hidden="true" />
-            <strong>{t(slot)}, 20 min</strong>
-            <p>{note}</p>
-          </div>
-        )}
-      </div>
-      <div className="ment-controls">
-        {step > 0 && step < 3 && <button type="button" aria-label={t('landing.back')} onClick={() => move(step - 1)}><ArrowLeft size={20} /></button>}
-        {step < 3 ? (
-          <button type="button" className="landing-access" disabled={(step === 1 && !note.trim()) || (step === 2 && !slot)}
-            onClick={() => move(step + 1)}>
-            {step === 0 ? t('landing.draft', { name }) : step === 1 ? t('landing.times') : t('landing.preview')}
-          </button>
-        ) : (
-          <button type="button" className="landing-access" onClick={() => { setNote(t(person.note)); setSlot(null); move(0); }}>
-            <RotateCcw size={17} aria-hidden="true" />{t('landing.reset')}
-          </button>
-        )}
-      </div>
-      <small>{t('landing.sandbox')}</small>
+    <div className="mentor-strip" role="group" aria-label={t('landing.skills')} ref={strip}
+      onPointerDown={event => {
+        if (event.pointerType === 'touch') {
+          // Capturing a swipe on the strip prevents a second click on a portrait.
+          start.current = { x: event.clientX, y: event.clientY };
+        }
+      }}
+      onPointerMove={event => {
+        if (start.current && Math.abs(event.clientX - start.current.x) > 16) {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+      }}
+      onPointerCancel={() => { start.current = null; }}
+      onPointerUp={swipe}
+      onKeyDown={event => {
+        if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+        event.preventDefault();
+        select(selected + (event.key === 'ArrowRight' ? 1 : -1), true);
+      }}>
+      {people.map((person, index) => (
+        <button type="button" data-control-radius-exempt className={'mentor ' + person.face} key={person.face}
+          aria-pressed={selected === index} aria-controls="exchange"
+          aria-label={t(person.topic) + ', ' + person.name} onClick={() => select(index, false)}>
+          <span className="mentor-photo" />
+          <span className="mentor-label">{t(person.topic)}</span>
+          <span className="mentor-name">{person.name}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-function HowItWorks({ t, person, choose }) {
+function SessionDemo({ t }) {
+  const [selected, setSelected] = useState(0);
+  const [drafts, setDrafts] = useState({});
+  const focusHeading = useRef(false);
+  const person = people[selected];
+  const name = person.name.split(' ')[0];
+  const { note = t(person.note), time, step = 0 } = drafts[selected] || {};
+
+  function update(fields) {
+    setDrafts(previous => ({
+      ...previous, [selected]: { ...previous[selected], ...fields },
+    }));
+  }
+
+  function move(next) {
+    update(next === 0 && step === 3 ? { note: undefined, time: null, step: 0 } : { step: next });
+    focusHeading.current = true;
+  }
+
+  const headings = [t(person.question), t('landing.draft', { name }), t('landing.times'), t('landing.ready', { name })];
+  const actions = [headings[1], headings[2], t('landing.preview'), t('landing.reset')];
+
   return (
-    <section id="how" className="landing-band">
-      <div className="landing-wrap landing-split">
-        <div>
-          <h2>{t('landing.how.title')}</h2>
-          <p>{t('landing.how.body')}</p>
-          <div className="landing-questions">
-            {people.map(item => (
-              <button data-control-radius-exempt key={item.face} type="button" aria-pressed={person === item}
-                aria-controls="match" onClick={() => {
-                  choose(item);
-                  if (window.matchMedia('(max-width: 760px)').matches) {
-                    document.getElementById('match').scrollIntoView({ block: 'start' });
-                  }
-                }}>
-                {t(item.question)}
-              </button>
-            ))}
-          </div>
+    <main className="session-demo">
+      <MentorStrip t={t} selected={selected} onSelect={setSelected} />
+      <div id="exchange">
+        <div className="demo-content" key={person.face + step}>
+          <h1 tabIndex={-1} aria-live="polite" ref={node => {
+            if (node && focusHeading.current) {
+              focusHeading.current = false;
+              node.focus();
+            }
+          }}>{headings[step]}</h1>
+          {step === 0 && <p>{t(person.reason)}</p>}
+          {step === 1 && (
+            <textarea aria-label={headings[1]} rows={5} maxLength={500} value={note}
+              onChange={event => update({ note: event.target.value })} />
+          )}
+          {step === 2 && (
+            <>
+              <p>{t('landing.duration', { name })}</p>
+              <div className="demo-times">
+                {slots.map(key => (
+                  <button type="button" key={key} aria-pressed={time === key}
+                    onClick={() => update({ time: key })}>{t(key)}</button>
+                ))}
+              </div>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <strong>{t(time)}, 20 min</strong>
+              <p className="preview-note">{note}</p>
+            </>
+          )}
         </div>
-        <div id="match" tabIndex={-1}>
-          <Exchange key={person.face} t={t} person={person} />
+        <div className="demo-actions">
+          <button type="button" className="studio-action" disabled={(step === 1 && !note.trim()) || (step === 2 && !time)}
+            onClick={() => move((step + 1) % 4)}>{actions[step]}</button>
+          {step > 0 && <button type="button" onClick={() => move(step - 1)}>{t('landing.back')}</button>}
         </div>
+        <small>{t('landing.sandbox')}</small>
       </div>
-    </section>
+    </main>
   );
 }
 
-// A working copy of the alumni availability controls from Profile, so a
-// visitor can feel how little it takes. Nothing is saved.
 function AlumniControls({ t }) {
   const [open, setOpen] = useState(true);
   const [limit, setLimit] = useState(2);
@@ -232,39 +172,58 @@ function AlumniControls({ t }) {
   );
 }
 
-export default function LandingPage() {
-  const { t, lang } = useT();
-  const [person, choose] = useState(people[0]);
+function Info({ title, children, t }) {
+  const dialog = useRef(null);
   return (
-    <div className="landing-shell">
-      <NavBar t={t} />
-      <main>
-        <Hero t={t} choose={choose} />
-        <HowItWorks key={lang} t={t} person={person} choose={choose} />
-        <section id="alumni" className="landing-wrap landing-split">
-          <div>
-            <h2>{t('landing.alumni')}</h2>
-            <p>{t('landing.alumni.body')}</p>
-          </div>
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>{title}</button>
+      <dialog ref={dialog} aria-label={title} onClick={event => {
+        if (event.target === dialog.current) dialog.current.close();
+      }}>
+        <div className="studio-info">
+          <button type="button" aria-label={t('landing.close')} onClick={() => dialog.current.close()}><X /></button>
+          <h2>{title}</h2>
+          {children}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+export default function LandingPage() {
+  const { t, lang, setLang } = useT();
+  return (
+    <div className="studio">
+      <header>
+        <Link to="/" className="studio-brand">ment<span>.</span></Link>
+        <p>{t('landing.hero.title')}</p>
+        <label className="studio-language">
+          <Globe2 size={17} aria-hidden="true" />
+          {lang.toUpperCase()}
+          <ChevronDown size={14} aria-hidden="true" />
+          <select aria-label={t('landing.language')} value={lang} onChange={event => setLang(event.target.value)}>
+            <option value="en" lang="en">English</option>
+            <option value="fr" lang="fr">Français</option>
+            <option value="it" lang="it">Italiano</option>
+          </select>
+        </label>
+        <Link className="studio-login" to="/login">{t('landing.nav.signIn')}</Link>
+      </header>
+      <SessionDemo t={t} />
+      <footer>
+        <Info t={t} title={t('landing.alumni')}>
+          <p>{t('landing.alumni.body')}</p>
           <AlumniControls t={t} />
-        </section>
-        <section id="schools" className="landing-school">
-          <div className="landing-wrap landing-split">
-            <UniversityNetwork label={t('landing.network')} />
-            <div>
-              <h2>{t('landing.finalCta.title')}</h2>
-              <p>{t('landing.finalCta.body')}</p>
-              <AccessLink t={t} />
-            </div>
-          </div>
-        </section>
-        <details className="landing-wrap landing-privacy">
-          <summary>{t('landing.control.title')}<Plus aria-hidden="true" /></summary>
-          <p>{t('landing.control.body')} {t('landing.control.point1')} {t('landing.control.point2')} {t('landing.control.point3')}</p>
-        </details>
-      </main>
-      <footer className="landing-wrap">
-        <span>{t('landing.footer.copyright')}</span>
+        </Info>
+        <Info t={t} title={t('landing.finalCta.title')}>
+          <p>{t('landing.finalCta.body')}</p>
+          <Link to="/request-access" className="studio-action">{t('landing.nav.pilot')}</Link>
+        </Info>
+        <Info t={t} title={t('landing.control.title')}>
+          <p>{t('landing.control.body')} {t('landing.control.point1')}</p>
+          <p>{t('landing.control.point2')} {t('landing.control.point3')}</p>
+          <Link to="/privacy">{t('common.privacy')}</Link>
+        </Info>
         <Link to="/terms">{t('common.terms')}</Link>
         <Link to="/privacy">{t('common.privacy')}</Link>
       </footer>
