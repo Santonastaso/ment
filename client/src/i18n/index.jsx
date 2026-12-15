@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 
 // Lightweight in-repo i18n.
 //
@@ -91,8 +91,13 @@ export function LanguageProvider({ children }) {
     if (typeof document !== 'undefined') document.documentElement.lang = lang;
   }, [lang]);
 
+  const requestedLanguage = useRef(lang);
   const setLang = useCallback((next) => {
-    if (SUPPORTED.includes(next)) loadCatalog(next).then(() => setLangState(next)).catch(() => {});
+    if (!SUPPORTED.includes(next)) return;
+    requestedLanguage.current = next;
+    loadCatalog(next).then(() => {
+      if (requestedLanguage.current === next) setLangState(next);
+    }).catch(() => {});
   }, []);
 
   const t = useCallback((key, vars) => {

@@ -57,6 +57,7 @@ test('each mentor keeps a separate sample draft and time with reduced motion @re
   await expect(pick).toBeDisabled();
   await draft.fill('Could we talk about my portfolio?');
   await page.getByRole('combobox').selectOption('fr');
+  await expect(match.getByRole('heading')).toHaveText('Écrire à Noor');
   await expect(draft).toHaveValue('Could we talk about my portfolio?');
   await page.getByRole('combobox').selectOption('en');
   await page.getByRole('button', { name: /Sam Okafor/ }).click();
