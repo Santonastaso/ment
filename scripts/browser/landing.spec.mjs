@@ -5,25 +5,31 @@ test('visitors can explore matches and availability before requesting access @re
   await page.waitForFunction(() => Boolean(window.fixture?.setUser));
   await page.evaluate(() => window.fixture.setUser(null));
   const hero = page.getByRole('heading', { level: 1 });
-  await expect(hero).toHaveText('Who can I ask about interviews?');
+  await expect(hero).toHaveText('Ask alumni about their work');
   await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
   await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
-  await expect(page.locator('.ment-print')).toHaveCount(4);
+  await expect(page.locator('.ment-profile')).toHaveCount(4);
   for (const lang of ['fr', 'it', 'en']) {
     await page.getByRole('combobox').selectOption(lang);
-    await expect(hero).toContainText({fr:'pour un entretien',it:'con un colloquio',en:'about interviews'}[lang]);
+    await expect(hero).toContainText({fr:'Parlez métier',it:'quel lavoro',en:'Ask alumni'}[lang]);
     await page.evaluate(() => document.fonts.ready);
-    await expect(hero).toHaveCSS('font-family', /Newsreader/);
+    const names = await page.locator('.ment-profile > span:last-child').evaluateAll(items =>
+      items.map(item => item.getBoundingClientRect().top));
+    expect(Math.abs(names[0] - names[1])).toBeLessThan(1);
+    expect(Math.abs(names[2] - names[3])).toBeLessThan(1);
+    await expect(page.locator('main')).not.toContainText(/Lambrate|Milano?|housing|exchange programme/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await page.locator('.landing-hero a[href="#how"]').click();
-  await page.getByRole('button', { name: /Milan/ }).click();
+  await page.getByRole('button', { name: /valuation model/ }).click();
   await expect(page.locator('#match')).toContainText('Mia White');
+  await expect(page.locator('#match')).toContainText('cash flow');
   if (page.viewportSize().width <= 760) {
     await expect(page.locator('#match h3')).toBeInViewport({ ratio: 0.95 });
   }
-  await page.getByRole('button', { name: /data science/ }).click();
+  await page.getByRole('button', { name: /weekly report/ }).click();
   await expect(page.locator('#match')).toContainText('Luca Rossi');
+  await expect(page.locator('#match')).toContainText('Python script');
   await page.getByRole('button', { name: 'More' }).click();
   await expect(page.locator('output')).toHaveText('3');
   await page.getByRole('switch').click();

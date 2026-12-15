@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ArrowRight, ArrowDown, Minus, Plus, Globe2, ChevronDown, ArrowLeft, CalendarCheck, RotateCcw } from 'lucide-react';
+import { Check, Minus, Plus, Globe2, ChevronDown, ArrowLeft, CalendarCheck, RotateCcw } from 'lucide-react';
 import { useT } from '../i18n/index.jsx';
 import './landing.css';
 
 function AccessLink({ t }) {
   return (
     <Link to="/request-access" className="landing-access">
-      {t('landing.nav.pilot')} <ArrowRight size={19} aria-hidden="true" />
+      {t('landing.nav.pilot')}
     </Link>
   );
 }
@@ -32,15 +32,15 @@ function NavBar({ t }) {
           <option value="it" lang="it">Italiano</option>
         </select>
       </label>
-      <Link className="landing-pilot" to="/login">{t('landing.nav.signIn')}</Link>
+      <Link className="landing-login" to="/login">{t('landing.nav.signIn')}</Link>
     </header>
   );
 }
 
 const people = [
   { name: 'Sam Okafor', face: 'sam', topic: 'landing.interview.topic', question: 'landing.interview.question', reason: 'landing.interview.reason', note: 'landing.interview.note' },
-  { name: 'Mia White', face: 'mia', topic: 'landing.move.topic', question: 'landing.move.question', reason: 'landing.move.reason', note: 'landing.move.note' },
-  { name: 'Luca Rossi', face: 'luca', topic: 'landing.course.topic', question: 'landing.course.question', reason: 'landing.course.reason', note: 'landing.course.note' },
+  { name: 'Mia White', face: 'mia', topic: 'landing.finance.topic', question: 'landing.finance.question', reason: 'landing.finance.reason', note: 'landing.finance.note' },
+  { name: 'Luca Rossi', face: 'luca', topic: 'landing.python.topic', question: 'landing.python.question', reason: 'landing.python.reason', note: 'landing.python.note' },
   { name: 'Noor Haddad', face: 'noor', topic: 'landing.job.topic', question: 'landing.job.question', reason: 'landing.job.reason', note: 'landing.job.note' },
 ];
 
@@ -48,37 +48,22 @@ function Face({ person }) {
   return <span aria-hidden="true" className={'ment-face ' + person.face} />;
 }
 
-function Hero({ t, person, choose }) {
-  function follow(event) {
-    if (event.pointerType !== 'mouse') return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width - .5;
-    const y = (event.clientY - box.top) / box.height - .5;
-    event.currentTarget.style.setProperty('--dx', x * 22 + 'px');
-    event.currentTarget.style.setProperty('--dy', y * 18 + 'px');
-  }
-
+function Hero({ t, choose }) {
   return (
-    <section className="landing-hero" onPointerMove={follow}
-      onPointerLeave={event => {
-        event.currentTarget.style.removeProperty('--dx');
-        event.currentTarget.style.removeProperty('--dy');
-      }}>
+    <section className="landing-wrap landing-hero">
       <div className="hero-type">
-        <h1>{t('landing.hero.title')} <em key={person.face}>{t(person.topic)}</em></h1>
-        <p>{t('landing.hero.subtitle')}</p>
-        <a className="landing-access" href="#how">{t('landing.try')} <ArrowDown size={19} aria-hidden="true" /></a>
+        <h1>{t('landing.hero.title')}</h1>
+        <div>
+          <p>{t('landing.hero.subtitle')}</p>
+          <a href="#how">{t('landing.try')}</a>
+        </div>
       </div>
       <div className="ment-portraits">
-        <svg className="ment-thread" aria-hidden="true" viewBox="0 0 1200 640" preserveAspectRatio="none">
-          <path pathLength="1" d="M-20 82Q140 130 112 265C80 382 10 312 73 301S265 343 211 494Q180 591 369 598C697 613 1010 553 1085 420S1202 247 1166 231S1095 302 1270 346" />
-        </svg>
         {people.map(item => (
-          <a href="#match" key={item.face} className={'ment-print ' + item.face}
-            aria-label={item.name + ' · ' + t(item.question)} onClick={() => choose(item)}>
-            <Face person={item} />
-            <span>{item.name.split(' ')[0]}</span>
-            <ArrowRight size={17} aria-hidden="true" />
+          <a href="#match" key={item.face} className="ment-profile" onClick={() => choose(item)}>
+            <span className="ment-photo"><Face person={item} /></span>
+            <strong>{t(item.topic)}</strong>
+            <span>{item.name}</span>
           </a>
         ))}
       </div>
@@ -113,7 +98,12 @@ function Exchange({ t, person }) {
       <div className="ment-step" key={step}>
         <h3 tabIndex={-1} ref={heading}>{t(stages[step], { name })}</h3>
         <div className="ment-person"><Face person={person} />{person.name}</div>
-        {step === 0 && <p>{t(person.reason)}</p>}
+        {step === 0 && (
+          <>
+            <p className="ment-prompt">{t(person.question)}</p>
+            <p>{t(person.reason)}</p>
+          </>
+        )}
         {step === 1 && (
           <textarea aria-label={t('landing.draft', { name })} rows={4} maxLength={500}
             value={note} onChange={event => setNote(event.target.value)} />
@@ -130,7 +120,7 @@ function Exchange({ t, person }) {
         {step === 3 && (
           <div className="ment-ticket">
             <CalendarCheck aria-hidden="true" />
-            <strong>{t(slot)} · 20 min</strong>
+            <strong>{t(slot)}, 20 min</strong>
             <p>{note}</p>
           </div>
         )}
@@ -141,7 +131,6 @@ function Exchange({ t, person }) {
           <button type="button" className="landing-access" disabled={(step === 1 && !note.trim()) || (step === 2 && !slot)}
             onClick={() => move(step + 1)}>
             {step === 0 ? t('landing.draft', { name }) : step === 1 ? t('landing.times') : t('landing.preview')}
-            <ArrowRight size={18} aria-hidden="true" />
           </button>
         ) : (
           <button type="button" className="landing-access" onClick={() => { setNote(t(person.note)); setSlot(null); move(0); }}>
@@ -171,7 +160,6 @@ function HowItWorks({ t, person, choose }) {
                   }
                 }}>
                 {t(item.question)}
-                <ArrowRight size={18} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -232,7 +220,7 @@ export default function LandingPage() {
     <div className="landing-shell">
       <NavBar t={t} />
       <main>
-        <Hero t={t} person={person} choose={choose} />
+        <Hero t={t} choose={choose} />
         <HowItWorks key={lang} t={t} person={person} choose={choose} />
         <section id="alumni" className="landing-wrap landing-split">
           <div>
