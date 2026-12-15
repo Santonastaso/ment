@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowDown, Minus, Plus } from 'lucide-react';
+import { ArrowRight, ArrowDown, Minus, Plus, Globe2, ChevronDown, Check } from 'lucide-react';
 import { useT } from '../i18n/index.jsx';
-import LanguageSwitcher from '../i18n/LanguageSwitcher.jsx';
 import './landing.css';
 
 function AccessLink({ t }) {
   return (
     <Link to="/request-access" className="landing-access">
-      {t('landing.nav.bookDemo')} <ArrowRight size={19} aria-hidden="true" />
+      {t('landing.nav.pilot')} <ArrowRight size={19} aria-hidden="true" />
     </Link>
   );
 }
 
 function NavBar({ t }) {
+  const { lang, setLang } = useT();
   return (
     <header className="landing-wrap landing-nav">
       <Link to="/" className="landing-wordmark">ment<span>.</span></Link>
@@ -22,8 +22,17 @@ function NavBar({ t }) {
         <a href="#alumni">{t('landing.alumni')}</a>
         <a href="#privacy">{t('common.privacy')}</a>
       </nav>
-      <LanguageSwitcher />
-      <Link className="landing-pilot" to="/request-access">{t('landing.nav.bookDemo')}</Link>
+      <label className="landing-language">
+        <Globe2 size={17} aria-hidden="true" />
+        {lang.toUpperCase()}
+        <ChevronDown size={14} aria-hidden="true" />
+        <select aria-label={t('landing.language')} value={lang} onChange={event => setLang(event.target.value)}>
+          <option value="en" lang="en">English</option>
+          <option value="fr" lang="fr">Français</option>
+          <option value="it" lang="it">Italiano</option>
+        </select>
+      </label>
+      <Link className="landing-pilot" to="/request-access">{t('landing.nav.pilot')}</Link>
     </header>
   );
 }
@@ -34,14 +43,14 @@ function Hero({ t }) {
   return (
     <section className="landing-wrap landing-hero">
       <div>
-        <h1>{title.endsWith(emphasis) ? <>{title.slice(0, -emphasis.length)}<em>{emphasis}</em></> : title}</h1>
+        <h1>{title.endsWith(emphasis) ? <>{title.slice(0, -emphasis.length)}<span>{emphasis}</span></> : title}</h1>
         <p>{t('landing.hero.subtitle')}</p>
         <div className="landing-actions">
           <Link className="landing-access" to="/login">{t('landing.nav.signIn')} <ArrowRight size={19} aria-hidden="true" /></Link>
           <a href="#how">{t('landing.how.title')} <ArrowDown size={17} aria-hidden="true" /></a>
         </div>
       </div>
-      <img src="/ment-conversation.webp" width="1254" height="1254" fetchPriority="high" alt="" />
+      <img src="/campus-conversation.webp" width="1254" height="1254" fetchPriority="high" alt="" />
     </section>
   );
 }
@@ -54,6 +63,14 @@ const examples = [
 
 function HowItWorks({ t }) {
   const [example, select] = useState(examples[0]);
+  const preview = useRef(null);
+
+  function showExample(item) {
+    select(item);
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      requestAnimationFrame(() => preview.current?.scrollIntoView({ block: 'nearest' }));
+    }
+  }
   return (
     <section id="how" className="landing-band">
       <div className="landing-wrap landing-split">
@@ -62,20 +79,21 @@ function HowItWorks({ t }) {
           <p>{t('landing.how.body')}</p>
           <div className="landing-questions">
             {examples.map(item => (
-              <button key={item.name} type="button" aria-pressed={example === item}
-                aria-controls="match" onClick={() => select(item)}>
+              <button data-control-radius-exempt key={item.name} type="button" aria-pressed={example === item}
+                aria-controls="match" onClick={() => showExample(item)}>
                 {t(item.question)}
                 <ArrowRight size={18} aria-hidden="true" />
               </button>
             ))}
           </div>
         </div>
-        <div className="landing-example">
-          <strong>{t('landing.example')}</strong>
+        <div className="landing-example" ref={preview}>
+          <p className="landing-caption">{t('landing.example')}</p>
           <div id="match" aria-live="polite" aria-atomic="true">
             <div key={example.name}>
               <h3><span aria-hidden="true">{example.initials}</span>{example.name}</h3>
               <p>{t(example.reason)}</p>
+              <p className="landing-caption">{t('landing.draft')}</p>
               <blockquote>{t(example.note)}</blockquote>
             </div>
           </div>
@@ -92,7 +110,7 @@ function AlumniControls({ t }) {
   const [limit, setLimit] = useState(2);
   return (
     <div className="landing-demo">
-      <p className="landing-demo-caption">{t('landing.control.demo.caption')}</p>
+      <p className="landing-caption">{t('landing.control.demo.caption')}</p>
       <div className="landing-demo-card">
         <div className="landing-demo-row">
           <p aria-live="polite">{open ? t('landing.control.demo.available') : t('landing.control.demo.paused')}</p>
@@ -144,9 +162,9 @@ export default function LandingPage() {
               <p>{t('landing.control.body')}</p>
             </div>
             <ul>
-              <li>{t('landing.control.point1')}</li>
-              <li>{t('landing.control.point2')}</li>
-              <li>{t('landing.control.point3')}</li>
+              <li><Check size={18} aria-hidden="true" />{t('landing.control.point1')}</li>
+              <li><Check size={18} aria-hidden="true" />{t('landing.control.point2')}</li>
+              <li><Check size={18} aria-hidden="true" />{t('landing.control.point3')}</li>
             </ul>
           </div>
         </section>
