@@ -53,6 +53,7 @@ test('each mentor keeps a separate sample draft and time with reduced motion @re
   await match.getByRole('button', { name: 'Write to Noor' }).click();
   const draft = match.getByRole('textbox');
   await draft.fill('   ');
+  await expect(draft).toHaveValue('   ');
   const pick = match.getByRole('button', { name: 'Pick a time' });
   await expect(pick).toBeDisabled();
   await draft.fill('Could we talk about my portfolio?');

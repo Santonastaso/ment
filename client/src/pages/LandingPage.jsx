@@ -69,7 +69,7 @@ function MentorStrip({ t, selected, onSelect }) {
 function SessionDemo({ t }) {
   const [selected, setSelected] = useState(0);
   const [drafts, setDrafts] = useState({});
-  const title = useRef(null);
+  const focusHeading = useRef(false);
   const person = people[selected];
   const name = person.name.split(' ')[0];
   const { note = t(person.note), time, step = 0 } = drafts[selected] || {};
@@ -82,7 +82,7 @@ function SessionDemo({ t }) {
 
   function move(next) {
     update(next === 0 && step === 3 ? { note: undefined, time: null, step: 0 } : { step: next });
-    requestAnimationFrame(() => title.current?.focus());
+    focusHeading.current = true;
   }
 
   const headings = [t(person.question), t('landing.draft', { name }), t('landing.times'), t('landing.ready', { name })];
@@ -93,7 +93,12 @@ function SessionDemo({ t }) {
       <MentorStrip t={t} selected={selected} onSelect={setSelected} />
       <div id="exchange">
         <div className="demo-content" key={person.face + step}>
-          <h1 tabIndex={-1} ref={title} aria-live="polite">{headings[step]}</h1>
+          <h1 tabIndex={-1} aria-live="polite" ref={node => {
+            if (node && focusHeading.current) {
+              focusHeading.current = false;
+              node.focus();
+            }
+          }}>{headings[step]}</h1>
           {step === 0 && <p>{t(person.reason)}</p>}
           {step === 1 && (
             <textarea aria-label={headings[1]} rows={5} maxLength={500} value={note}
