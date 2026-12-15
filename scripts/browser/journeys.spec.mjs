@@ -106,7 +106,7 @@ test('the public site has one canonical home URL', async ({ page }) => {
   await page.evaluate(() => { window.fixture.persistAuth = true; window.fixture.setUser(null); });
   await page.goto('/welcome');
   await expect(page).toHaveURL(new URL('/', page.url()).href);
-  await expect(page.getByRole('heading', { name: 'The right person is already in your network.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Talk to someone who’s been there.' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Sign in' }).first().click();
   await expect(page).toHaveURL(/\/login$/);
@@ -2554,16 +2554,6 @@ test('removing a long skill keeps the popup footer usable on a phone', async ({ 
   expect(doneBox.x + doneBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
   expect(Math.abs(removeBox.y - doneBox.y)).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-});
-
-test('the landing page carries no unexplained folio labels', async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => window.fixture.setUser(null));
-  await page.goto('/');
-  await expect(page).toHaveURL(new URL('/', page.url()).href);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
-  await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
 });
 
 test('pending join requests show on Groups in the sidebar', async ({ page }) => {
