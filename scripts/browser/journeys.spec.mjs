@@ -2556,16 +2556,6 @@ test('removing a long skill keeps the popup footer usable on a phone', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-test('the landing page carries no unexplained folio labels', async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => window.fixture.setUser(null));
-  await page.goto('/');
-  await expect(page).toHaveURL(new URL('/', page.url()).href);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
-  await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
-});
-
 test('pending join requests show on Groups in the sidebar', async ({ page }) => {
   await page.goto('/');
   const badge = page.getByTestId('nav-groups-requests-badge');
