@@ -17,8 +17,8 @@
   "landing.finalCta.title": "For university teams",
   "landing.finalCta.body": "Run a pilot with your careers team and alumni network. Tell us which students you’d like to invite and we’ll follow up by email.",
   "landing.footer.copyright": "© 2026 MENT. All rights reserved.",
-  "landing.hero.title": "Ask alumni about their work",
-  "landing.hero.subtitle": "Practise a case interview or get feedback on your work in a 20‑minute call with a student or graduate from your university.",
+  "landing.hero.title": "Career advice from alumni",
+  "landing.hero.subtitle": "Pick a skill to see who could help. Ment connects you with students and graduates from your university for a 20‑minute conversation.",
   "landing.how.title": "How it works",
   "landing.how.body": "Choose a question to see who Ment suggests. Edit the message and propose a time to talk.",
   "landing.example": "Who could help?",
@@ -44,7 +44,7 @@
   "landing.job.reason": "Noor got a summer internship with a portfolio of class projects.",
   "landing.job.note": "Hi Noor, I’m applying for my first design internship. Could you help me decide which project to lead with?",
   "landing.schools": "Universities",
-  "landing.try": "Explore sample profiles",
+  "landing.try": "Try a sample request",
   "landing.times": "Pick a time",
   "landing.slot1": "Tue 12:30",
   "landing.slot2": "Wed 17:00",
@@ -53,5 +53,6 @@
   "landing.ready": "Your request",
   "landing.back": "Back",
   "landing.reset": "Start over",
-  "landing.sandbox": "Fictional profiles. Nothing is sent or booked."
+  "landing.sandbox": "Fictional profiles. Nothing is sent or booked.",
+  "landing.network": "University skill connections"
 }

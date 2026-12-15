@@ -1,8 +1,37 @@
-import React, { useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Minus, Plus, Globe2, ChevronDown, ArrowLeft, CalendarCheck, RotateCcw } from 'lucide-react';
 import { useT } from '../i18n/index.jsx';
+import SkillNetwork from './SkillNetwork.jsx';
 import './landing.css';
+
+const Relay = lazy(() => import('@lucasmarkes/hairline/react').then(({ Relay }) => ({ default: Relay })));
+
+function UniversityNetwork({ label }) {
+  const host = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setVisible(true);
+    }, { rootMargin: '480px' });
+    observer.observe(host.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={host} className="school-relay">
+      <Suspense fallback={null}>
+        {visible && <Relay theme="dark" label={label} />}
+      </Suspense>
+    </div>
+  );
+}
 
 function AccessLink({ t }) {
   return (
@@ -53,20 +82,10 @@ function Hero({ t, choose }) {
     <section className="landing-wrap landing-hero">
       <div className="hero-type">
         <h1>{t('landing.hero.title')}</h1>
-        <div>
-          <p>{t('landing.hero.subtitle')}</p>
-          <a href="#how">{t('landing.try')}</a>
-        </div>
+        <p>{t('landing.hero.subtitle')}</p>
+        <a className="landing-access" href="#how">{t('landing.try')}</a>
       </div>
-      <div className="ment-portraits">
-        {people.map(item => (
-          <a href="#match" key={item.face} className="ment-profile" onClick={() => choose(item)}>
-            <span className="ment-photo"><Face person={item} /></span>
-            <strong>{t(item.topic)}</strong>
-            <span>{item.name}</span>
-          </a>
-        ))}
-      </div>
+      <SkillNetwork people={people} t={t} choose={choose} />
     </section>
   );
 }
@@ -231,7 +250,7 @@ export default function LandingPage() {
         </section>
         <section id="schools" className="landing-school">
           <div className="landing-wrap landing-split">
-            <img loading="lazy" src="/campus-conversation.webp" alt="" width="1254" height="1254" />
+            <UniversityNetwork label={t('landing.network')} />
             <div>
               <h2>{t('landing.finalCta.title')}</h2>
               <p>{t('landing.finalCta.body')}</p>
