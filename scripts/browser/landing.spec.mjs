@@ -5,21 +5,25 @@ test('visitors can explore matches and availability before requesting access @re
   await page.waitForFunction(() => Boolean(window.fixture?.setUser));
   await page.evaluate(() => window.fixture.setUser(null));
   const hero = page.getByRole('heading', { level: 1 });
-  await expect(hero).toHaveText('Ask alumni about their work');
+  await expect(hero).toHaveText('Career advice from alumni');
   await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
   await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
-  await expect(page.locator('.ment-profile')).toHaveCount(4);
+  await expect(page.locator('.network-person')).toHaveCount(4);
   for (const lang of ['fr', 'it', 'en']) {
     await page.getByRole('combobox').selectOption(lang);
-    await expect(hero).toContainText({fr:'Parlez métier',it:'quel lavoro',en:'Ask alumni'}[lang]);
+    await expect(hero).toContainText({fr:'Conseils métier',it:'Consigli di carriera',en:'Career advice'}[lang]);
     await page.evaluate(() => document.fonts.ready);
-    const names = await page.locator('.ment-profile > span:last-child').evaluateAll(items =>
-      items.map(item => item.getBoundingClientRect().top));
-    expect(Math.abs(names[0] - names[1])).toBeLessThan(1);
-    expect(Math.abs(names[2] - names[3])).toBeLessThan(1);
+    const bounds = await page.locator('.network-person strong').evaluateAll(labels =>
+      labels.map(label => label.getBoundingClientRect()));
+    expect(bounds[0].right).toBeLessThan(bounds[1].left);
+    expect(bounds[2].right).toBeLessThan(bounds[3].left);
     await expect(page.locator('main')).not.toContainText(/Lambrate|Milano?|housing|exchange programme/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
+  const skill = page.getByRole('link', { name: /Financial modelling/ });
+  await skill.focus();
+  await expect(page.locator('.network-base[data-lit=true]')).toHaveCount(1);
+  await expect(page.locator('.network-highlight')).toBeAttached();
   await page.locator('.landing-hero a[href="#how"]').click();
   await page.getByRole('button', { name: /valuation model/ }).click();
   await expect(page.locator('#match')).toContainText('Mia White');
@@ -34,6 +38,8 @@ test('visitors can explore matches and availability before requesting access @re
   await expect(page.locator('output')).toHaveText('3');
   await page.getByRole('switch').click();
   await expect(page.getByRole('button', { name: 'More' })).toBeDisabled();
+  await page.locator('#schools').scrollIntoViewIfNeeded();
+  await expect(page.locator('.school-relay svg').first()).toBeVisible();
   await page.getByRole('link', { name: 'Request a pilot' }).last().click();
   await expect(page).toHaveURL(/\/request-access$/);
   await expect(page.getByText(/who should coordinate/)).toBeVisible();

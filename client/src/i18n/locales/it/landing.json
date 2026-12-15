@@ -17,8 +17,8 @@
   "landing.finalCta.title": "Per le università",
   "landing.finalCta.body": "Prova Ment con il career service e la rete dei laureati. Indicaci quali studenti vorresti coinvolgere e ti risponderemo via email.",
   "landing.footer.copyright": "© 2026 MENT. Tutti i diritti riservati.",
-  "landing.hero.title": "Chiedi a chi fa quel lavoro",
-  "landing.hero.subtitle": "Trova studenti e laureati del tuo ateneo con cui preparare un colloquio, rivedere il portfolio o esercitarti su una competenza in 20 minuti.",
+  "landing.hero.title": "Consigli di carriera dai laureati",
+  "landing.hero.subtitle": "Scegli una competenza e scopri chi può aiutarti. Con Ment puoi parlare per 20 minuti con studenti e laureati del tuo ateneo.",
   "landing.how.title": "Come funziona",
   "landing.how.body": "Scegli una domanda per vedere chi ti suggerisce Ment. Modifica il messaggio e proponi un orario.",
   "landing.example": "A chi chiedere?",
@@ -44,7 +44,7 @@
   "landing.job.reason": "Noor ha trovato uno stage estivo con un portfolio di progetti universitari.",
   "landing.job.note": "Ciao Noor, sto cercando il mio primo stage in design. Mi aiuti a scegliere il progetto da presentare per primo?",
   "landing.schools": "Università",
-  "landing.try": "Esplora i profili di esempio",
+  "landing.try": "Simula una richiesta",
   "landing.times": "Scegli un orario",
   "landing.slot1": "Mar 12:30",
   "landing.slot2": "Mer 17:00",
@@ -53,5 +53,6 @@
   "landing.ready": "La tua richiesta",
   "landing.back": "Indietro",
   "landing.reset": "Ricomincia",
-  "landing.sandbox": "Profili fittizi. Nessun invio o prenotazione."
+  "landing.sandbox": "Profili fittizi. Nessun invio o prenotazione.",
+  "landing.network": "Collegamenti tra competenze in università"
 }

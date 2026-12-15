@@ -17,8 +17,8 @@
   "landing.finalCta.title": "Pour les établissements",
   "landing.finalCta.body": "Testez Ment avec votre service carrières et votre réseau de diplômés. Indiquez quels étudiants vous souhaitez inviter. Nous vous répondrons par e-mail.",
   "landing.footer.copyright": "© 2026 MENT. Tous droits réservés.",
-  "landing.hero.title": "Parlez métier avec les diplômés",
-  "landing.hero.subtitle": "Trouvez un étudiant ou un diplômé de votre école pour préparer un entretien, revoir votre portfolio ou travailler une compétence en 20 minutes.",
+  "landing.hero.title": "Conseils métier des diplômés",
+  "landing.hero.subtitle": "Choisissez une compétence pour découvrir un profil. Ment vous permet d’échanger 20 minutes avec un étudiant ou diplômé de votre établissement.",
   "landing.how.title": "Comment ça marche",
   "landing.how.body": "Choisissez une question pour voir qui Ment vous propose. Modifiez le message et proposez un horaire.",
   "landing.example": "À qui demander ?",
@@ -44,7 +44,7 @@
   "landing.job.reason": "Noor a décroché un stage d’été avec un portfolio de projets réalisés en cours.",
   "landing.job.note": "Salut Noor, je postule pour mon premier stage en design. Tu pourrais m’aider à choisir le projet à présenter en premier ?",
   "landing.schools": "Établissements",
-  "landing.try": "Voir des exemples de profils",
+  "landing.try": "Simuler une demande",
   "landing.times": "Choisir un créneau",
   "landing.slot1": "Mar. 12 h 30",
   "landing.slot2": "Mer. 17 h",
@@ -53,5 +53,6 @@
   "landing.ready": "Votre demande",
   "landing.back": "Retour",
   "landing.reset": "Recommencer",
-  "landing.sandbox": "Profils fictifs. Aucun envoi ni réservation."
+  "landing.sandbox": "Profils fictifs. Aucun envoi ni réservation.",
+  "landing.network": "Liens entre compétences à l’université"
 }
