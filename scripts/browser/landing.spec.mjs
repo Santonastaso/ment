@@ -5,13 +5,13 @@ test('visitors can explore matches and availability before requesting access @re
   await page.waitForFunction(() => Boolean(window.fixture?.setUser));
   await page.evaluate(() => window.fixture.setUser(null));
   const hero = page.getByRole('heading', { level: 1 });
-  await expect(hero).toHaveText('What did they ask in your interview?');
+  await expect(hero).toHaveText('Who can I ask about interviews?');
   await expect(page.getByText(/MENT \/ 0\d/)).toHaveCount(0);
   await expect(page.locator('.landing-hero-index, .landing-preview-folio')).toHaveCount(0);
-  await expect.poll(() => page.locator('.landing-hero img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.ment-print')).toHaveCount(4);
   for (const lang of ['fr', 'it', 'en']) {
     await page.getByRole('combobox').selectOption(lang);
-    await expect(hero).toContainText({fr:'en entretien',it:'al colloquio',en:'in your interview'}[lang]);
+    await expect(hero).toContainText({fr:'pour un entretien',it:'con un colloquio',en:'about interviews'}[lang]);
     await page.evaluate(() => document.fonts.ready);
     await expect(hero).toHaveCSS('font-family', /Newsreader/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -20,7 +20,7 @@ test('visitors can explore matches and availability before requesting access @re
   await page.getByRole('button', { name: /Milan/ }).click();
   await expect(page.locator('#match')).toContainText('Mia White');
   if (page.viewportSize().width <= 760) {
-    await expect(page.locator('#match blockquote')).toBeInViewport({ ratio: 0.95 });
+    await expect(page.locator('#match h3')).toBeInViewport({ ratio: 0.95 });
   }
   await page.getByRole('button', { name: /data science/ }).click();
   await expect(page.locator('#match')).toContainText('Luca Rossi');
@@ -32,7 +32,38 @@ test('visitors can explore matches and availability before requesting access @re
   await expect(page).toHaveURL(/\/request-access$/);
   await expect(page.getByText(/who should coordinate/)).toBeVisible();
   await page.goBack();
-  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByPlaceholder('you@university.edu')).toBeVisible();
+});
+
+test('a sample request can be edited and previewed with reduced motion @responsive', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.fixture?.setUser));
+  await page.evaluate(() => window.fixture.setUser(null));
+  const portrait = page.getByRole('link', { name: /Noor Haddad/ });
+  await expect(portrait).toHaveCSS('animation-name', 'none');
+  if (test.info().project.name === 'phone-webkit') await portrait.tap();
+  else await portrait.press('Enter');
+  const match = page.locator('#match');
+  await expect(match).toContainText('Noor Haddad');
+  await match.getByRole('button', { name: 'Write to Noor' }).click();
+  const draft = match.getByRole('textbox');
+  await draft.fill('   ');
+  const pick = match.getByRole('button', { name: 'Pick a time' });
+  await expect(pick).toBeDisabled();
+  await draft.fill('Could we talk about my portfolio?');
+  await pick.click();
+  const preview = match.getByRole('button', { name: 'Preview request' });
+  await expect(preview).toBeDisabled();
+  await match.getByRole('button', { name: 'Tue 12:30' }).click();
+  await match.getByRole('button', { name: 'Back' }).click();
+  await expect(draft).toHaveValue('Could we talk about my portfolio?');
+  await pick.click();
+  await preview.click();
+  await expect(match).toContainText('Could we talk about my portfolio?');
+  await expect(match).toContainText('Tue 12:30');
+  await match.getByRole('button', { name: 'Start over' }).click();
+  await expect(match).toContainText('Who could help?');
 });

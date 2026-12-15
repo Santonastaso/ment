@@ -106,7 +106,7 @@ test('the public site has one canonical home URL', async ({ page }) => {
   await page.evaluate(() => { window.fixture.persistAuth = true; window.fixture.setUser(null); });
   await page.goto('/welcome');
   await expect(page).toHaveURL(new URL('/', page.url()).href);
-  await expect(page.getByRole('heading', { name: 'What did they ask in your interview?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Who can I ask about interviews?' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Sign in' }).first().click();
   await expect(page).toHaveURL(/\/login$/);
