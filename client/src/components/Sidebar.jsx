@@ -65,7 +65,7 @@ export default function Sidebar({ collapsed = false, onNavigate, onToggle }) {
                 'relative flex h-[var(--navigation-row-height)] items-center rounded-[var(--item-radius)] text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)]',
                 'sidebar-nav-link gap-3',
                 active
-                  ? 'is-active bg-[var(--sidebar-accent)] text-primary'
+                  ? 'is-active bg-card text-foreground'
                   : 'text-[var(--sidebar-foreground)] hover:bg-[var(--sidebar-accent)]'
               )}
               aria-current={active ? 'page' : undefined}
