@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowDown, Minus, Plus, Globe2, ChevronDown, Check } from 'lucide-react';
+import { ArrowRight, ArrowDown, Minus, Plus, Globe2, ChevronDown } from 'lucide-react';
 import { useT } from '../i18n/index.jsx';
 import './landing.css';
 
@@ -38,12 +38,10 @@ function NavBar({ t }) {
 }
 
 function Hero({ t }) {
-  const title = t('landing.hero.title');
-  const emphasis = t('landing.hero.emphasis');
   return (
     <section className="landing-wrap landing-hero">
       <div>
-        <h1>{title.endsWith(emphasis) ? <>{title.slice(0, -emphasis.length)}<span>{emphasis}</span></> : title}</h1>
+        <h1>{t('landing.hero.title')}</h1>
         <p>{t('landing.hero.subtitle')}</p>
         <div className="landing-actions">
           <Link className="landing-access" to="/login">{t('landing.nav.signIn')} <ArrowRight size={19} aria-hidden="true" /></Link>
@@ -162,9 +160,9 @@ export default function LandingPage() {
               <p>{t('landing.control.body')}</p>
             </div>
             <ul>
-              <li><Check size={18} aria-hidden="true" />{t('landing.control.point1')}</li>
-              <li><Check size={18} aria-hidden="true" />{t('landing.control.point2')}</li>
-              <li><Check size={18} aria-hidden="true" />{t('landing.control.point3')}</li>
+              <li>{t('landing.control.point1')}</li>
+              <li>{t('landing.control.point2')}</li>
+              <li>{t('landing.control.point3')}</li>
             </ul>
           </div>
         </section>
