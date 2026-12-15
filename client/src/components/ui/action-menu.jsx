@@ -4,14 +4,22 @@ import { Button } from './button.jsx';
 import { cn } from '@/lib/utils';
 
 /** Shared, keyboard-accessible row menu. The portal avoids table scroll clipping. */
-export function ActionMenu({ label, items, testId, side = 'bottom', icon: Icon = MoreHorizontal, iconOnly = false, triggerVariant = 'outline', triggerSize, triggerRef, triggerClassName }) {
+export function ActionMenu({ label, items, testId, side = 'bottom', icon: Icon = MoreHorizontal, iconOnly = false, triggerVariant = 'outline', triggerSize, children, triggerClassName }) {
   if (!items.length) return null;
 
   return (
     <Menu.Root>
-      <Menu.Trigger render={<Button ref={triggerRef} type="button" variant={triggerVariant} size={triggerSize ?? (iconOnly ? 'icon' : 'xs')} className={triggerClassName} aria-label={iconOnly ? label : undefined} data-testid={testId} />}>
-        <Icon aria-hidden="true" />{!iconOnly && label}
-      </Menu.Trigger>
+      {children ? (
+        <Menu.Trigger type="button" data-control-radius-exempt className={triggerClassName}>
+          {children}
+        </Menu.Trigger>
+      ) : (
+        <Menu.Trigger render={<Button type="button" variant={triggerVariant}
+          size={triggerSize ?? (iconOnly ? 'icon' : 'xs')} className={triggerClassName}
+          aria-label={iconOnly ? label : undefined} data-testid={testId} />}>
+          <Icon aria-hidden="true" />{!iconOnly && label}
+        </Menu.Trigger>
+      )}
       <Menu.Portal>
         <Menu.Positioner side={side} align={iconOnly ? 'start' : 'end'} sideOffset={6} className="z-50">
           <Menu.Popup className="min-w-48 w-max max-w-[min(21rem,calc(100vw-2rem))] rounded-[var(--dialog-radius)] border border-[var(--border-subtle)] bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-overlay)] outline-none">
