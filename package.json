@@ -9,7 +9,7 @@
     "postinstall": "npm ci --prefix client",
     "dev": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "check": "npm run check:i18n && npm run check:migrations && npm test && npm run build",
+    "check": "npm run check:domain && npm run check:i18n && npm run check:migrations && npm test && npm run build && npm run check:bundle",
     "test": "node --test scripts/*.test.mjs",
     "test:browser": "playwright test",
     "test:ai": "node --test scripts/discovery-agent.test.mjs",
@@ -17,11 +17,14 @@
     "lint": "supabase db lint --linked",
     "deploy:functions": "supabase functions deploy",
     "check:i18n": "node scripts/check-i18n-coverage.mjs --strict-translations",
-    "check:migrations": "node scripts/check-migrations.mjs"
+    "check:migrations": "node scripts/check-migrations.mjs",
+    "check:domain": "tsc -p tsconfig.domain.json",
+    "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@playwright/test": "1.65.2",
-    "supabase": "2.119.0"
+    "supabase": "2.119.0",
+    "typescript": "5.9.3"
   }
 }

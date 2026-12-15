@@ -14,6 +14,7 @@ It writes data (users, requests, saved searches), so it refuses to run anywhere
 but localhost. Run it after scripts/seed_local_rls.py.
 """
 from __future__ import annotations
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -67,10 +68,11 @@ def sign_in(email_key: str, password_key: str) -> tuple[str, str]:
     return body["access_token"], body["user"]["id"]
 
 
-def recipient(label: str) -> str:
+def recipient(label: str) -> tuple[str, str]:
     """A new member of the student's organisation who is free to take a request."""
+    credentials = {"email": f"contract-{uuid.uuid4().hex[:12]}@ment.local", "password": uuid.uuid4().hex}
     status, user = call("POST", "/auth/v1/admin/users", None, key=SERVICE, body={
-        "email": f"contract-{uuid.uuid4().hex[:12]}@ment.local", "password": uuid.uuid4().hex, "email_confirm": True,
+        **credentials, "email_confirm": True,
         "user_metadata": {"name": label}, "app_metadata": {"organization_id": ORGANIZATION, "admin_scope": "none"}})
     if status not in (200, 201) or not isinstance(user, dict) or not user.get("id"):
         raise SystemExit(f"Could not create {label}: {status} {user}")
@@ -81,7 +83,10 @@ def recipient(label: str) -> str:
     row = rows[0] if status in (200, 201) and isinstance(rows, list) and rows else {}
     if row.get("mentorship_paused") is not False or row.get("deactivated_at") is not None or row.get("weekly_meeting_limit") != 5:
         raise SystemExit(f"Could not make {label} available for requests: {status} {rows}")
-    return user["id"]
+    status, auth = call("POST", "/auth/v1/token?grant_type=password", None, credentials)
+    if status != 200:
+        raise SystemExit(f"Could not sign in {label}: {status}")
+    return user["id"], auth["access_token"]
 
 
 def code_of(body) -> str:
@@ -96,9 +101,54 @@ def denied(status: int, body) -> bool:
     return status in (401, 403) or code_of(body) == "42501"
 
 
+def check_meeting(student: str, mentor: str, session_id: int) -> None:
+    """Exercise both participants through the local REST API, including retries."""
+    def rpc(token, name, **args):
+        status, result = call("POST", f"/rest/v1/rpc/{name}", token, {"p_session_id": session_id, **args})
+        if status != 200 or not isinstance(result, dict):
+            raise SystemExit(f"Meeting step {name} failed: {status} {code_of(result)} {message_of(result)[:80]}")
+        return result
+
+    accepted = rpc(mentor, "accept_session")
+    check("accepting without a date leaves scheduling open",
+          accepted["status"] == "scheduled" and accepted["scheduled_at"] is None)
+    now = datetime.now(timezone.utc)
+    slot = (now + timedelta(days=2)).replace(microsecond=0)
+    proposal = rpc(student, "reschedule_session", p_scheduled_at=slot.isoformat())
+    agreed = rpc(mentor, "respond_session_time", p_accept=True, p_proposal_revision=proposal["proposal_revision"])
+    check("both see the same confirmed time", datetime.fromisoformat(agreed["scheduled_at"]) == slot
+          and rpc(student, "my_session")["scheduled_at"] == agreed["scheduled_at"])
+
+    for sender, reader in [(student, mentor), (mentor, student)]:
+        message = {"p_body": "See you there", "p_client_id": str(uuid.uuid4())}
+        rpc(sender, "send_session_message", **message)
+        rpc(sender, "send_session_message", **message)
+        rows = rpc(reader, "my_session_messages")["messages"]
+        check("a retried message appears once for the other participant",
+              sum(row.get("client_id") == message["p_client_id"] for row in rows) == 1)
+
+    # Advance only the disposable local fixture past its meeting end.
+    status, rows = call("PATCH", f"/rest/v1/sessions?id=eq.{session_id}", None,
+                        {"scheduled_at": (now - timedelta(hours=2)).isoformat()}, key=SERVICE)
+    if status != 200 or len(rows) != 1:
+        raise SystemExit(f"Could not advance local meeting: {status}")
+    waiting = rpc(student, "complete_session", p_reflection="Student note", p_rating=4)
+    check("one reflection leaves the other participant free to respond",
+          waiting["status"] == "scheduled" and not rpc(mentor, "my_session").get("reflection"))
+    done = rpc(mentor, "complete_session", p_reflection="Mentor note", p_rating=5)
+    mine = rpc(student, "my_session")
+    check("both finish and retain only their own notes and ratings",
+          done["status"] == mine["status"] == "completed"
+          and done["mentor_reflection"] == "Mentor note" and done["mentor_rating"] == 5
+          and mine["reflection"] == "Student note" and mine["mentee_rating"] == 4
+          and not mine.get("mentor_reflection") and not done.get("reflection")
+          and mine.get("mentor_rating") is None and done.get("mentee_rating") is None)
+
+
 def main() -> int:
     student, student_id = sign_in("MENT_EMP_EMAIL", "MENT_EMP_PASSWORD")
-    first, second = recipient("Contract Recipient One"), recipient("Contract Recipient Two")
+    first, mentor = recipient("Contract Recipient One")
+    second, _ = recipient("Contract Recipient Two")
 
     def request_args(mentor: str, **extra):
         return {"p_mentor_id": mentor, "p_title": "Contract check", "p_message": "Please help",
@@ -195,6 +245,8 @@ def main() -> int:
     status, body = send({**old_args, "p_thread_id": linked})
     check("a linked search refuses another request's replay", "thread_already_linked" in message_of(body), f"{status} {message_of(body)[:80]}")
     check("the refusals changed nothing", request_count() == before and link_of(linked).get("session_id") == new_request, json.dumps(link_of(linked)))
+
+    check_meeting(student, mentor, old_request)
 
     print(f"\n{len(failures)} failed" if failures else "\nAll request contract checks passed")
     return 1 if failures else 0

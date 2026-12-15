@@ -130,3 +130,23 @@ test('Home opens the next scheduled chat with compact accessible meeting control
   await calendar.click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+test('one burst of realtime changes triggers only one refresh per inbox list', async ({ page }) => {
+  await page.goto('/conversations?filter=all');
+  await expect(page.locator('.conversation-list-item')).toHaveCount(3);
+  await page.evaluate(() => {
+    const { calls, emit } = window.fixture;
+    calls.length = 0;
+    for (let id = 1; id <= 10; id++) {
+      emit('sessions', { id: 1 });
+      emit('session_messages', { session_id: 1, id });
+      emit('groups', { id: 1 });
+      emit('group_messages', { group_id: 1, id });
+    }
+  });
+  const requests = () => page.evaluate(() => ['/sessions', '/groups'].map(path =>
+    window.fixture.calls.filter(call => call.method === 'get' && call.path === path).length));
+  await expect.poll(requests).toEqual([1, 1]);
+  await page.evaluate(() => window.fixture.emit('sessions', { id: 1 }));
+  await expect.poll(requests).toEqual([2, 1]);
+});

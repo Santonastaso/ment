@@ -5,12 +5,15 @@
 // `supabase` directly from `client/src/lib/supabase.js`.
 
 import { supabase } from '../lib/supabase.js';
+import { createSessionReader } from './sessions.js';
 import { ApiError } from '../lib/apiError.mjs';
 import { clampDirectoryLimit } from '../lib/directory.mjs';
 import { browserLanguage } from '../lib/esco.js';
 import { getLang } from '../i18n/index.jsx';
 import { CONSENT_VERSIONS } from '../lib/consent.js';
 import { firstPersonize } from '../lib/utils.js';
+
+const { loadInbox, enrichSession } = createSessionReader(supabase);
 
 function ok(data, status = 200) {
   return { data, status };
@@ -139,11 +142,6 @@ function shapeCareer(rows) {
   return list;
 }
 
-function shapeUser(u) {
-  if (!u) return null;
-  return { ...u, current_role: u.job_title ?? u.current_role };
-}
-
 // ============================================================
 // Reflection classification with retry + refetch
 // ============================================================
@@ -267,71 +265,6 @@ async function loadProfile(userId, viewerId) {
     payload.name = '[Former colleague]';
   }
   return payload;
-}
-
-// ============================================================
-// Sessions
-// ============================================================
-
-async function fetchSessionUser(userId, viewerId, cache) {
-  const cacheKey = `${viewerId}:${userId}`;
-  if (cache.has(cacheKey)) return cache.get(cacheKey);
-  const request = (async () => {
-    if (userId !== viewerId) {
-      const { data } = await supabase.rpc('peer_profile', { p_user_id: userId });
-      return data ? shapeUser(data) : null;
-    }
-    const { data } = await supabase
-      .from('profiles')
-      .select('id, name, department, seniority, job_title, deactivated_at')
-      .eq('id', userId)
-      .single();
-    if (!data) return null;
-    return shapeUser(data);
-  })();
-  cache.set(cacheKey, request);
-  return request;
-}
-
-async function enrichSession(session, viewerId, cache = new Map()) {
-  const isMentor = session.mentor_id === viewerId;
-  const isMentee = session.mentee_id === viewerId;
-  const [mentor, mentee] = await Promise.all([
-    fetchSessionUser(session.mentor_id, viewerId, cache),
-    fetchSessionUser(session.mentee_id, viewerId, cache),
-  ]);
-  if (mentor?.deactivated_at) mentor.name = '[Former colleague]';
-  if (mentee?.deactivated_at) mentee.name = '[Former colleague]';
-
-  let topics = [];
-  if (Array.isArray(session.topics)) topics = session.topics;
-  else if (session.topics) {
-    try {
-      const parsed = JSON.parse(session.topics);
-      if (Array.isArray(parsed)) topics = parsed;
-    } catch { /* noop */ }
-  }
-
-  const myCompleted = isMentor ? session.mentor_completed_at : session.mentee_completed_at;
-  // True once the viewer has submitted their own reflection/completion, even
-  // if the counterpart hasn't yet (so status is still 'scheduled'). Used to
-  // move the session out of the viewer's active lists into Past meetings.
-  const viewer_completed = !!((isMentor || isMentee) && myCompleted);
-
-  return {
-    ...session,
-    mentor,
-    mentee,
-    isMentor,
-    isMentee,
-    topics,
-    viewer_completed,
-    reflection: isMentee ? session.reflection : undefined,
-    mentor_reflection: isMentor ? session.mentor_reflection : undefined,
-    mentee_rating: isMentee ? session.mentee_rating : undefined,
-    mentor_rating: isMentor ? session.mentor_rating : undefined,
-    pre_session_question: isMentor ? session.pre_session_question : undefined,
-  };
 }
 
 // ============================================================
@@ -542,12 +475,7 @@ async function get(url) {
   }
 
   if (url === '/sessions') {
-    const { data, error } = await supabase.rpc('my_inbox');
-    if (error) throw new ApiError(error.message);
-    const cache = new Map(Object.entries(data.peers).map(([id, peer]) =>
-      [`${viewer.id}:${id}`, peer ? shapeUser(peer) : null]));
-    const enriched = await Promise.all(data.sessions.map(s => enrichSession(s, viewer.id, cache)));
-    return ok(enriched);
+    return ok(await loadInbox(viewer.id));
   }
   if (/^\/sessions\/\d+\/messages(?:\?.*)?$/.test(url)) {
     const [path, query] = url.split('?');

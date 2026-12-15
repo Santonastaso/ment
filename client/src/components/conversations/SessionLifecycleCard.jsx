@@ -3,7 +3,7 @@ import { Button, buttonVariants } from '../ui/button.jsx';
 import { Field } from '../ui/field.jsx';
 import IcsDownloadButton from '../IcsDownloadButton.jsx';
 import TimeSlotSelect from '../TimeSlotSelect.jsx';
-import { conversationStatusLabel, localDateTime, sessionJourney } from '../../lib/conversations.mjs';
+import { conversationStatusLabel, localDateTime, sessionJourney } from '../../lib/conversations.ts';
 import { formatDayTime, cn } from '../../lib/utils.js';
 
 export default function SessionLifecycleCard({ session, calendarReturn, onCalendarCreated, onEdit, onSchedule, onRespondTime, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {

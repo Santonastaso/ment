@@ -2,7 +2,7 @@ import { useEffect, useReducer, useState } from 'react';
 import TesterPersonas from './TesterPersonas.jsx';
 import api from '../api/index.js';
 import { supabase } from '../lib/supabase.js';
-import { isExpired, needsMeetingReflection } from '../lib/conversations.mjs';
+import { isExpired, needsMeetingReflection } from '../lib/conversations.ts';
 import { formatDayTime } from '../lib/utils.js';
 import { sessionPath } from '../lib/conversationLinks.mjs';
 import { initialTesterJourney, testerJourneyReducer, testerJourneyStage } from '../lib/testerJourney.mjs';
