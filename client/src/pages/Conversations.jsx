@@ -1,3 +1,4 @@
+import ChatMessage from '../components/conversations/ChatMessage.jsx';
 import { useInboxData } from '../components/conversations/useInboxData.js';
 import { useMeetingClock } from '../lib/useMeetingClock.js';
 import { errorMessage } from '../lib/errors.mjs';
@@ -720,6 +721,7 @@ export default function Conversations() {
                 onCalendarCreated={event => {
                   if (event.join_url) setSessions(rows => rows.map(row => row.id === lifecycleSession.id ? { ...row, meeting_url: event.join_url } : row));
                 }}
+                onReflect={() => setReflectionTarget(lifecycleSession)}
                 onEdit={openEditRequest}
                 onSchedule={() => setScheduleOpen(true)}
                 onRespondTime={respondTime}
@@ -806,15 +808,8 @@ export default function Conversations() {
                   <ButtonLink to="/profile?checkin=1" size="sm" variant="ghost">{t('conversations.updateProfileSkills')}</ButtonLink>
                 </div>}
               </article> : event ? <div className="conversation-event"><EventIcon aria-hidden="true" /><strong>{event.title}</strong><time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time></div>
-                    : <div className={cn('conversation-message', message.sender_id === user?.id ? 'is-mine' : 'is-theirs')}>
-                      {selectedGroup && message.sender_id !== user?.id && <strong>{message.sender_name}</strong>}
-                      <p className={message.unsent_at ? 'italic text-muted-foreground' : undefined}>{message.unsent_at ? t('conversations.messageUnsent') : message.body}</p>
-                      <div className="flex flex-wrap items-center justify-end gap-1">
-                        <time dateTime={message.created_at}>{formatChatClock(message.created_at)}</time>
-                        {!message.unsent_at && message.sender_id === user?.id && <Button type="button" variant="ghost" size="icon-lg" disabled={unsending}
-                          onClick={() => unsendMessage(message)} aria-label={t('conversations.unsend')}><Trash2 aria-hidden="true" /></Button>}
-                      </div>
-                    </div>}
+                    : <ChatMessage message={message} mine={message.sender_id === user?.id}
+                        group={!!selectedGroup} unsending={unsending} onUnsend={unsendMessage} />}
                 </React.Fragment>;
               })}
               </>}

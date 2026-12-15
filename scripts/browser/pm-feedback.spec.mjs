@@ -35,16 +35,32 @@ for (const [type, route] of [['session', '/conversations?session=1'], ['group', 
     await page.getByRole('button', { name: 'Send message', exact: true }).click();
     const bubble = page.locator('.conversation-message').filter({ hasText: 'Fixture message to remove' });
     const confirm = page.getByRole('dialog', { name: 'Unsend this message?' });
-    await bubble.getByRole('button', { name: 'Unsend message' }).click();
+    const actions = bubble.getByRole('button', { name: 'Message actions' });
+    const unsend = page.getByRole('menuitem', { name: 'Unsend message' });
+    await expect(bubble.getByRole('button', { name: 'Unsend message' })).toHaveCount(0);
+    if (test.info().project.name === 'phone-webkit') {
+      const touch = { pointerType: 'touch', isPrimary: true, clientX: 80, clientY: 100 };
+      await bubble.dispatchEvent('pointerdown', touch);
+      await bubble.dispatchEvent('pointermove', { ...touch, clientY: 130 });
+      await page.waitForTimeout(550);
+      await expect(unsend).toHaveCount(0);
+      await bubble.dispatchEvent('pointerdown', touch);
+      await expect(unsend).toBeVisible();
+      await bubble.dispatchEvent('pointerup', touch);
+    } else {
+      await bubble.locator('p').dblclick();
+    }
+    await unsend.click();
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(bubble).toBeVisible();
-    await bubble.getByRole('button', { name: 'Unsend message' }).click();
+    await actions.press('Enter');
+    await unsend.click();
     await confirm.getByRole('button', { name: 'Unsend message' }).click();
     await expect(page.locator('.conversation-messages').getByText('Message deleted.', { exact: true })).toBeVisible();
     await expect(bubble).toHaveCount(0);
     await page.reload();
     await expect(page.locator('.conversation-messages').getByText('Message deleted.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Unsend message' })).toHaveCount(0);
+    await expect(page.locator('.conversation-message').filter({ hasText: 'Message deleted.' }).getByRole('button')).toHaveCount(0);
     // Refreshing the inbox after the tombstone must not surface the old preview.
     await page.goto('/conversations?filter=all');
     const latest = page.locator('.conversation-list-item').filter({ hasText: 'Message deleted.' });
@@ -83,4 +99,27 @@ test('A saved AI draft wraps at phone width without clipping its text @responsiv
   expect(result.left).toBeGreaterThanOrEqual(0);
   expect(result.right).toBeLessThanOrEqual(result.viewport);
   expect(result.overflow).toBeLessThanOrEqual(1);
+});
+
+test.describe('Touch message actions', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 760 } });
+
+  test('lifting a finger after a long press keeps the menu usable', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium DevTools');
+    await page.goto('/conversations?session=1');
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Sì');
+    await page.getByRole('button', { name: 'Send message', exact: true }).click();
+    const bubble = page.locator('.conversation-message').filter({ hasText: 'Sì' });
+    await expect(bubble).toBeVisible();
+    await bubble.scrollIntoViewIfNeeded();
+    const { x, y } = await bubble.boundingBox();
+    const input = await page.context().newCDPSession(page);
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 20, y: y + 16 }] });
+    const unsend = page.getByRole('menuitem', { name: 'Unsend message' });
+    await expect(unsend).toBeVisible();
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await unsend.tap();
+    await expect(page.getByRole('dialog', { name: 'Unsend this message?' })).toBeVisible();
+    await expect(bubble).toBeVisible();
+  });
 });
