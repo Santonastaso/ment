@@ -5,13 +5,8 @@
 .studio {
   --font-sans: 'IBM Plex Sans', Arial, sans-serif;
   --brand: 'Inter Variable', sans-serif;
-  --ink: #111214;
-  --muted-foreground: #525660;
-  --primary: #173ed4;
-  --paper: white;
-  --rule: #d6d8dd;
-  --control-surface: #edf0f7;
-  --control-surface-hover: #dde3f1;
+  --paper: var(--card);
+  --rule: var(--border);
   --ease: cubic-bezier(.2,.74,.24,1);
   display: flex;
   flex-direction: column;
@@ -43,7 +38,7 @@
 .studio-login:hover { background: var(--ink); color: var(--paper); }
 .studio .studio-action { background: var(--primary); color: var(--paper); min-height: 54px; font-size: 1.1rem; }
 .studio .studio-action:disabled { opacity: .45; }
-.studio .studio-action:not(:disabled):hover { background: var(--ink); }
+.studio .studio-action:not(:disabled):hover { background: var(--primary-hover); }
 
 .session-demo {
   flex: 1;
@@ -90,10 +85,10 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 49%, rgb(0 0 0 / .78));
+  background: linear-gradient(transparent 38%, rgb(0 0 0 / .56) 68%, rgb(0 0 0 / .8));
 }
-.mentor[aria-pressed=false] .mentor-photo { filter: grayscale(1) brightness(.56); }
-.mentor[aria-pressed=false]:hover .mentor-photo { filter: brightness(.8); }
+.mentor[aria-pressed=false] .mentor-photo { filter: grayscale(1) brightness(.45); }
+.mentor[aria-pressed=false]:hover .mentor-photo { filter: brightness(.46); }
 .mentor-label, .mentor-name { z-index: 1; position: absolute; left: 1.65rem; right: 1rem; }
 .mentor-label { bottom: 4.35rem; font-size: 1.05rem; font-weight: 500; }
 .mentor-name { bottom: 1.3rem; font-size: clamp(1.7rem,2.8vw,2.85rem); line-height: 1; letter-spacing: -.04em; font-weight: 500; }
