@@ -12,6 +12,8 @@ test('shared palette keeps text and controls legible @responsive', async ({ page
   await page.goto('/explorer');
   await expect(page.locator('.directory-results').first()).toBeVisible();
   const pairs = [
+    ['card', 'ink'], ['primary', 'card'], ['graphite', 'background'],
+    ...['rose', 'stone', 'sage', 'grey'].map(tint => ['ink', `avatar-${tint}`]),
     ['foreground', 'background'], ['muted-foreground', 'background'],
     ['muted-foreground', 'control-surface-hover'], ['primary', 'accent'],
     ['primary-foreground', 'primary'], ['primary-foreground', 'primary-hover'],

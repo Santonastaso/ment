@@ -162,8 +162,8 @@ test('meeting times are shown in Paris time, with summer time', () => {
 test('request email keeps the light fallback and raises dark CTA contrast', () => {
   const msg = messageFor('session_request_received', { session_id: 42 }, 'https://ment-labs.com', 'abcdefghijklmnop');
   assert.match(msg.html, /name="color-scheme" content="light dark"/);
-  assert.match(msg.html, /@media \(prefers-color-scheme: dark\)\s*\{[\s\S]*?\.notification-cta\s*\{\s*background-color: #dfe8ff !important;\s*color: #111827 !important;/);
-  assert.match(msg.html, /<a class="notification-cta" [^>]*background:#173ed4;color:#fff/);
+  assert.match(msg.html, /@media \(prefers-color-scheme: dark\)\s*\{[\s\S]*?\.notification-cta\s*\{\s*background-color: #f3e9ed !important;\s*color: #211f21 !important;/);
+  assert.match(msg.html, /<a class="notification-cta" [^>]*background:#74233f;color:#fff/);
   assert.match(msg.html, /@media \(max-width: 480px\)\s*\{\s*\.notification-card\s*\{\s*padding: 20px 16px !important/);
 });
 

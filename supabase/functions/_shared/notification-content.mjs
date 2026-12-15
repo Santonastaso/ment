@@ -30,26 +30,26 @@ export function notificationEmail(subject, paragraphs, action, link, origin) {
   .notification-card { padding: 20px 16px !important; }
 }
 @media (prefers-color-scheme: dark) {
-  .notification-body { background-color: #0b1120 !important; color: #f6f8fb !important; }
-  .notification-card { background-color: #111827 !important; border-color: #39445a !important; }
-  .notification-cta { background-color: #dfe8ff !important; color: #111827 !important; }
-  .notification-footer { color: #cbd2df !important; }
-  .notification-footer a { color: #b4caff !important; }
+  .notification-body { background-color: #181618 !important; color: #fafafa !important; }
+  .notification-card { background-color: #211f21 !important; border-color: #474346 !important; }
+  .notification-cta { background-color: #f3e9ed !important; color: #211f21 !important; }
+  .notification-footer { color: #d1cfd0 !important; }
+  .notification-footer a { color: #f3bed0 !important; }
 }
 </style></head>
-<body class="notification-body" style="margin:0;padding:24px 12px;background:#f6f8fb;color:#111827;font-family:Arial,Helvetica,sans-serif">
+<body class="notification-body" style="margin:0;padding:24px 12px;background:#fafafa;color:#211f21;font-family:Arial,Helvetica,sans-serif">
   <div style="max-width:520px;margin:0 auto">
     <div style="padding:0 0 20px;font-size:18px;font-weight:700;letter-spacing:.08em">MENT</div>
-    <main class="notification-card" style="background:#fff;border:1px solid #dfe4ec;border-radius:16px;padding:32px;overflow-wrap:break-word;word-wrap:break-word">
+    <main class="notification-card" style="background:#fff;border:1px solid #e4e3e3;border-radius:16px;padding:32px;overflow-wrap:break-word;word-wrap:break-word">
       <h1 style="margin:0 0 24px;font-size:24px;line-height:1.3;font-weight:600">${escapeHtml(subject)}</h1>
       <p style="margin:0 0 16px;font-size:16px;line-height:1.6">Hello,</p>
       ${body}
-      <p style="margin:28px 0"><a class="notification-cta" href="${escapeHtml(link)}" style="display:inline-block;background:#173ed4;color:#fff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 20px;border-radius:9px">${escapeHtml(action)}</a></p>
+      <p style="margin:28px 0"><a class="notification-cta" href="${escapeHtml(link)}" style="display:inline-block;background:#74233f;color:#fff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 20px;border-radius:9px">${escapeHtml(action)}</a></p>
       <p style="margin:24px 0 0;font-size:15px;line-height:1.6">The Ment team</p>
     </main>
-    <footer class="notification-footer" style="padding:20px 4px;color:#505b70;font-size:12px;line-height:1.6">
+    <footer class="notification-footer" style="padding:20px 4px;color:#605d60;font-size:12px;line-height:1.6">
       You’re receiving this because you have a MENT account.<br>
-      <a href="${escapeHtml(settingsLink)}" style="color:#173ed4">Email settings</a> · <a href="${escapeHtml(privacyLink)}" style="color:#173ed4">Privacy notice</a>
+      <a href="${escapeHtml(settingsLink)}" style="color:#74233f">Email settings</a> · <a href="${escapeHtml(privacyLink)}" style="color:#74233f">Privacy notice</a>
     </footer>
   </div>
 </body></html>`,
