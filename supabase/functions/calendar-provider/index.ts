@@ -134,25 +134,33 @@ async function syncSessionEvents(sb: ReturnType<typeof adminClient>, sessionId: 
   return jsonOk({ synced: (events || []).length });
 }
 
+// Keep gateway JWT verification on. PostgREST verifies the caller separately
+// from this function's own admin credentials, which may have rotated.
+async function isCalendarWorker(req: Request) {
+  const authorization = req.headers.get('authorization');
+  const url = Deno.env.get('SUPABASE_URL');
+  const apikey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!authorization?.startsWith('Bearer ') || !url || !apikey) return false;
+  const response = await fetch(`${url}/rest/v1/rpc/is_calendar_worker`, {
+    method: 'POST', headers: { authorization, apikey, 'content-type': 'application/json' },
+    body: '{}', redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+  return response.ok && (await response.json()) === true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonError('method_not_allowed', 405);
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const serviceRequest = Boolean(serviceKey && req.headers.get('Authorization') === `Bearer ${serviceKey}`);
-  let ctx!: Awaited<ReturnType<typeof requireUser>>;
-  if (!serviceRequest) {
-    try { ctx = await requireUser(req); } catch (response) { return response as Response; }
-  }
   try {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || 'status');
     const provider = body.provider;
 
-    if (serviceRequest && action === 'sync_status') {
-      return jsonOk({ providers: configuredProviders() });
-    }
-    if (serviceRequest && action === 'drain_sync_queue') {
-      if (!configuredProviders().length) return jsonError('calendar_not_configured', 503);
+    if (action === 'sync_status' || action === 'drain_sync_queue') {
+      if (!(await isCalendarWorker(req))) return jsonError('worker_auth_required', 403);
+      const providers = configuredProviders();
+      if (action === 'sync_status') return jsonOk({ providers });
+      if (!providers.length) return jsonError('calendar_not_configured', 503);
       const sb = adminClient();
       const { data: jobs, error } = await sb.rpc('claim_calendar_sync_jobs', { p_limit: 20 });
       if (error) return jsonError('calendar_job_claim_failed', 500);
@@ -186,7 +194,8 @@ Deno.serve(async (req) => {
         status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       }) : jsonOk({ synced, failed });
     }
-    if (serviceRequest) return jsonError('unsupported_action', 400);
+    let ctx: Awaited<ReturnType<typeof requireUser>>;
+    try { ctx = await requireUser(req); } catch (response) { return response as Response; }
 
     if (action === 'status') {
       const { data, error } = await ctx.sb.from('calendar_connections').select('provider,provider_email,token_expires_at').eq('user_id', ctx.user.id);

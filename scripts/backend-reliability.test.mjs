@@ -131,3 +131,20 @@ test('one provider per session, with stale claim recovery and a redacted inbox s
     await db.close();
   }
 });
+
+test('only the calendar worker role can pass the scheduler check', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('create role anon; create role authenticated; create role service_role;');
+    await db.exec(await migration('20261217112000_calendar_worker_role.sql'));
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('set role ' + role);
+      await assert.rejects(db.query('select public.is_calendar_worker()'), /permission denied/);
+      await db.exec('reset role');
+    }
+    await db.exec('set role service_role');
+    assert.equal((await db.query('select public.is_calendar_worker() as allowed')).rows[0].allowed, true);
+  } finally {
+    await db.close();
+  }
+});
