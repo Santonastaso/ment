@@ -1,6 +1,6 @@
 import { useMeetingClock } from '../../lib/useMeetingClock.js';
 import { errorMessage } from '../../lib/errors.mjs';
-import { formatDay, formatDayTime } from '../../lib/utils.js';
+import { formatDay } from '../../lib/utils.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock3, Pencil, RefreshCw, Search, Send, ThumbsDown, ThumbsUp, Trash2, UsersRound, X } from 'lucide-react';
@@ -13,70 +13,17 @@ import { Skeleton } from '../ui/skeleton.jsx';
 import { MobileDetail } from '../MobileDetail.jsx';
 import { MobileNavigationButton, usePhoneLayout } from '../MobileNavigation.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
-import { nextConversation, CONVERSATION_FILTERS, indexConversations, requestText, resumableSearch, isExpired } from '../../lib/conversations.ts';
+import { CONVERSATION_FILTERS, indexConversations, requestText, resumableSearch, isExpired } from '../../lib/conversations.ts';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
 import { homeCopy } from '../demo/homeCopy.js';
 import { avatarTint } from '../../lib/avatarTint.js';
 
-const COPY = {
-  en: {
-    history: 'History', loadMore: 'Load more searches', retryHistory: 'Retry loading history', historyLoadError: 'We could not load your search history. Please try again.', archivedSearch: 'Archived', activeSearch: 'Active',
-    greeting: 'Hi {name}', searchHeading: 'Find the right person', exampleLabel: 'Try an example', placeholder: 'Describe who could help', examples: ['Someone to help me prepare for consulting interviews', 'A finance professional who has worked in M&A', 'Alumni working in marketing in Paris'], resume: 'Resume search',
-    finding: 'Having a look', chooseLead: 'Here are the people who fit.', chooseBold: 'Pick one and I will write the message.',
-    why: 'Why this match', choose: 'Choose', selected: 'Selected', different: 'Ask for different people', browse: 'browse the full directory', notRight: 'Not quite right?', or: 'or',
-    to: 'To', intro: "Here's a suggested intro. Edit anything, then send when it feels like you.", aiNote: 'Ment is an AI assistant and can make mistakes. You choose who to contact and what to send.', draftNote: 'Drafted by AI. Read it and make it yours before sending.', suggested: 'Suggested draft', send: 'Send request', regenerate: 'Regenerate',
-    sent: 'Request sent to {name}.', sentSubline: "The conversation is ready. Continue there when they reply.", openChat: 'Open chat', again: 'Ask about something else', newChat: 'New chat', recentSearches: 'Recent searches', deleteSearch: 'Delete search', confirmDeleteSearch: 'Delete this search and its saved AI conversation? Sent requests and messages will be kept.', cancel: 'Keep search', retry: 'Start a new search', retrySearch: 'Try again', retryingSearch: 'Retrying search…', searchRecovered: 'Search finished.', error: 'We could not complete that request. Please try again.', aiMissing: 'Matching is not configured yet. Ask an administrator to connect Mistral.', aiBusy: 'Matching is temporarily rate-limited. Please try again in a moment.', aiAdmin: 'Matching needs an administrator to check the Mistral connection.', noMatches: 'There is no relevant professional in the current network for this request.', nearestLead: 'These are the closest I could find \u2014 pick one and I will write the message.', snapshot: 'Your connections', upcoming: 'Upcoming', pending: 'Pending', completed: 'Completed', viewAll: 'View conversations', viewProfile: 'View profile', showEarlier: 'Show these {count} people again', showEarlierOne: 'Show this person again', hideEarlier: 'Hide these people', roleAt: '{role} at {company}', shownBefore: 'Shown before', back: 'Back to matches', progressConsidering: 'Considering {name}: {reason}', motivateQuestion: 'Before I write to {name}: what would you like to ask, and why them?', motivateLabel: 'In your own words', motivatePlaceholder: 'e.g. I am choosing between banking and venture capital, and you have worked in both.', motivateHelp: 'One or two lines are enough. They make the message yours, not a template.', motivateWrite: 'Write my message', motivateSkip: 'Skip, write it for me', drafting: 'Preparing your request', useful: 'Were these matches useful?', yes: 'Yes', no: 'No', feedbackSaved: 'Thanks — this helps improve matching.',
-  },
-  it: {
-    history: 'Cronologia', loadMore: 'Carica altre ricerche', retryHistory: 'Riprova a caricare la cronologia', historyLoadError: 'Non è stato possibile caricare la cronologia delle ricerche. Riprova.', archivedSearch: 'Archiviata', activeSearch: 'Attiva',
-    greeting: 'Ciao {name}', searchHeading: 'Trova la persona giusta', exampleLabel: 'Prova un esempio', placeholder: 'Descrivi chi potrebbe aiutarti', examples: ['Qualcuno che mi aiuti a preparare i colloqui in consulenza', 'Un professionista della finanza con esperienza in M&A', 'Alumni che lavorano nel marketing a Parigi'], resume: 'Riprendi la ricerca',
-    finding: 'Do un’occhiata', chooseLead: 'Ecco le persone adatte.', chooseBold: 'Scegline una e scrivo io il messaggio.',
-    why: 'Perché è adatto', choose: 'Scegli', selected: 'Scelto', different: 'Mostra altre persone', browse: 'sfoglia la directory', notRight: 'Non è quello che cercavi?', or: 'oppure',
-    to: 'A', intro: 'Ecco un messaggio proposto. Modifica tutto quello che vuoi, poi invialo quando ti sembra giusto.', aiNote: 'Ment è un assistente basato sull’IA e può sbagliare. Sei tu a scegliere chi contattare e cosa inviare.', draftNote: 'Scritto dall’IA. Rileggilo e rendilo tuo prima di inviarlo.', suggested: 'Messaggio proposto', send: 'Invia richiesta', regenerate: 'Rigenera',
-    sent: 'Richiesta inviata a {name}.', sentSubline: 'La conversazione è pronta. Continua da lì quando risponderà.', openChat: 'Apri chat', again: "Chiedi qualcos'altro", newChat: 'Nuova chat', recentSearches: 'Ricerche recenti', deleteSearch: 'Elimina ricerca', confirmDeleteSearch: 'Eliminare questa ricerca e la conversazione IA salvata? Le richieste inviate e i messaggi saranno conservati.', cancel: 'Mantieni la ricerca', retry: 'Inizia una nuova ricerca', retrySearch: 'Riprova', retryingSearch: 'Nuovo tentativo di ricerca…', searchRecovered: 'Ricerca completata.', error: 'Non siamo riusciti a completare la richiesta. Riprova.', aiMissing: 'Il matching non è ancora configurato. Chiedi a un amministratore di collegare Mistral.', aiBusy: 'Il matching è temporaneamente limitato. Riprova tra poco.', aiAdmin: 'Un amministratore deve verificare la connessione a Mistral.', noMatches: 'Nella rete attuale non c’è un professionista pertinente per questa richiesta.', nearestLead: 'Queste sono le più vicine che ho trovato: scegline una e scrivo io il messaggio.', snapshot: 'Le tue connessioni', upcoming: 'In programma', pending: 'In attesa', completed: 'Completate', viewAll: 'Vedi conversazioni', viewProfile: 'Vedi profilo', showEarlier: 'Mostra di nuovo queste {count} persone', showEarlierOne: 'Mostra di nuovo questa persona', hideEarlier: 'Nascondi', roleAt: '{role} presso {company}', shownBefore: 'Già mostrato', back: 'Torna ai risultati', progressConsidering: 'Valuto {name}: {reason}', motivateQuestion: 'Prima di scrivere a {name}: cosa vorresti chiedere, e perché proprio a questa persona?', motivateLabel: 'Con parole tue', motivatePlaceholder: 'es. Sto scegliendo tra banca d’affari e venture capital e tu hai lavorato in entrambi.', motivateHelp: 'Bastano una o due righe. Rendono il messaggio tuo, non un modello.', motivateWrite: 'Scrivi il mio messaggio', motivateSkip: 'Salta, scrivilo tu', drafting: 'Preparo la richiesta', useful: 'Questi match sono utili?', yes: 'Sì', no: 'No', feedbackSaved: 'Grazie — ci aiuta a migliorare il matching.',
-  },
-  fr: {
-    history: 'Historique', loadMore: 'Charger plus de recherches', retryHistory: 'Réessayer de charger l’historique', historyLoadError: 'Impossible de charger l’historique de vos recherches. Réessayez.', archivedSearch: 'Archivée', activeSearch: 'Active',
-    greeting: 'Bonjour {name}', searchHeading: 'Trouvez la bonne personne', exampleLabel: 'Essayez un exemple', placeholder: 'Décrivez qui pourrait vous aider', examples: ['Quelqu’un pour m’aider à préparer des entretiens en conseil', 'Un professionnel de la finance passé par le M&A', 'Des alumni qui travaillent en marketing à Paris'], resume: 'Reprendre la recherche',
-    finding: 'Je regarde', chooseLead: 'Voici les personnes qui conviennent.', chooseBold: 'Choisissez-en une et j’écris le message.',
-    why: 'Pourquoi ce profil', choose: 'Choisir', selected: 'Sélectionné', different: 'Voir d’autres personnes', browse: 'parcourir l’annuaire', notRight: 'Pas tout à fait ?', or: 'ou',
-    to: 'À', intro: 'Voici un message proposé. Modifiez ce que vous voulez, puis envoyez-le lorsqu’il vous convient.', aiNote: 'Ment est un assistant fondé sur l’IA et peut se tromper. C’est vous qui choisissez qui contacter et quoi envoyer.', draftNote: 'Rédigé par l’IA. Relisez-le et adaptez-le avant de l’envoyer.', suggested: 'Message proposé', send: 'Envoyer la demande', regenerate: 'Régénérer',
-    sent: 'Demande envoyée à {name}.', sentSubline: 'La conversation est prête. Continuez là lorsqu’une réponse arrive.', openChat: 'Ouvrir le chat', again: 'Poser une autre question', newChat: 'Nouveau chat', recentSearches: 'Recherches récentes', deleteSearch: 'Supprimer la recherche', confirmDeleteSearch: 'Supprimer cette recherche et la conversation IA enregistrée ? Les demandes envoyées et les messages seront conservés.', cancel: 'Garder la recherche', retry: 'Lancer une nouvelle recherche', retrySearch: 'Réessayer', retryingSearch: 'Nouvelle tentative de recherche…', searchRecovered: 'Recherche terminée.', error: 'Nous n’avons pas pu finaliser cette demande. Réessayez.', aiMissing: 'Le matching n’est pas encore configuré. Demandez à un administrateur de connecter Mistral.', aiBusy: 'Le matching est temporairement limité. Réessayez dans un instant.', aiAdmin: 'Un administrateur doit vérifier la connexion à Mistral.', noMatches: 'Le réseau actuel ne contient aucun professionnel pertinent pour cette demande.', nearestLead: 'Voici les plus proches que j’ai trouvées : choisissez-en une et j’écris le message.', snapshot: 'Vos connexions', upcoming: 'À venir', pending: 'En attente', completed: 'Terminées', viewAll: 'Voir les conversations', viewProfile: 'Voir le profil', showEarlier: 'Revoir ces {count} personnes', showEarlierOne: 'Revoir cette personne', hideEarlier: 'Masquer', roleAt: '{role} chez {company}', shownBefore: 'Déjà proposé', back: 'Retour aux résultats', progressConsidering: 'J’envisage {name} : {reason}', motivateQuestion: 'Avant d’écrire à {name} : que voudriez-vous demander, et pourquoi cette personne ?', motivateLabel: 'Avec vos mots', motivatePlaceholder: 'ex. J’hésite entre la banque d’affaires et le capital-risque, et vous avez travaillé dans les deux.', motivateHelp: 'Une ou deux lignes suffisent. Elles rendent le message personnel, pas un modèle.', motivateWrite: 'Rédiger mon message', motivateSkip: 'Passer, rédigez-le pour moi', drafting: 'Préparation de la demande', useful: 'Ces profils sont-ils utiles ?', yes: 'Oui', no: 'Non', feedbackSaved: 'Merci — cela nous aide à améliorer les suggestions.',
-  },
-};
+import { COPY, PROGRESS_WORDS, text } from './copy.js';
+import MatchCard from './MatchCard.jsx';
+import NextConversation from './NextConversation.jsx';
+import { initials } from '../conversations/presentation.js';
 
-const pause = (ms) => new Promise(resolve => window.setTimeout(resolve, ms));
-// Ways to say what the search is doing, so it never reads like the same three
-// sentences. Each search picks its own phrasing per stage; while it is still
-// working after the real steps, the short "working" words keep it moving.
-const PROGRESS_WORDS = {
-  en: {
-    reading: ['Reading your request', 'Getting the gist', 'Unpacking what you need'],
-    searching: ['Searching the network', 'Scanning the directory', 'Casting a wide net'],
-    candidates: ['Looking through {count} profiles', 'Leafing through {count} profiles', 'Sifting through {count} profiles'],
-    ranking: ['Comparing the closest ones', 'Narrowing it down', 'Weighing the best fits'],
-    writing: ['Writing it up', 'Putting it into words', 'Polishing the reply'],
-    filler: ['Pondering…', 'Mulling it over…', 'Cross-checking…', 'Matchmaking…', 'Connecting the dots…', 'Shortlisting…', 'Weighing it up…', 'Untangling…', 'Coalescing…'],
-  },
-  it: {
-    reading: ['Leggo la tua richiesta', 'Capisco cosa cerchi', 'Metto a fuoco la richiesta'],
-    searching: ['Cerco nella rete', 'Scorro la community', 'Allargo la ricerca'],
-    candidates: ['Scorro {count} profili', 'Passo in rassegna {count} profili', 'Setaccio {count} profili'],
-    ranking: ['Confronto i più vicini', 'Restringo il campo', 'Valuto i più adatti'],
-    writing: ['Preparo la risposta', 'Metto tutto in parole', 'Rifinisco la risposta'],
-    filler: ['Ci rifletto…', 'Valuto con calma…', 'Verifico…', 'Combino i profili…', 'Unisco i puntini…', 'Preparo una rosa…', 'Soppeso…', 'Metto in ordine…'],
-  },
-  fr: {
-    reading: ['Je lis votre demande', 'Je saisis l’essentiel', 'Je décortique votre besoin'],
-    searching: ['Je cherche dans le réseau', 'Je parcours l’annuaire', 'J’élargis la recherche'],
-    candidates: ['Je parcours {count} profils', 'Je passe en revue {count} profils', 'Je trie {count} profils'],
-    ranking: ['Je compare les plus proches', 'Je resserre la sélection', 'Je pèse les meilleurs profils'],
-    writing: ['Je rédige la réponse', 'Je mets tout en mots', 'Je peaufine la réponse'],
-    filler: ['Je réfléchis…', 'Je pèse le pour et le contre…', 'Je recoupe…', 'Je fais les présentations…', 'Je relie les points…', 'Je fais une sélection…', 'J’affine…', 'Je démêle…'],
-  },
-};
-
-const text = (copy, key, vars = {}) => copy[key].replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+const pause = ms => new Promise(resolve => window.setTimeout(resolve, ms));
 
 function requestErrorMessage(error, copy) {
   const code = error.response?.data?.error;
@@ -86,38 +33,10 @@ function requestErrorMessage(error, copy) {
   return copy.error;
 }
 
-function NextConversation({ sessions, viewerId }) {
-  const { lang, t } = useT();
-  const next = nextConversation(sessions);
-  if (!next) return null;
-  const { session, stage } = next;
-  const peer = session.mentor_id === viewerId ? session.mentee : session.mentor;
-  const label = {
-    in_progress: 'components.ics.inProgress',
-    meeting_set: 'conversations.journey.meetingSetTitle',
-    request_received: 'conversations.journey.requestReceivedShort',
-    time_proposed: 'conversations.journey.timeProposedShort',
-    agree_time: 'conversations.journey.agreeTimeShort',
-    reflect: 'conversations.state.markComplete',
-  }[stage];
-  const name = peer?.name || t('components.match.unknown');
-  return <Link className="home-next" data-stage={stage} to={sessionPath(session)}>
-    <span className="discovery-avatar" aria-hidden="true" style={{ backgroundColor: avatarTint(name) }}>{initials(name)}</span>
-    <span className="home-next-copy">
-      <strong>{name}</strong>
-      <span>{t(label, { date: formatDayTime(session.scheduled_at, lang) })}</span>
-    </span>
-    <span className="home-next-action">{t('profile.btn.openChat')}<ChevronRight aria-hidden="true" /></span>
-  </Link>;
-}
-
-function initials(name) {
-  return String(name || '?').split(' ').filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-}
 
 // The model answers in light markdown. Render **bold** and *italic* as real
 // emphasis instead of printing the asterisks; everything else stays literal.
-export function renderInline(value) {
+function renderInline(value) {
   const source = String(value ?? '');
   const nodes = [];
   const pattern = /\*\*([^*]+)\*\*|\*([^*\n]+)\*/g;
@@ -156,66 +75,6 @@ function visibleTurns(storedTurns) {
 function suggestedTitle(match, query) {
   const topic = String(match?.expertise?.[0] || match?.person?.department || query || '').trim();
   return (topic.charAt(0).toUpperCase() + topic.slice(1)).slice(0, 120);
-}
-
-function MatchCard({ match, index, selected, onSelect, copy, style, profileHref, onViewProfile, seenBefore = false }) {
-  const person = match.person;
-  const jobTitle = person.job_title || person.current_role;
-  const titleAt = jobTitle && person.current_company ? copy.roleAt.replace('{role}', jobTitle).replace('{company}', person.current_company) : jobTitle;
-  const role = [titleAt, person.department, person.location].filter(Boolean).join(' · ');
-
-  // The subtitle already names the role and department, and the server falls
-  // back to exactly those when it has no matched expertise — so drop anything
-  // that would just repeat it and show only what adds information.
-  const shown = new Set([jobTitle, person.department].filter(Boolean).map(value => value.toLowerCase()));
-  const expertise = (match.expertise || []).filter(item => item && !shown.has(String(item).toLowerCase()));
-
-  // Academic background is the part the subtitle doesn't carry.
-  const background = [person.program, person.cohort_year].filter(Boolean).join(' · ') || '';
-
-  return (
-    <article role="radio" aria-checked={selected} style={style} className={`person-row discovery-match-card ${selected ? 'is-selected' : ''}`}>
-      <span className="discovery-avatar person-row-avatar" style={{ backgroundColor: avatarTint(person.name) }}>
-        {initials(person.name)}
-        {selected && <span className="discovery-selected-mark"><Check /></span>}
-      </span>
-
-      <span className="person-row-identity">
-        <span className="person-row-name">{person.name}{seenBefore && <span className="discovery-seen-badge">{copy.shownBefore}</span>}</span>
-        {role && <span className="person-row-role">{role}</span>}
-      </span>
-
-      <span className="person-row-actions">
-        <ButtonLink size="sm" className="person-row-link" to={profileHref(person.id)}
-          onClick={(event) => {
-            // A plain click stays in the app and remembers the chat; a
-            // modifier click still opens the profile in a new tab.
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-            event.preventDefault();
-            onViewProfile(person.id);
-          }}
-        >{copy.viewProfile}</ButtonLink>
-        <Button variant="default" size="sm" className={selected ? 'is-chosen' : undefined}
-          type="button"
-          aria-label={`${copy.choose} ${person.name}`}
-          onClick={() => onSelect(match)}
-        >
-          {selected ? copy.selected : copy.choose}
-        </Button>
-      </span>
-
-      {match.reasons?.length > 0 && (
-        <p className="person-row-detail">{match.reasons.join(' ')}</p>
-      )}
-
-      {(expertise.length > 0 || background) && (
-        <span className="person-row-meta">
-          {expertise.map(item => <span className="person-row-chip" key={item}>{item}</span>)}
-          {background && <span className="person-row-note">{background}</span>}
-        </span>
-      )}
-    </article>
-  );
 }
 
 export default function DiscoveryFlow() {
@@ -752,7 +611,7 @@ export default function DiscoveryFlow() {
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={t('common.close')} onClick={() => setConnectionCategory(null)}><X aria-hidden="true" /></Button>
                   </div>
                   {visibleConnections.length === 0 ? <p className="discovery-connection-empty">{t('conversations.filter.empty')}</p> : <div className="discovery-connection-cards">
-                    {visibleConnections.map((session, index) => {
+                    {visibleConnections.map(session => {
                       const peer = session.mentor_id === user?.id ? session.mentee : session.mentor;
                       const href = session.route_token ? sessionPath(session) : `/conversations?filter=${connectionCategory}&session=${session.id}`;
                       return <Link key={session.id} className="discovery-connection-card" to={href} aria-label={`${copy.openChat}: ${peer?.name || ''}`}>
@@ -788,7 +647,7 @@ export default function DiscoveryFlow() {
           </div>
         </div>
         {connectionsReady && !connectionsFailed && (
-          <NextConversation sessions={connections} viewerId={user?.id} />
+          <NextConversation threads={connectionStates} viewerId={user?.id} />
         )}
         <div className="discovery-home-row">
         {connectionsFailed && <div role="alert" className="text-sm">
@@ -866,9 +725,9 @@ export default function DiscoveryFlow() {
         const label = open ? copy.hideEarlier : (people.length === 1 ? copy.showEarlierOne : copy.showEarlier.replace('{count}', people.length));
         return <div className="discovery-earlier">
           <button type="button" className="discovery-earlier-toggle" aria-expanded={open} onClick={() => toggleEarlier(key)}>{label}</button>
-          {open && <div className="discovery-match-grid" role="radiogroup" aria-label={label}>{people.map((person, cardIndex) => {
+          {open && <div className="discovery-match-grid" role="radiogroup" aria-label={label}>{people.map(person => {
             const match = { person, expertise: person.expertise || [], background: person.background || '', reasons: person.reasons || [] };
-            return <MatchCard key={person.id} match={match} index={cardIndex} profileHref={profileHref} onViewProfile={viewProfile} selected={selected?.person.id === person.id} onSelect={choose} copy={copy} />;
+            return <MatchCard key={person.id} match={match} profileHref={profileHref} onViewProfile={viewProfile} selected={selected?.person.id === person.id} onSelect={choose} copy={copy} />;
           })}</div>}
         </div>;
       })()}{index === renderedTurns.length - 1 && stage === 'clarify' && Array.isArray(turn.suggestions) && turn.suggestions.length > 0 && <div className="discovery-suggestions" role="group">{turn.suggestions.map(choice => choice.href
@@ -925,7 +784,7 @@ export default function DiscoveryFlow() {
         </div>
       </div>
     )}
-    {stage === 'choose' && <div className="discovery-reveal"><div className="discovery-match-grid" role="radiogroup" aria-label="Choose a person">{matches.map((match, index) => <MatchCard key={match.person.id} match={match} index={index} seenBefore={earlierIds.has(match.person.id)} profileHref={profileHref} onViewProfile={viewProfile} selected={selected?.person.id === match.person.id} onSelect={choose} copy={copy} style={{ animationDelay: `${Math.min(index, 6) * 65}ms` }} />)}</div><div className="discovery-result-actions" role="group" aria-label={copy.useful}>
+    {stage === 'choose' && <div className="discovery-reveal"><div className="discovery-match-grid" role="radiogroup" aria-label="Choose a person">{matches.map((match, index) => <MatchCard key={match.person.id} match={match} seenBefore={earlierIds.has(match.person.id)} profileHref={profileHref} onViewProfile={viewProfile} selected={selected?.person.id === match.person.id} onSelect={choose} copy={copy} style={{ animationDelay: `${Math.min(index, 6) * 65}ms` }} />)}</div><div className="discovery-result-actions" role="group" aria-label={copy.useful}>
       <button type="button" className="discovery-result-icon" aria-label={`${copy.useful} ${copy.yes}`} title={copy.yes} aria-pressed={matchFeedback === true} onClick={() => saveMatchFeedback(true)}><ThumbsUp /></button>
       <button type="button" className="discovery-result-icon" aria-label={`${copy.useful} ${copy.no}`} title={copy.no} aria-pressed={matchFeedback === false} onClick={() => saveMatchFeedback(false)}><ThumbsDown /></button>
       <span className="discovery-result-separator" aria-hidden="true" />

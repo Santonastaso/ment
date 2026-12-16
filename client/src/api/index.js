@@ -6,6 +6,7 @@
 
 import { supabase } from '../lib/supabase.js';
 import { createSessionReader } from './sessions.js';
+import { updateSession } from './sessionActions.js';
 import { ApiError } from '../lib/apiError.mjs';
 import { clampDirectoryLimit } from '../lib/directory.mjs';
 import { browserLanguage } from '../lib/esco.js';
@@ -235,17 +236,15 @@ async function loadProfile(userId, viewerId) {
   const profileReadError = [skillsRes, careerRes, progressRes, expertiseRes].find(result => result.error)?.error;
   if (profileReadError) throw new ApiError(profileReadError.message);
 
-  const allSkills = (skillsRes.data || []).map((s) => ({ ...s }));
-  const skills = isSelf ? allSkills : allSkills.filter((s) => s.type !== 'wants_to_learn');
-  const allProgress = progressRes.data || [];
-  const skillProgress = isSelf ? allProgress : allProgress.filter((s) => s.type !== 'wants_to_learn');
+  const skills = skillsRes.data || [];
+  const skillProgress = progressRes.data || [];
 
   const career = shapeCareer(careerRes.data);
   const expertiseSignature = (expertiseRes.data || []).map((r) => r.skill);
 
   const email = await fetchAuthEmail(userId);
 
-  const payload = shapeProfile(
+  return shapeProfile(
     {
       ...row,
       email,
@@ -256,15 +255,6 @@ async function loadProfile(userId, viewerId) {
     },
     viewerId
   );
-
-  if (!isSelf) {
-    delete payload.shadow_role_response;
-    delete payload.must_change_password;
-  }
-  if (!isSelf && row.deactivated_at) {
-    payload.name = '[Former colleague]';
-  }
-  return payload;
 }
 
 // ============================================================
@@ -1223,62 +1213,7 @@ async function put(url, body = {}) {
 
   if (/^\/sessions\/\d+$/.test(url)) {
     const id = Number(url.split('/')[2]);
-    let session;
-    if (body.edit_request) {
-      const { data, error } = await supabase.rpc('edit_pending_session_request', {
-        p_session_id: id, p_title: body.title, p_question: body.pre_session_question,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    } else if (body.status === 'scheduled') {
-      const { data, error } = await supabase.rpc('accept_session', {
-        p_session_id: id, p_scheduled_at: body.scheduled_at || null,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    } else if (body.status === 'cancelled' || body.status === 'declined') {
-      const { data, error } = await supabase.rpc('cancel_session', {
-        p_session_id: id, p_status: body.status,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    } else if (body.respond_time !== undefined) {
-      const { data, error } = await supabase.rpc('respond_session_time', {
-        p_session_id: id, p_accept: body.respond_time, p_proposal_revision: body.proposal_revision,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    } else if (body.scheduled_at !== undefined) {
-      const { data, error } = await supabase.rpc('reschedule_session', {
-        p_session_id: id, p_scheduled_at: body.scheduled_at,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    } else {
-      // The database selects the caller's role and saves all answers atomically.
-      if (!('reflection' in body || 'mentor_reflection' in body)) throw new ApiError('invalid_feedback', 400);
-      const { data, error } = await supabase.rpc('save_meeting_feedback', {
-        p_session_id: id,
-        p_reflection: body.mentor_reflection ?? body.reflection ?? null,
-        p_rating: body.mentor_rating ?? body.mentee_rating ?? null,
-        p_benefit: body.benefit ?? null,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
-    }
-    let calendarSyncWarning = false;
-    const syncCalendar = body.respond_time === true
-      || body.status === 'scheduled'
-      || (body.status === 'cancelled' && Boolean(session.scheduled_at));
-    if (syncCalendar) {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const { data, error } = await invokeUserFunction('calendar-provider', { action: 'sync_session_events', session_id: id });
-          calendarSyncWarning = Boolean(error || data?.error);
-        } catch { calendarSyncWarning = true; }
-        if (!calendarSyncWarning) break;
-      }
-    }
+    const { session, calendarSyncWarning } = await updateSession(id, body, supabase, invokeUserFunction);
     return ok({ ...await enrichSession(session, viewer.id), calendarSyncWarning });
   }
 

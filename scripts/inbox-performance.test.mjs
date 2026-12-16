@@ -14,7 +14,7 @@ test('2,000 sessions are grouped without rescanning all participants for each ro
   const { threads, bySession } = indexConversations(sessions, 'me', Date.parse('2026-05-01'));
   assert.equal(threads.length, 1000);
   assert.equal(bySession.get(1), bySession.get(1001));
-  assert.equal(conversationUnreadCount(bySession.get(1), { 1: 2, 1001: 3 }), 5);
+  assert.equal(conversationUnreadCount(bySession.get(1).history, { 1: 2, 1001: 3 }), 5);
   for (const { key } of CONVERSATION_FILTERS) {
     const rows = visibleThreads(threads, [], key);
     assert.equal(rows.length, ['all', 'scheduled'].includes(key) ? 1000 : 0);

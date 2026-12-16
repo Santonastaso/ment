@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Check, Pencil } from 'lucide-react';
 import api from '../api/index.js';
 import { useT } from '../i18n/index.jsx';
-import { canCompleteMeeting, meetingFeedback } from '../lib/conversations.ts';
+import { needsMeetingReflection, meetingFeedback } from '../lib/conversations.ts';
 import RatingPicker from './RatingPicker.jsx';
 import { Button } from './ui/button.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog.jsx';
@@ -19,7 +19,7 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const completed = !!session.viewer_completed;
-  if (!completed && !canCompleteMeeting(session)) return null;
+  if (!completed && !needsMeetingReflection(session)) return null;
 
   function close() {
     setOpen(false);

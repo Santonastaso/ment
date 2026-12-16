@@ -135,7 +135,7 @@ export default memo(function ConversationList({ threads, groups, filter, phone, 
                 >
                   {reflectionSession
                     ? t('conversations.state.markComplete')
-                    : stateLabel(rowFlow.current, state, t, lang)}
+                    : stateLabel(rowFlow, t, lang)}
                 </em>
               </span>
               <small>{sessionPreview(session, t)}</small>

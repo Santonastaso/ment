@@ -18,7 +18,7 @@ function buildYearOptions() {
   return years;
 }
 
-export default function MonthYearPicker({ value = '', onChange, allowEmpty = true }) {
+export default function MonthYearPicker({ value = '', onChange }) {
   const { t } = useT();
   const [year, month] = (value || '').split('-');
 

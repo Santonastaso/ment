@@ -28,19 +28,8 @@ import AdminInvitationPanel from '../components/admin/AdminInvitationPanel.jsx';
 import AdminProvisionUserPanel from '../components/admin/AdminProvisionUserPanel.jsx';
 import AdminAiRuns from '../components/admin/AdminAiRuns.jsx';
 
-function StatCard({ label, value, sub }) {
-  return (
-    <Surface>
-      <SurfaceBody className="py-4">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-1 text-display font-medium tabular-nums tracking-[-0.01em]">{value ?? '—'}</p>
-        {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
-      </SurfaceBody>
-    </Surface>
-  );
-}
+import AdminFeedback from '../components/admin/AdminFeedback.jsx';
 
-// Horizontal bar list for KPI breakdowns (most requested/shared skills, etc).
 async function downloadBlob(apiPath, filename) {
   const res = await api.get(apiPath, { responseType: 'blob' });
   const url = URL.createObjectURL(res.data);
@@ -94,10 +83,6 @@ export default function AdminDashboard() {
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [userFilters, setUserFilters] = useState({ name: '', email: '', field: '', role: '', advisor: '' });
-  const [feedback, setFeedback] = useState([]);
-  const [feedbackLoading, setFeedbackLoading] = useState(false);
-  const [feedbackFilter, setFeedbackFilter] = useState('');
-  const [updatingFeedbackId, setUpdatingFeedbackId] = useState(null);
   const [savingOrgPrivacy, setSavingOrgPrivacy] = useState(false);
   const [privacyStatus, setPrivacyStatus] = useState(null);
   const [privacyLoading, setPrivacyLoading] = useState(false);
@@ -142,7 +127,6 @@ export default function AdminDashboard() {
   const [managerDialog, setManagerDialog] = useState(null);
   const [managerEmailDraft, setManagerEmailDraft] = useState('');
   const [kpis, setKpis] = useState(null);
-  const [kpisLoading, setKpisLoading] = useState(false);
   const [directoryAccessHealth, setDirectoryAccessHealth] = useState(null);
   const [directoryAccessHealthLoading, setDirectoryAccessHealthLoading] = useState(false);
   const [outreachSavingId, setOutreachSavingId] = useState(null);
@@ -152,15 +136,12 @@ export default function AdminDashboard() {
 
   async function loadKpis() {
     const id = requestIds.current.kpis = (requestIds.current.kpis || 0) + 1;
-    setKpisLoading(true);
     setLoadErrors(prev => ({ ...prev, kpis: false }));
     try {
       const res = await api.get('/admin/kpis');
       if (id === requestIds.current.kpis) setKpis(res.data);
     } catch {
       if (id === requestIds.current.kpis) { setKpis(null); setLoadErrors(prev => ({ ...prev, kpis: true })); }
-    } finally {
-      if (id === requestIds.current.kpis) setKpisLoading(false);
     }
   }
 
@@ -249,29 +230,6 @@ export default function AdminDashboard() {
     } catch {
       setLoadErrors(prev => ({ ...prev, audit: true }));
     } finally { setAuditLoading(false); }
-  }
-
-  async function loadFeedback(status = feedbackFilter) {
-    setFeedbackLoading(true);
-    try {
-      const params = status ? `?status=${encodeURIComponent(status)}` : '';
-      const res = await api.get(`/admin/feedback${params}`);
-      setFeedback(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      setFeedback([]);
-    } finally {
-      setFeedbackLoading(false);
-    }
-  }
-
-  async function updateFeedbackStatus(id, nextStatus) {
-    setUpdatingFeedbackId(id);
-    try {
-      const res = await api.put(`/admin/feedback/${id}`, { status: nextStatus });
-      setFeedback(prev => prev.map(f => f.id === id ? { ...f, ...res.data } : f));
-    } finally {
-      setUpdatingFeedbackId(null);
-    }
   }
 
   async function updateOrgPrivacy(patch) {
@@ -399,7 +357,6 @@ export default function AdminDashboard() {
     if (tab === 'people') loadUsers();
     if (tab === 'audit') loadAudit();
     if (tab === 'settings') loadRequestSettings();
-    if (tab === 'feedback') loadFeedback();
   }, [tab]);
 
   async function handleUpload(file) {
@@ -557,7 +514,6 @@ export default function AdminDashboard() {
     }
   }
 
-  const sessionsByStatus = stats?.sessionsByStatus?.reduce((acc, r) => { acc[r.status] = r.cnt; return acc; }, {}) || {};
   // The database pools small groups under one name; it is shown in the reader's language.
   const fieldName = field => (!field || field === 'Other departments' ? t('admin.fields.other') : field);
   // The status lists fields by their technical names; admins read them in plain words.
@@ -565,11 +521,6 @@ export default function AdminDashboard() {
     const key = PRIVACY_FIELD_KEYS[String(field).toLowerCase().replace(/\s*\(column-locked\)/, '').trim()];
     return key ? t(`admin.privacy.field.${key}`) : field;
   }))];
-  const visibleSessionStatuses = ['pending', 'scheduled', 'completed'].map(status => sessionsByStatus[status]);
-  const sessionsRequested = visibleSessionStatuses.every(Number.isInteger)
-    ? visibleSessionStatuses.reduce((sum, count) => sum + count, 0) : null;
-  // Without data there is nothing to say about the last 30 days; never imply "fewer than five".
-  const recentLine = n => (!programme ? undefined : n == null ? t('admin.headline.recentFew') : t('admin.headline.recent', { count: n }));
   // The step where the most people are lost, measured against the one before.
   const biggestDrop = (() => {
     const steps = programme?.funnel || [];
@@ -1169,85 +1120,7 @@ export default function AdminDashboard() {
           </>
       )}
 
-      {tab === 'feedback' && (
-        <Surface className="profile-section">
-          <SurfaceHeader
-            title={t('admin.feedback.title')}
-            description={
-              feedback.length
-                ? (feedback.length === 1
-                    ? t('admin.feedback.descriptionOne', { count: feedback.length })
-                    : t('admin.feedback.descriptionMany', { count: feedback.length }))
-                : t('admin.feedback.descriptionEmpty')
-            }
-            action={
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className="input filter-control w-44 text-sm"
-                  value={feedbackFilter}
-                  onChange={e => { setFeedbackFilter(e.target.value); loadFeedback(e.target.value); }}
-                >
-                  <option value="">{t('admin.feedback.allStatuses')}</option>
-                  <option value="new">{t('admin.feedback.statusNew')}</option>
-                  <option value="reviewing">{t('admin.feedback.statusReviewing')}</option>
-                  <option value="resolved">{t('admin.feedback.statusResolved')}</option>
-                </select>
-                <Button type="button" variant="outline" size="sm" className="filter-control" onClick={() => loadFeedback(feedbackFilter)} disabled={feedbackLoading}>
-                  {feedbackLoading ? t('admin.common.refreshing') : t('admin.common.refresh')}
-                </Button>
-              </div>
-            }
-          />
-          <SurfaceBody className="pt-5">
-            <p className="mb-4 rounded-[var(--item-radius)] border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">{t('admin.pm.feedbackInbox')}</p>
-            {feedbackLoading ? (
-              <p className="text-sm text-muted-foreground">{t('admin.common.loading')}</p>
-            ) : feedback.length ? (
-              <ul className="space-y-3">
-                {feedback.map(item => (
-                  <li
-                    key={item.id}
-                    data-testid="feedback-item"
-                    className="rounded-[var(--panel-radius)] border border-border bg-card/40 p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-medium uppercase tracking-wide text-foreground">{item.category}</span>
-                          <span className="text-muted-foreground">·</span>
-                          <span className="text-muted-foreground">{item.user?.name || t('admin.feedback.unknownUser')}</span>
-                          {item.user?.department && (
-                            <>
-                              <span className="text-muted-foreground">·</span>
-                              <span className="text-muted-foreground">{item.user.department}</span>
-                            </>
-                          )}
-                          <span className="text-muted-foreground">·</span>
-                          <span className="text-muted-foreground">{formatAdminDate(item.created_at)}</span>
-                          <Badge variant="secondary">{t(`admin.pm.delivery.${item.delivery?.status || 'demo'}`)}</Badge>
-                        </div>
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{item.message}</p>
-                      </div>
-                      <select
-                        className="input filter-control w-44 text-sm"
-                        value={item.status}
-                        disabled={updatingFeedbackId === item.id}
-                        onChange={e => updateFeedbackStatus(item.id, e.target.value)}
-                      >
-                        <option value="new">{t('admin.feedback.statusNew')}</option>
-                        <option value="reviewing">{t('admin.feedback.statusReviewing')}</option>
-                        <option value="resolved">{t('admin.feedback.statusResolved')}</option>
-                      </select>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('admin.feedback.empty')}</p>
-            )}
-          </SurfaceBody>
-        </Surface>
-      )}
+      <AdminFeedback active={tab === 'feedback'} t={t} />
 
       <Dialog open={!!confirmDialog} onOpenChange={open => { if (!open) setConfirmDialog(null); }}>
         <DialogContent>
