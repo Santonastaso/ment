@@ -1063,12 +1063,6 @@ async function post(url, body = {}, opts = {}) {
     return ok(data, 201);
   }
 
-  if (/^\/sessions\/\d+\/benefit$/.test(url)) {
-    const { data, error } = await supabase.rpc('record_meeting_benefit', { p_session_id: Number(url.split('/')[2]), p_answer: body.answer });
-    if (error) throw new ApiError(error.message);
-    return ok(data);
-  }
-
   if (url === '/continuation-intent') {
     const { data, error } = await supabase.rpc('pm_record_continuation_intent', {
       p_cohort_term: body.cohort_term || 'Next term',

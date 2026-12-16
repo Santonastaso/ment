@@ -1839,7 +1839,6 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   // The student can say whether the meeting helped; it is optional.
   await dialog.getByTestId('meeting-benefit').getByRole('button', { name: 'Yes' }).click();
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.fixture.benefits)).toEqual([{ path: '/sessions/3/benefit', answer: 'yes' }]);
   // Meeting feedback closes cleanly. The separate weekly check-in remains optional in Profile.
   await expect(page).toHaveURL(/\/(?:conversations|c\/)/);
   await expect(page.getByRole('link', { name: 'Update profile skills' })).toHaveAttribute('href', '/profile?checkin=1');
@@ -1851,7 +1850,7 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await dialog.getByRole('textbox').fill('Updated reflection');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const saves = await page.evaluate(() => window.fixture.calls.filter(c => c.method === 'put' && c.path === '/sessions/3').map(c => c.body));
-  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { respond_time: true, proposal_revision: expect.any(String) }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4 }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
+  expect(saves).toEqual([{ status: 'scheduled' }, { scheduled_at: scheduledAt }, { respond_time: true, proposal_revision: expect.any(String) }, { status: 'completed', reflection: 'Useful conversation', mentee_rating: 4, benefit: 'yes' }, { reflection: 'Updated reflection', mentee_rating: 4 }]);
 });
 
 test('delayed direct and group sends cannot corrupt another thread', async ({ page }) => {
@@ -2079,7 +2078,7 @@ test('Confirmation keeps the safe action focused and becomes a bottom sheet on p
     await expect.poll(async () => (await commit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   await cancel.click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toHaveCount(0);
   await expect(actions).toBeVisible();
   expect(await page.evaluate(() => window.fixture.sessions[0].status)).toBe('scheduled');
 });

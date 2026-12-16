@@ -116,7 +116,6 @@ function fixtureApi(state, ApiError) {
         state.unread.groupRequests = Math.max(0, (state.unread.groupRequests || 0) - 1);
         return { ok: true };
       }
-      if (/^\/sessions\/\d+\/benefit$/.test(path)) { state.benefits = [...(state.benefits || []), { path, ...body }]; return { answer: body.answer }; }
       if (path === '/users/me/delete') { state.erased = true; return { erased: true }; }
       if (path === '/users/me/consents/cv/withdraw') {
         state.consents = (state.consents || []).map(row => row.purpose === 'ai_profile_import' && !row.withdrawn_at
@@ -241,7 +240,6 @@ function fixtureApi(state, ApiError) {
       if (path.startsWith('/discovery/threads')) return {};
       if (/^\/sessions\/\d+$/.test(path)) {
         const session = state.sessions.find(s => s.id === Number(path.split('/')[2]));
-        if (body.benefit) state.benefits = [...(state.benefits || []), { path: path + '/benefit', answer: body.benefit }];
         if (body.edit_request) {
           if (session.status !== 'pending' || session.mentee_id !== state.user.id) throw new ApiError('request_not_editable', 400);
           session.title = body.title;
