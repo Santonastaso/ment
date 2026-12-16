@@ -155,6 +155,13 @@ def check_meeting(student: str, mentor: str, session_id: int) -> None:
 
 def main() -> int:
     student, student_id = sign_in("MENT_EMP_EMAIL", "MENT_EMP_PASSWORD")
+    # Match the Edge Function's PostgREST call with the caller JWT and project anon key.
+    worker_path = "/rest/v1/rpc/is_calendar_worker"
+    status, result = call("POST", worker_path, SERVICE, {})
+    check("calendar scheduler role is recognized", status == 200 and result is True)
+    for token in [None, student]:
+        status, result = call("POST", worker_path, token, {})
+        check("member and anonymous callers cannot run the calendar worker", denied(status, result))
     first, mentor = recipient("Contract Recipient One")
     second, _ = recipient("Contract Recipient Two")
 
