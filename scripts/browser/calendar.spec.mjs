@@ -46,7 +46,7 @@ test('a participant can join during the meeting and sees reflection after it end
   await expect(page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).getByTestId('conversation-reflection-badge')).toHaveCount(0);
   await page.clock.fastForward(31 * 60000);
   await expect(card).toContainText('Did you meet?');
-  await expect(page.getByRole('button', { name: 'Reflect now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Did you meet?' })).toBeVisible();
   await expect(card.getByRole('link')).toHaveCount(0);
   const prompt = page.getByRole('button', { name: 'Did you meet?' });
   await prompt.click();

@@ -263,8 +263,8 @@ test('repeated sessions stay in one restorable conversation', async ({ page }) =
   await expect(headerActions.getByRole('button', { name: 'Delete conversation' })).toHaveCount(0);
   const earlierRequest = page.locator('.conversation-request-card').filter({ hasText: 'Earlier mentoring request' });
   await expect(earlierRequest).toBeVisible();
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: 'Reflect now' }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: 'Reflect on an earlier meeting' }).click();
   await expect(page.getByRole('dialog')).toContainText('What is one thing you will do differently based on this conversation?');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
@@ -430,8 +430,8 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.locator('.conversation-list-item').filter({ hasText: 'Peer 1' }).click();
   await expect(step).toContainText('Did you meet?');
-  await expect(step).toContainText('Did you meet?');
-  await page.locator('.conversation-request-card').getByRole('button', { name: 'Reflect now' }).click();
+  await expect(page.locator('.conversation-request-card .conversation-reflection-action')).toHaveCount(0);
+  await step.click();
   await page.getByRole('dialog').getByRole('textbox').fill('I will follow up.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(step).toHaveCount(0);
@@ -443,7 +443,7 @@ test('both people see the same meeting stages and each finishes their own reflec
   await page.locator('.conversation-list-item').filter({ hasText: 'Viewer Student' }).click();
   await expect(step).toContainText('Did you meet?');
   await expect(step.getByRole('button', { name: "We didn't meet" })).toHaveCount(0);
-  await page.locator('.conversation-request-card').getByRole('button', { name: 'Reflect now' }).click();
+  await step.click();
   await page.getByRole('dialog').getByRole('textbox').fill('Happy to help.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(step).toHaveCount(0);
@@ -460,8 +460,8 @@ test('a meeting that did not happen can close without asking for a reflection', 
   await page.goto('/conversations?session=1');
   const step = page.getByTestId('meeting-next-step');
   await expect(step).toContainText('Did you meet?');
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: /We didn't meet/ }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /We didn't meet/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Mark as not held' }).click();
   await expect(step).toHaveCount(0);
   await expect(page.locator('.conversation-header-person')).toContainText('Cancelled');
@@ -815,8 +815,7 @@ test('scheduled meeting state and actions stay above the transcript @responsive'
   const card = await page.locator('.conversation-lifecycle-dock').boundingBox();
   const messages = await page.locator('.conversation-messages').boundingBox();
   expect(card.y + card.height).toBeLessThanOrEqual(messages.y + 1);
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: 'Change time' }).click();
+  await state.getByRole('button', { name: 'Change time' }).click();
   await expect(state.getByLabel('Set meeting time')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 780 });
   const mobileCard = await page.locator('.conversation-lifecycle-dock').boundingBox();
@@ -1795,8 +1794,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect(page.getByRole('dialog')).not.toContainText('Request title');
   await page.screenshot({ path: test.info().outputPath('request-overview.png'), animations: 'disabled' });
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: /^Withdraw request/ }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /^Withdraw request/ }).click();
   const withdrawDialog = page.getByRole('dialog');
   await expect(withdrawDialog.getByText('This will cancel the pending session request. You can start a new request later.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.fixture.calls.some(call => call.method === 'put' && call.path === '/sessions/3' && call.body.status === 'cancelled'))).toBe(false);
@@ -1809,6 +1808,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.locator('nav').getByRole('link', { name: /^Messages/ }).click();
   await page.getByRole('button', { name: /Viewer Student/ }).click();
   const requestCard = page.locator('.conversation-request-card');
+  await page.getByRole('button', { name: 'Review request' }).click();
+  await expect(requestCard).toBeFocused();
   await requestCard.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Status' })).toContainText('Agree on a meeting time');
   await page.getByRole('region', { name: 'Status' }).getByRole('button', { name: 'Set meeting time' }).click();
@@ -1830,7 +1831,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   await expect(page.locator('.conversation-message').getByText('Happy to help.', { exact: true })).toBeVisible();
   await page.clock.setFixedTime(new Date(Date.now() + 3 * 86400000));
-  await requestCard.getByRole('button', { name: 'Reflect now' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: 'Did you meet?' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('Useful conversation');
   await dialog.getByRole('radio').nth(3).click();
@@ -1843,8 +1845,8 @@ test('onboarding to discovery, request, acceptance, chat and meeting', async ({ 
   await expect(page.getByRole('link', { name: 'Update profile skills' })).toHaveAttribute('href', '/profile?checkin=1');
   await expect(dialog).toBeHidden();
   await expect(page.locator('.conversation-header')).toContainText('Waiting for their reflection');
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('button', { name: 'Edit reflection', exact: true }).click();
   await expect(dialog.getByRole('textbox')).toHaveValue('Useful conversation');
   await dialog.getByRole('textbox').fill('Updated reflection');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
@@ -2063,9 +2065,9 @@ test('Confirmation keeps the safe action focused and becomes a bottom sheet on p
     Object.assign(window.fixture.sessions[0], { status: 'scheduled', scheduled_at: new Date(Date.now() - 86400000).toISOString() });
   });
   await page.goto('/conversations?session=1');
-  const actions = page.getByRole('button', { name: 'Meeting actions' });
+  const actions = page.getByRole('button', { name: 'Request overview' });
   await actions.click();
-  const didNotMeet = page.getByRole('menuitem', { name: /^We didn't meet/ });
+  const didNotMeet = page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /^We didn't meet/ });
   await didNotMeet.click();
   const dialog = page.getByRole('dialog');
   const cancel = dialog.getByRole('button', { name: 'Keep meeting', exact: true });
@@ -2116,13 +2118,11 @@ test('chat rail previews the latest message after send and reload', async ({ pag
 test('a closed request offers a fresh request from the chat', async ({ page }) => {
   await page.goto('/conversations?session=1');
   await page.evaluate(() => { window.fixture.sessions[0].status = 'cancelled'; window.dispatchEvent(new Event('focus')); });
-  const trigger = page.getByRole('button', { name: 'Meeting actions' });
+  const trigger = page.getByRole('button', { name: 'Request overview' });
   await trigger.click();
-  const requestItem = page.getByRole('menuitem', { name: 'Request another session' });
+  const requestItem = page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: 'Request another session' });
   await expect(requestItem).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Request overview' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'View profile' })).toBeVisible();
-  expect((await requestItem.boundingBox()).y).toBeLessThan((await trigger.boundingBox()).y);
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'View profile' })).toBeVisible();
   await requestItem.click();
   const dialog = page.getByRole('dialog', { name: 'Request session' });
   await expect(dialog).toBeVisible();
@@ -2134,11 +2134,11 @@ test('pending request actions explain the follow-up gate and allow editing befor
     Object.assign(window.fixture.sessions[0], { status: 'pending', scheduled_at: null, pre_session_question: 'Original focus' });
     window.dispatchEvent(new Event('focus'));
   });
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  const followUp = page.getByRole('menuitem', { name: /Request another session/ });
-  await expect(followUp).toBeDisabled();
-  await expect(followUp).toContainText('Wait for a reply or withdraw');
-  await page.getByRole('menuitem', { name: 'Edit request' }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  const followUp = page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /Request another session/ });
+  await expect(followUp).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Withdraw request' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: 'Edit request' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit request' });
   await edit.getByRole('textbox', { name: 'Request title' }).fill('Revised session');
   await edit.getByRole('textbox', { name: 'What would you like to discuss?' }).fill('Revised focus');
@@ -2150,11 +2150,11 @@ test('pending request actions explain the follow-up gate and allow editing befor
 
 test('a past meeting shows why another request must wait for reflection', async ({ page }) => {
   await page.goto('/conversations?session=1');
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  const followUp = page.getByRole('menuitem', { name: /Request another session/ });
-  await expect(followUp).toBeDisabled();
-  await expect(followUp).toContainText('Add your meeting reflection first.');
-  await expect(page.getByRole('menuitem', { name: 'Reflect now' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  const followUp = page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /Request another session/ });
+  await expect(followUp).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toContainText('Add your meeting reflection first.');
+  await expect(page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: 'Reflect now' })).toBeEnabled();
 });
 
 test.describe('phone chat interaction polish', () => {
@@ -2278,8 +2278,8 @@ test('request history survives a missed reply and cancellation without reloading
   });
   await expect(timeline.getByText('I have a few ideas.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: /^Withdraw request/ }).click();
+  await page.getByRole('button', { name: 'Request overview' }).click();
+  await page.getByRole('dialog', { name: 'Request overview' }).getByRole('button', { name: /^Withdraw request/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw request' }).click();
   await expect(timeline.locator('.conversation-event')).toContainText('Cancelled');
   await expect(timeline.locator('.conversation-request-card')).toContainText('Supplier sourcing');

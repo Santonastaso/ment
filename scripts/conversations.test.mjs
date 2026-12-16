@@ -53,6 +53,7 @@ test('a peer chat has one current state and one set of allowed actions', () => {
   assert.equal(meeting.canEditRequest, false);
 
   const reflected = { ...scheduled, viewer_completed: true, mentee_completed_at: '2026-10-01' };
+  assert.equal(peerConversationState([scheduled, { ...reflected, id: 5 }], scheduled, 'viewer', now), 'scheduled');
   const waiting = peerSessionFlow([past, reflected], reflected, 'viewer', true, now);
   assert.equal(waiting.stage, 'waiting_for_other_reflection');
   assert.equal(waiting.requestBlock, null);
@@ -70,7 +71,11 @@ test('a peer chat has one current state and one set of allowed actions', () => {
   assert.equal(unfinished.current.id, 3);
   assert.equal(unfinished.stage, 'reflect');
   assert.equal(unfinished.canRequestAgain, false);
-  assert.equal(peerSessionFlow([pending, overdue], pending, 'viewer', true, now).requestBlock, 'reflect');
+  const overlapping = peerSessionFlow([pending, overdue], pending, 'viewer', true, now);
+  assert.equal(overlapping.requestBlock, 'reflect');
+  assert.equal(overlapping.current.id, pending.id);
+  assert.equal(overlapping.reflectionTarget.id, overdue.id);
+  assert.equal(overlapping.canWithdraw, true);
 });
 
 test('a proposed time needs the other participant before it becomes the meeting time', () => {
@@ -82,6 +87,16 @@ test('a proposed time needs the other participant before it becomes the meeting 
   assert.equal(conversationState({ ...base, isMentor: true }, now), 'needs');
   assert.equal(sessionJourneyStep('time_proposed'), 2);
   assert.equal(sessionJourney({ ...base, scheduled_at: '2026-09-30', isMentor: true }, now), 'reflect');
+});
+
+test('an expired suggestion stops waiting without losing a confirmed appointment', () => {
+  const proposal = { status: 'scheduled', proposed_time_at: new Date(now).toISOString(),
+    mentor_id: 'mentor', mentee_id: 'viewer', proposed_time_by: 'viewer' };
+  assert.equal(sessionJourney(proposal, now - 1), 'time_waiting');
+  assert.equal(sessionJourney(proposal, now), 'agree_time');
+  assert.equal(conversationState(proposal, now), 'needs');
+  assert.equal(sessionJourney({ ...proposal, isMentor: true }, now), 'time_proposed');
+  assert.equal(sessionJourney({ ...proposal, scheduled_at: '2026-10-02' }, now), 'meeting_set');
 });
 
 test('sending clears only the original thread draft and never newer typing', () => {

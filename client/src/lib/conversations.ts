@@ -64,8 +64,8 @@ export function peerConversationState(sessions: Session[], session: Session, vie
 function historyState(history: Session[], now: number): InboxState {
   const states = history.map(item => conversationState(item, now));
   if (states.includes('needs')) return 'needs';
-  if (states.includes('waiting')) return 'waiting';
   if (states.includes('scheduled')) return 'scheduled';
+  if (states.includes('waiting')) return 'waiting';
   return states.includes('past') ? 'past' : 'closed';
 }
 
@@ -173,6 +173,9 @@ export function sessionJourney(session: Session | null, now = Date.now()) {
     const proposedByViewer = session.isMentor
       ? session.proposed_time_by === session.mentor_id
       : session.proposed_time_by === session.mentee_id;
+    if (proposedByViewer && Date.parse(session.proposed_time_at) <= now) {
+      return session.scheduled_at ? 'meeting_set' : 'agree_time';
+    }
     return proposedByViewer ? 'time_waiting' : 'time_proposed';
   }
   if (!session.scheduled_at) return 'agree_time';
@@ -209,24 +212,23 @@ export function peerSessionFlow(sessions: Session[], session: Session, viewerId:
 }
 
 export function historyFlow(history: Session[], session: Session | null, mentorAvailable = true, now = Date.now()) {
-  const reflection = history.find(item => needsMeetingReflection(item, now));
+  // The newest live request/meeting owns the dock. An older reflection
+  // remains reachable on its own request and still gates a new request.
   const active = history.find(item => (item.status === 'pending' && !isExpired(item, now))
-    || (item.status === 'scheduled' && !item.viewer_completed));
-  // A new request must remain actionable even when an older meeting still
-  // needs one person's private reflection.
+    || (item.status === 'scheduled' && !item.viewer_completed && !needsMeetingReflection(item, now)));
+  const reflection = history.find(item => needsMeetingReflection(item, now));
   const current = active || reflection || history[0] || session || null;
   const stage = sessionJourney(current, now);
   const requestBlock = reflection ? 'reflect' : active
-    ? active.status === 'pending' ? 'pending'
-      : sessionJourney(active, now) === 'reflect' ? 'reflect' : 'meeting'
+    ? active.status === 'pending' ? 'pending' : 'meeting'
     : !mentorAvailable ? 'unavailable' : null;
   const canEditRequest = !!current?.isMentee && stage === 'request_sent';
-  const canCancelMeeting = current?.status === 'scheduled' && !current.mentor_completed_at && !current.mentee_completed_at;
-  const reflectionTarget = reflection
-    || history.find(item => ['scheduled', 'completed'].includes(item.status) && item.viewer_completed)
-    || null;
+  const canCancelMeeting = current?.status === 'scheduled' && !current.viewer_completed
+    && !current.mentor_completed_at && !current.mentee_completed_at;
+  const reflectionTarget = reflection || (current?.viewer_completed ? current : null);
   return {
     current, stage, requestBlock, reflection,
+    showNextStep: ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'in_progress', 'reflect'].includes(stage),
     canRequestAgain: !requestBlock,
     canEditRequest,
     canWithdraw: canEditRequest,
