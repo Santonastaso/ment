@@ -4,14 +4,14 @@ import { useMeetingClock } from '../lib/useMeetingClock.js';
 import { errorMessage } from '../lib/errors.mjs';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUp, CalendarClock, CalendarPlus, ChevronLeft, CircleX, Info, MessageCircle, MessageSquareText, NotebookPen, Pencil, Plus, Smile, Trash2, UserRound, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, Info, MessageCircle, MessageSquareText, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import api from '../api/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useT } from '../i18n/index.jsx';
 import { Field } from '../components/ui/field.jsx';
 import { formatChatClock, formatDayTime } from '../lib/utils.js';
 import { Button, ButtonLink } from '../components/ui/button.jsx';
-import { ActionMenu } from '../components/ui/action-menu.jsx';
+import ChatComposer from '../components/conversations/ChatComposer.jsx';
 import { Avatar, AvatarFallback } from '../components/ui/avatar.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import MeetingFeedback from '../components/MeetingFeedback.jsx';
@@ -28,8 +28,6 @@ import { homeCopy } from '../components/demo/homeCopy.js';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 import { groupPath, sessionPath } from '../lib/conversationLinks.mjs';
 import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../lib/pendingMessage.mjs';
-
-const COMPOSER_EMOJIS = ['👍', '🙌', '😊', '🎉', '🙏', '❤️'];
 
 function expiryInDays(value) {
   const remaining = new Date(value).getTime() - Date.now();
@@ -149,8 +147,7 @@ export default function Conversations() {
   const shellRef = useRef(null);
   const messagesRef = useRef(null);
   const composerRef = useRef(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const emojiSelection = useRef(null);
+  const requestCardRef = useRef(null);
   const preserveScrollRef = useRef(null);
   const scrolledThreadRef = useRef('');
   const senderNamesRef = useRef(new Map());
@@ -164,69 +161,24 @@ export default function Conversations() {
   const lifecycleSession = selectedGroup ? null : flow.current;
   const showLifecycle = !!lifecycleSession;
   const lifecycleStage = showLifecycle ? flow.stage : null;
-  const showStatusCard = showLifecycle && ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'in_progress', 'reflect'].includes(lifecycleStage);
+  const showStatusCard = showLifecycle && flow.showNextStep;
   useEffect(() => {
     if (location.state?.calendarSession === lifecycleSession?.id && lifecycleSession) {
       navigate(location.pathname + location.search, { replace: true, state: null });
     }
   }, [location, lifecycleSession?.id, navigate]);
-  const canRequestAgain = flow.canRequestAgain;
-  const requestBlockReason = flow.requestBlock === 'pending' ? t('conversations.action.requestPending')
-    : flow.requestBlock === 'meeting' ? t('conversations.action.finishMeeting')
-      : flow.requestBlock === 'reflect' ? t('conversations.action.reflectFirst')
-        : flow.requestBlock === 'waiting_for_other_reflection' ? t('conversations.action.waitForOtherReflection')
-          : flow.requestBlock === 'unavailable' ? t('conversations.action.unavailable') : null;
-  const canEditRequest = flow.canEditRequest;
-  const canCancelMeeting = flow.canCancelMeeting;
-  const menuReflection = flow.reflectionTarget;
-  const composerActions = [{ icon: Smile, label: t('conversations.addEmoji'), onSelect: () => {
-    const input = composerRef.current;
-    emojiSelection.current = input ? [input.selectionStart, input.selectionEnd] : null;
-    setEmojiOpen(true);
-  } }];
-  if (!selectedGroup && selected?.isMentee && person?.id) {
-    composerActions.push({ icon: CalendarPlus, label: t('conversations.newRequest'), disabled: !canRequestAgain, description: requestBlockReason, onSelect: () => setNewRequestOpen(true) });
-    composerActions.push({ icon: Pencil, label: t('conversations.editRequest'), disabled: !canEditRequest, description: canEditRequest ? null : t('conversations.action.editPendingOnly'), onSelect: openEditRequest });
-    composerActions.push({ icon: CircleX, label: t('conversations.withdraw'), disabled: !flow.canWithdraw, description: flow.canWithdraw ? null : t('conversations.action.withdrawPendingOnly'), onSelect: () => setWithdrawOpen(true), destructive: true });
-  }
-  if (!selectedGroup && selected) {
-    const futureMeeting = lifecycleStage !== 'reflect' && !!lifecycleSession?.scheduled_at;
-    composerActions.push({ icon: CircleX, label: t(futureMeeting ? 'conversations.journey.cancelMeeting' : 'conversations.journey.didNotMeet'), disabled: !canCancelMeeting, description: canCancelMeeting ? null : t('conversations.action.cancelScheduledOnly'), onSelect: () => cancelUnheldMeeting(lifecycleSession.id, futureMeeting), destructive: true });
-  }
-  if (!selectedGroup && selected) {
-    composerActions.push({
-      icon: CalendarClock,
-      label: t(lifecycleStage === 'meeting_set' ? 'conversations.reschedule' : 'conversations.journey.setTime'),
-      disabled: !flow.canSchedule,
-      description: flow.canSchedule ? null : t('conversations.action.scheduleAfterAccept'),
-      onSelect: () => setScheduleOpen(true),
-    });
-  }
-  if (!selectedGroup && selected) {
-    composerActions.push({
-      icon: NotebookPen,
-      label: t(menuReflection?.viewer_completed ? 'components.meeting.edit' : 'components.meeting.reflectNow'),
-      disabled: !menuReflection,
-      description: menuReflection ? null : t('conversations.action.reflectAfterMeeting'),
-      onSelect: () => setReflectionTarget(menuReflection),
-    });
-  }
-  if (selectedGroup) {
-    composerActions.push({ icon: UsersRound, label: t('groups.info'), onSelect: openGroupOverview });
-  } else if (selected) {
-    composerActions.push({ icon: Info, label: t('conversations.requestDetails'), onSelect: () => setOverviewOpen(true) });
-    if (person?.id) {
-      composerActions.push({ icon: UserRound, label: t('conversations.profile'), onSelect: () => navigate(`/profile/${person.id}`) });
-    }
+  const { canEditRequest, canCancelMeeting, canRequestAgain } = flow;
+  const canFollowUp = lifecycleSession?.isMentee && person?.id;
+  const missedMeeting = lifecycleStage === 'reflect';
+
+  function reviewRequest() {
+    requestCardRef.current?.focus({ preventScroll: true });
+    requestCardRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
   }
 
-  function insertEmoji(emoji) {
-    const [start, end] = emojiSelection.current || [draft.length, draft.length];
-    const next = draft.slice(0, start) + emoji + draft.slice(end);
-    if (next.length > 6000) return;
-    setDrafts(items => ({ ...items, [threadKey]: next }));
-    setEmojiOpen(false);
-    requestAnimationFrame(() => composerRef.current?.setSelectionRange(start + emoji.length, start + emoji.length));
+  function fromOverview(action) {
+    setOverviewOpen(false);
+    action();
   }
 
   async function finishMeetingReflection(session) {
@@ -537,12 +489,15 @@ export default function Conversations() {
   }, [threadKey]);
 
   useEffect(() => {
+    setError('');
     setOverviewOpen(false);
-    setWithdrawOpen(false);
-    setNewRequestOpen(false);
-    setEditRequestOpen(false);
     setReflectionTarget(null);
   }, [threadKey]);
+  useEffect(() => {
+    setEditRequestOpen(false);
+    setWithdrawOpen(false);
+    setNewRequestOpen(false);
+  }, [lifecycleSession?.id, lifecycleStage]);
   useEffect(() => {
     if (selectedGroupId) return;
     setScheduleOpen(false);
@@ -566,9 +521,10 @@ export default function Conversations() {
       const sessionId = targetSessionId;
       const response = await api.put(`/sessions/${sessionId}`, body);
       setSessions((items) => items.map((item) => item.id === sessionId ? response.data : item));
-      preserveScrollRef.current = null;
-      loadThread('session', sessionId).catch(() => {});
       loadSessions().catch(() => {});
+      if (activeThreadRef.current !== threadKey) return;
+      preserveScrollRef.current = null;
+      loadThread('session', selectedId).catch(() => {});
       if (body.status === 'scheduled') Promise.resolve(refreshPendingAcceptances?.()).catch(() => {});
       if (['cancelled', 'declined'].includes(body.status) && !['all', 'past'].includes(filter)) {
         const next = new URLSearchParams(params);
@@ -594,7 +550,7 @@ export default function Conversations() {
   }
 
   async function withdrawRequest() {
-    if (withdrawing) return;
+    if (withdrawing || !flow.canWithdraw) return;
     setWithdrawing(true);
     try {
       await mutateSession({ status: 'cancelled' }, lifecycleSession?.id);
@@ -702,7 +658,7 @@ export default function Conversations() {
   }
 
   async function saveSchedule() {
-    if (!scheduledAt || savingSchedule) return;
+    if (!flow.canSchedule || !scheduledAt || savingSchedule || pendingTransition.current) return;
     if (!Number.isFinite(Date.parse(scheduledAt)) || localDateTime(scheduledAt) !== scheduledAt || new Date(scheduledAt).getTime() < Date.now() + 60 * 60 * 1000) { setError(t('components.sessionRequest.step3Invalid')); return; }
     setSavingSchedule(true);
     try {
@@ -738,7 +694,7 @@ export default function Conversations() {
   const dayFormatter = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const lifecycleCard = showStatusCard ? (
     <SessionLifecycleCard key={`${lifecycleSession.id}:${lifecycleStage}`}
-                session={lifecycleSession} busy={transitioning}
+                session={lifecycleSession} stage={lifecycleStage} canSchedule={flow.canSchedule} onReview={reviewRequest} busy={transitioning || showThreadSkeleton}
                 calendarReturn={location.state?.calendarSession === lifecycleSession.id}
                 onCalendarCreated={event => {
                   if (event.join_url) setSessions(rows => rows.map(row => row.id === lifecycleSession.id ? { ...row, meeting_url: event.join_url } : row));
@@ -803,10 +759,11 @@ export default function Conversations() {
                 const event = message.kind === 'system' || message.kind === 'schedule' ? timelineEvent(message, t) : null;
                 const EventIcon = event?.icon;
                 const itemSession = message.kind === 'request-card' ? message.session : selectedConversationSessions.find(session => session.id === message.session_id) || selected;
-                const itemNeedsReflection = itemSession && needsMeetingReflection(itemSession);
+                const currentRequest = itemSession?.id === lifecycleSession?.id;
+                const itemNeedsReflection = !currentRequest && itemSession && needsMeetingReflection(itemSession);
                 return <React.Fragment key={`${threadKey}:${message.id}`}>
                   {showDay && <div className="conversation-day"><time dateTime={day}>{dayFormatter.format(new Date(message.created_at))}</time></div>}
-                  {message.kind === 'request-card' ? <article className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
+                  {message.kind === 'request-card' ? <article ref={currentRequest ? requestCardRef : null} tabIndex={-1} className={cn('conversation-request-card', itemSession.isMentee ? 'is-mine' : 'is-theirs')}>
                 <div className="conversation-request-top"><span><MessageSquareText aria-hidden="true" />{t('conversations.requestCard')}</span><time dateTime={itemSession.created_at}>{formatChatClock(itemSession.created_at)}</time></div>
                 <h2>{requestText(itemSession.title, t('conversations.requestTitle'))}</h2>
                 {itemSession.pre_session_question && itemSession.pre_session_question.trim() !== itemSession.title?.trim() && <p className="conversation-request-focus">{requestText(itemSession.pre_session_question)}</p>}
@@ -815,8 +772,8 @@ export default function Conversations() {
                   {itemSession.follow_up_intent && <span>{itemSession.follow_up_intent === 'ongoing' ? copy.ongoing : copy.oneOff}</span>}
                   {(itemSession.topics || []).map(topic => <span key={topic}>{topic}</span>)}
                 </div>
-                {itemSession.id === lifecycleSession?.id && lifecycleStage === 'request_received' && itemSession.scheduled_at && new Date(itemSession.scheduled_at).getTime() > Date.now() && <p className="conversation-request-focus">{t('conversations.journey.requestReceivedWithTime', { date: formatDayTime(itemSession.scheduled_at, lang) })}</p>}
-                {itemSession.id === lifecycleSession?.id && lifecycleStage === 'request_received' && <div className="conversation-request-actions conversation-request-decisions">
+                {currentRequest && lifecycleStage === 'request_received' && itemSession.scheduled_at && new Date(itemSession.scheduled_at).getTime() > Date.now() && <p className="conversation-request-focus">{t('conversations.journey.requestReceivedWithTime', { date: formatDayTime(itemSession.scheduled_at, lang) })}</p>}
+                {currentRequest && lifecycleStage === 'request_received' && <div className="conversation-request-actions conversation-request-decisions">
                   <Button type="button" size="sm" disabled={transitioning} onClick={() => respondToRequest(itemSession, 'scheduled')}>{t(itemSession.scheduled_at && new Date(itemSession.scheduled_at).getTime() > Date.now() ? 'conversations.journey.acceptTime' : 'conversations.accept')}</Button>
                   <Button type="button" variant="outline" size="sm" disabled={transitioning} onClick={() => respondToRequest(itemSession, 'declined')}>{t('conversations.decline')}</Button>
                 </div>}
@@ -824,7 +781,7 @@ export default function Conversations() {
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
                   <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
                 </div>}
-                {itemSession.viewer_completed && itemSession.id !== lifecycleSession?.id && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} /></div>}
+                {itemSession.viewer_completed && !currentRequest && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} /></div>}
                 {reflectedSessionHere === itemSession.id && <div className="conversation-request-actions flex-wrap">
                   <p role="status" className="text-sm text-muted-foreground">{t('conversations.reflectionSavedInChat')}</p>
                   <ButtonLink to="/profile?checkin=1" size="sm" variant="ghost">{t('conversations.updateProfileSkills')}</ButtonLink>
@@ -837,25 +794,15 @@ export default function Conversations() {
               </>}
             </div>
 
-            <form className="conversation-composer" onSubmit={sendMessage}>
-                <ActionMenu label={t('conversations.composerActions')} items={composerActions} side="top" icon={Plus} iconOnly
-                  triggerVariant="ghost" triggerSize="icon-lg" triggerClassName="conversation-composer-add" />
-                <textarea data-control-radius-exempt ref={composerRef} rows={1} value={draft} enterKeyHint="send" data-gramm="false" onChange={(event) => setDrafts(items => ({ ...items, [threadKey]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={t('conversations.messagePlaceholder')} maxLength={6000} aria-label={t('conversations.messagePlaceholder')} />
-                <Button type="submit" size="icon" className="send-spark" onPointerDown={event => { if (document.activeElement === composerRef.current) event.preventDefault(); }} disabled={!draft.trim() || sending} aria-label={t('conversations.send')}><ArrowUp aria-hidden="true" /></Button>
-            </form>
+            <ChatComposer key={threadKey} inputRef={composerRef} draft={draft} sending={sending}
+              onChange={value => setDrafts(items => ({ ...items, [threadKey]: value }))} onSend={sendMessage} />
           </>
         )}
-        {error && <p className="conversation-error" role="alert">{error}</p>}
+        {error && !overviewOpen && !editRequestOpen && !withdrawOpen && <div className="conversation-error" role="alert">
+          <span>{error}</span>
+          <button type="button" aria-label={t('common.close')} onClick={() => setError('')}><X size={16} /></button>
+        </div>}
       </div>
-      <Dialog open={emojiOpen && !!threadKey} onOpenChange={setEmojiOpen}>
-        <DialogContent className="sm:max-w-80" finalFocus={composerRef}>
-          <DialogHeader><DialogTitle>{t('conversations.addEmoji')}</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-3 justify-items-center gap-2">
-            {COMPOSER_EMOJIS.map(emoji => <Button key={emoji} type="button" variant="ghost" size="icon-lg"
-              className="text-xl" onClick={() => insertEmoji(emoji)}>{emoji}</Button>)}
-          </div>
-        </DialogContent>
-      </Dialog>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); const refreshed = await loadSessions(); navigate(sessionPath(refreshed.find(item => item.id === session.id) || session)); }} />}
       {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={() => finishMeetingReflection(reflectionTarget)} onClose={() => setReflectionTarget(null)} />}
       <Dialog open={editRequestOpen} onOpenChange={value => { if (!editRequestSaving) setEditRequestOpen(value); }}>
@@ -895,6 +842,22 @@ export default function Conversations() {
               <p className="text-sm">{stateLabel(lifecycleSession, rowState(lifecycleSession), t, lang)}</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </div>
+          <div className="meeting-options">
+            {canFollowUp && canRequestAgain && <Button onClick={() => fromOverview(() => setNewRequestOpen(true))}>{t('conversations.newRequest')}</Button>}
+            {canFollowUp && flow.requestBlock === 'unavailable' && <p>{t('conversations.action.unavailable')}</p>}
+            {canFollowUp && flow.requestBlock === 'reflect' && <p>{t('conversations.action.reflectFirst')}</p>}
+            {canEditRequest && <Button variant="outline" onClick={() => fromOverview(openEditRequest)}>{t('conversations.editRequest')}</Button>}
+            {lifecycleStage === 'time_proposed' && <Button variant="outline" onClick={() => fromOverview(() => setScheduleOpen(true))}>{t('conversations.journey.proposeTime')}</Button>}
+            {flow.canWithdraw && <Button variant="danger" onClick={() => fromOverview(() => setWithdrawOpen(true))}>{t('conversations.withdraw')}</Button>}
+            {flow.reflectionTarget && <Button variant="outline" onClick={() => fromOverview(() => setReflectionTarget(flow.reflectionTarget))}>
+              {t(flow.reflectionTarget.id !== lifecycleSession.id ? 'conversations.journey.earlierReflectionTitle'
+                : flow.reflectionTarget.viewer_completed ? 'conversations.editReflection' : 'components.meeting.reflectNow')}
+            </Button>}
+            {canCancelMeeting && <Button variant="danger" disabled={transitioning}
+              onClick={() => fromOverview(() => cancelUnheldMeeting(lifecycleSession.id, !missedMeeting))}>
+              {t(missedMeeting ? 'conversations.journey.didNotMeet' : 'conversations.journey.cancelMeeting')}
+            </Button>}
           </div>
           <div className="conversation-overview-actions">
             {inbox.grouped && <Button type="button" variant="outline" size="sm" disabled={archiving} onClick={toggleArchive}>{selected.conversation_archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}{t(selected.conversation_archived ? 'conversations.restore' : 'conversations.archive')}</Button>}

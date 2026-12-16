@@ -19,8 +19,7 @@ test('Chat can insert an emoji without sending or discarding the message @respon
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   await composer.fill('Hi  there');
   await composer.evaluate(element => element.setSelectionRange(3, 3));
-  await page.getByRole('button', { name: 'Meeting actions' }).click();
-  await page.getByRole('menuitem', { name: 'Add emoji' }).click();
+  await page.getByRole('button', { name: 'Add emoji' }).click();
   await page.getByRole('dialog', { name: 'Add emoji' }).getByRole('button', { name: '😊' }).click();
   await expect(composer).toHaveValue('Hi 😊 there');
   await expect(composer).toBeFocused();

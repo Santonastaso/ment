@@ -28,17 +28,18 @@ test('Messages opens the phone inbox, but explicit chat links still open a threa
   await expect(composer).toBeVisible();
 });
 
-test('Chat action button follows the shared controls and keeps the menu on-screen @responsive', async ({ page }) => {
+test('Chat composer only offers emoji and send and keeps emoji on-screen @responsive', async ({ page }) => {
   await page.goto('/conversations?session=1');
   const composer = page.locator('.conversation-composer');
-  const add = composer.getByRole('button', { name: 'Meeting actions' });
+  await expect(composer.getByRole('button')).toHaveCount(2);
+  const add = composer.getByRole('button', { name: 'Add emoji' });
   await expect(add).toHaveAttribute('data-variant', 'ghost');
   const size = await add.boundingBox();
   expect(size.width).toBeGreaterThanOrEqual(44);
   expect(size.height).toBeGreaterThanOrEqual(44);
   await add.click();
-  const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem', { name: /Request overview/ })).toBeVisible();
+  const menu = page.getByRole('dialog', { name: 'Add emoji' });
+  await expect(menu.getByRole('button')).toHaveCount(6);
   const box = await menu.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width + 1);

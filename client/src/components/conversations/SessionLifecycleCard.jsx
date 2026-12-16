@@ -4,11 +4,10 @@ import { Button, buttonVariants } from '../ui/button.jsx';
 import { Field } from '../ui/field.jsx';
 import IcsDownloadButton from '../IcsDownloadButton.jsx';
 import TimeSlotSelect from '../TimeSlotSelect.jsx';
-import { conversationStatusLabel, localDateTime, sessionJourney } from '../../lib/conversations.ts';
+import { conversationStatusLabel, localDateTime } from '../../lib/conversations.ts';
 import { formatDayTime, cn } from '../../lib/utils.js';
 
-export default function SessionLifecycleCard({ session, calendarReturn, onCalendarCreated, onReflect, onEdit, onSchedule, onRespondTime, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
-  const stage = sessionJourney(session);
+export default function SessionLifecycleCard({ session, stage, canSchedule, onReview, calendarReturn, onCalendarCreated, onReflect, onEdit, onSchedule, onRespondTime, busy, scheduleOpen, scheduledAt, setScheduledAt, saveSchedule, cancelSchedule, savingSchedule, t, lang }) {
   if (stage === 'reflect') {
     return (
       <button type="button" className="conversation-lifecycle-card is-reflect" data-testid="meeting-next-step"
@@ -18,7 +17,7 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
       </button>
     );
   }
-  const editing = scheduleOpen && ['agree_time', 'meeting_set', 'time_proposed', 'time_waiting'].includes(stage);
+  const editing = scheduleOpen && canSchedule;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const time = session.scheduled_at ? formatDayTime(session.scheduled_at, lang) : '';
   const duration = session.duration_minutes || 60;
@@ -41,11 +40,10 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
     request_sent: proposedTimeIsFuture
       ? t('conversations.journey.requestSentWithTime', { date: time })
       : t('conversations.journey.requestSentBody'),
-    agree_time: t('conversations.journey.agreeTimeBody'),
+    agree_time: proposalExpired ? t('conversations.journey.timeWaitingExpired') : t('conversations.journey.agreeTimeBody'),
     time_proposed: proposalExpired ? t('conversations.journey.timeExpired')
       : session.scheduled_at ? t('conversations.journey.timeProposedChange', { date: time }) : t('conversations.journey.timeProposedNew'),
-    time_waiting: proposalExpired ? t('conversations.journey.timeWaitingExpired')
-      : t('conversations.journey.timeWaitingBody', { date: formatDayTime(session.proposed_time_at, lang) }),
+    time_waiting: t('conversations.journey.timeWaitingBody', { date: formatDayTime(session.proposed_time_at, lang) }),
   };
 
   return (
@@ -54,12 +52,20 @@ export default function SessionLifecycleCard({ session, calendarReturn, onCalend
         <div className="conversation-lifecycle-copy">
           <strong>{titles[stage] || conversationStatusLabel(session, t)}</strong>
           {descriptions[stage] && <span>{descriptions[stage]}</span>}
+          {time && (stage === 'time_waiting' || (stage === 'time_proposed' && proposalExpired)) &&
+            <span>{t('conversations.confirmedTime', { date: time })}</span>}
         </div>
-        {!editing && (join || !['request_received', 'in_progress'].includes(stage)) && <div className="conversation-lifecycle-actions">
+        {!editing && (join || stage !== 'in_progress') && <div className="conversation-lifecycle-actions">
           {join && <a className={buttonVariants({ size: 'sm' })} href={join} target="_blank" rel="noreferrer">{t('components.ics.join')}</a>}
+          {stage === 'request_received' && <Button type="button" size="sm" disabled={busy} onClick={onReview}>{t('conversations.reviewRequest')}</Button>}
           {stage === 'request_sent' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t('conversations.editRequest')}</Button>}
           {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}
-          {stage === 'time_proposed' && <><Button type="button" size="sm" disabled={busy || proposalExpired || !session.proposal_revision} onClick={() => onRespondTime(true, session)}>{t('conversations.journey.acceptProposedTime')}</Button><Button type="button" variant="outline" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(false, session)}>{t('conversations.journey.declineProposedTime')}</Button></>}
+          {stage === 'time_proposed' && <>
+            {proposalExpired
+              ? <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.proposeTime')}</Button>
+              : <Button type="button" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(true, session)}>{t('conversations.journey.acceptProposedTime')}</Button>}
+            <Button type="button" variant="outline" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(false, session)}>{t('conversations.journey.declineProposedTime')}</Button>
+          </>}
           {stage === 'time_waiting' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.changeProposal')}</Button>}
           {stage === 'meeting_set' && <><IcsDownloadButton key={session.scheduled_at} session={session} defaultOpen={calendarReturn} onCreated={onCalendarCreated} /><Button type="button" variant="outline" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.reschedule')}</Button></>}
         </div>}
