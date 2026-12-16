@@ -3,6 +3,8 @@
 export interface Session {
   id: number;
   mentor_id: string;
+  mentor?: { mentorship_available?: boolean } | null;
+  mentee?: { mentorship_available?: boolean } | null;
   mentee_id: string;
   status: 'pending' | 'scheduled' | 'completed' | 'cancelled' | 'declined';
   isMentor: boolean;

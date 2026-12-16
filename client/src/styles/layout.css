@@ -1,0 +1,159 @@
+/* Constrained desktop windows and high browser zoom need the same protection
+   as small screens: no desktop column or fixed three-control assumption. */
+@media (max-width: 1000px) {
+  .profile-overview-layout:not(.is-editing) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .profile-overview-layout:not(.is-editing) > .profile-overview-header { padding-right: 0; border-right: 0; }
+  .profile-overview-layout:not(.is-editing) > .profile-overview-header .profile-identity-row { flex-direction: row; align-items: flex-start; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main { display: flex; width: auto; grid-template-columns: none; align-items: center; gap: 12px; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main > .min-w-0 { display: block; }
+  .profile-overview-layout:not(.is-editing) .profile-identity-main h2,
+  .profile-overview-layout:not(.is-editing) .profile-identity-main .profile-identity-meta { grid-column: auto; }
+}
+@media (max-width: 700px) {
+  .page-tabs { overflow-x: auto; scrollbar-width: none; }
+  .page-tabs::-webkit-scrollbar { display: none; }
+  .page-tab { flex: 0 0 auto; }
+  .conversation-list { overflow-x: hidden; }
+  .conversation-message { max-width: calc(100% - 8px); }
+}
+@media (max-width: 460px) {
+  .profile-identity-facts { grid-template-columns: minmax(0, 1fr); }
+  .profile-identity-fact-wide { grid-column: auto; }
+  .profile-identity-row { align-items: flex-start; }
+  .profile-identity-main { width: 100%; }
+}
+@media (min-width: 1001px) { .conversation-thread .inbox-load-error { display: none; } }
+@media (min-width: 1001px) and (max-width: 1200px) { .conversations-shell { grid-template-columns: 296px minmax(0, 1fr); } }
+@media (max-width: 1000px) {
+  .conversations-shell { grid-template-columns: 1fr; }
+  .conversations-shell.has-selection .conversation-list { display: none; }
+  .conversations-shell:not(.has-selection) .conversation-thread { display: none; }
+  .conversation-back { display: grid; width: 44px; height: 44px; place-items: center; }
+  .conversation-header > [data-slot="avatar"] { justify-self: center; }
+  .conversation-peer-link, .conversation-header-actions > [data-slot="button"] { min-width: 44px; min-height: 44px; }
+  .conversation-header { grid-template-columns: 44px 44px minmax(0, 1fr) auto; gap: 4px; margin: 12px 16px 0; padding: 8px 0; }
+  .conversation-header-actions { gap: 3px; }
+  .conversation-messages { padding-inline: 16px; }
+  .conversation-composer { width: calc(100% - 32px); }
+  .conversation-list > header { justify-content: space-between; padding: 0 16px; }
+  .conversation-list-heading { position: static; }
+  .conversation-list-content { animation: none; }
+}
+
+@layer components {
+  .card {
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    box-shadow: none;
+  }
+
+  .input {
+    display: flex;
+    min-height: 40px;
+    width: 100%;
+    border-radius: var(--control-radius);
+    border: 1px solid var(--control-border);
+    background-color: var(--field);
+    padding: 8px 16px;
+    font-size: var(--type-body);
+    line-height: 20px;
+    color: var(--foreground);
+    transition: background-color var(--motion-control) var(--motion-ease), border-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease);
+  }
+  .input::placeholder { color: var(--muted-foreground); }
+  .input:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+  }
+  .input:disabled { cursor: not-allowed; opacity: 0.5; }
+  select.input {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b463f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+  }
+  textarea.input {
+    display: block;
+    height: auto;
+    min-height: 6rem;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    line-height: 1.5;
+    border-radius: var(--panel-radius);
+  }
+
+  .label {
+    font-size: var(--type-label);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    color: var(--foreground);
+  }
+
+  .label-meta {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--type-caption); line-height: 16px;
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+  }
+
+}
+
+:is(button, [data-slot="button"], input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input):not([data-control-radius-exempt]) {
+  border-radius: var(--interactive-radius);
+}
+/* A multi-line box is never a pill: round corners on a tall textarea cut into
+   its first and last lines. The chat's borderless boxes take no radius at all. */
+textarea:not([data-control-radius-exempt]) { border-radius: min(var(--interactive-radius), 16px); }
+.discovery-composer textarea, .discovery-draft textarea { border-radius: 0; }
+
+/* Preserve compact icons while giving touch controls a comfortable hit area. */
+@media (pointer: coarse) {
+  [data-slot="button"], .filter-control, .sidebar-nav-link { min-height: 44px; min-width: 44px; }
+  .input { min-height: 44px; }
+  .discovery-history summary, .discovery-result-icon { width: 44px; height: 44px; }
+  .discovery-history-mark { width: 30px; height: 30px; }
+  .discovery-connection-bubble { min-width: 44px; min-height: 44px; padding: 7px; }
+  .discovery-connection-bubble strong { width: 30px; height: 30px; }
+  .discovery-suggestion { min-height: 44px; }
+}
+
+/* Below the sm breakpoint the page gutter is 20px; titles follow it. */
+@media (max-width: 639px) {
+  .discovery-page-title { padding-left: 68px; }
+}
+
+.text-primary { color: var(--primary-text); }
+.hover\:text-primary:hover { color: var(--primary-text); }
+
+/* ---- Visual pass: hierarchy and brand accents (colours only) ---- */
+
+/* Selected navigation and unread counts have different meanings. */
+.app-sidebar {
+  --sidebar-foreground: var(--muted-foreground);
+  color: var(--foreground);
+}
+.sidebar-count { background: var(--status-attention-bg); color: var(--status-attention-fg); }
+
+/* Send becomes the primary action once the draft is ready. */
+.send-spark:disabled { background: var(--control-surface); color: var(--muted-foreground); opacity: 1; }
+.send-spark:not(:disabled) { background: var(--primary); color: var(--primary-foreground); }
+.send-spark:not(:disabled):hover { background: var(--primary-hover); }
+
+.discovery-match-card .is-chosen { background: var(--primary); color: var(--primary-foreground); }
+
+.discovery-draft.is-sent { opacity: 1; border-color: var(--mint); background: var(--status-scheduled-bg); }
+
+/* Keep outgoing messages distinct from actionable buttons. */
+.discovery-user-bubble { background: var(--ink); color: var(--card); }
+.conversation-message.is-mine {
+  --foreground: var(--card); --muted-foreground: #d1cfd0;
+  background: var(--ink); color: var(--card);
+}

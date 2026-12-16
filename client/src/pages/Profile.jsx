@@ -1,4 +1,4 @@
-import { safeLinkedInHref, conciseHeadline, groupCareerByCompany, formatPeriod, attachSkillEvidence } from '../lib/profile.mjs';
+import { safeLinkedInHref, conciseHeadline, attachSkillEvidence } from '../lib/profile.mjs';
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -10,14 +10,14 @@ import { exportToCsv } from '../lib/exportCsv.mjs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 
-import CareerEntryFields, { departmentOptions } from '../components/CareerEntryFields.jsx';
+import { departmentOptions } from '../components/CareerEntryFields.jsx';
 import CvImport from '../components/CvImport.jsx';
 import { formatDay } from '../lib/utils.js';
 import ProfileReflection from '../components/ProfileReflection.jsx';
 import MeetingReflectionHistory from '../components/MeetingReflectionHistory.jsx';
 import { PageShell } from '../components/PageShell.jsx';
 import { useConfirm } from '../components/ui/confirm.jsx';
-import { monthYearValue, parseMonthYear } from '../lib/monthYear.mjs';
+import CareerHistory from '../components/profile/CareerHistory.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import PageTabs from '../components/PageTabs.jsx';
 import { Surface, SurfaceBody, SurfaceHeader } from '../components/Surface.jsx';
@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { ArrowLeft, Settings, Download, Info, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Settings, Download, Info, Trash2 } from 'lucide-react';
 import api from '../api/index.js';
 import { supabase } from '../lib/supabase.js';
 import { useT } from '../i18n/index.jsx';
@@ -99,14 +99,6 @@ export default function Profile() {
   // Edit form state
   const [form, setForm] = useState({});
   const [wantsToLearn, setWantsToLearn] = useState([]);
-  // Career form uses `start_date` / `end_date` as "YYYY-MM" strings (matching
-  // the native <input type="month"> value); we split into year + month on save.
-  const [newCareer, setNewCareer] = useState({ role: '', department: '', company: '', description: '', start_date: '', end_date: '' });
-  const [showAddCareer, setShowAddCareer] = useState(false);
-  const [editingCareerId, setEditingCareerId] = useState(null);
-  const [editCareerDraft, setEditCareerDraft] = useState(null);
-  const [careerBusy, setCareerBusy] = useState(false);
-
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
   const [capacity, setCapacity] = useState(null);
   const [capacityDraft, setCapacityDraft] = useState({ weekly_limit: '', monthly_limit: '' });
@@ -115,9 +107,6 @@ export default function Profile() {
   useEffect(() => {
     setReflectionDraft({ support_needed: '', managed_well: '' });
     setEditing(false);
-    setShowAddCareer(false);
-    setEditingCareerId(null);
-    setEditCareerDraft(null);
     setShowModal(false);
   }, [targetId]);
 
@@ -381,48 +370,6 @@ export default function Profile() {
     }
   }
 
-  async function handleAddCareer() {
-    if (!newCareer.role.trim() || !newCareer.department.trim() || careerBusy) return;
-    const start = parseMonthYear(newCareer.start_date);
-    const end = parseMonthYear(newCareer.end_date);
-    const payload = {
-      role: newCareer.role,
-      department: newCareer.department,
-      company: newCareer.company,
-      description: newCareer.description,
-      start_year: start.year,
-      start_month: start.month,
-      end_year: end.year,
-      end_month: end.month,
-    };
-    setCareerBusy(true);
-    try {
-      await api.post('/users/me/career', payload);
-      await refreshProfile();
-      setNewCareer({ role: '', department: '', company: '', description: '', start_date: '', end_date: '' });
-      setShowAddCareer(false);
-      showToast(t('profile.toast.careerAdded'));
-    } catch {
-      showToast(t('profile.toast.careerSaveError'));
-    } finally {
-      setCareerBusy(false);
-    }
-  }
-
-  async function handleDeleteCareer(id) {
-    if (careerBusy || !(await confirm(t('profile.career.confirmRemove')))) return;
-    setCareerBusy(true);
-    try {
-      await api.delete(`/users/me/career/${id}`);
-      setProfile(previous => ({ ...previous, career: previous.career.filter(entry => entry.id !== id) }));
-      showToast(t('profile.toast.entryRemoved'));
-    } catch {
-      showToast(t('profile.toast.careerSaveError'));
-    } finally {
-      setCareerBusy(false);
-    }
-  }
-
   async function cvApplied(saved) {
     updateUser(saved);
     await refreshProfile();
@@ -430,50 +377,6 @@ export default function Profile() {
     showToast(t('profile.toast.profileUpdated'));
   }
 
-  function startEditCareer(entry) {
-    setEditingCareerId(entry.id);
-    setEditCareerDraft({
-      role: entry.role || '',
-      department: entry.department || '',
-      company: entry.company || '',
-      description: entry.description || '',
-      start_date: monthYearValue(entry.start_year, entry.start_month),
-      end_date: monthYearValue(entry.end_year, entry.end_month),
-    });
-  }
-
-  function cancelEditCareer() {
-    setEditingCareerId(null);
-    setEditCareerDraft(null);
-  }
-
-  async function handleSaveEditedCareer() {
-    if (!editingCareerId || !editCareerDraft || careerBusy) return;
-    if (!editCareerDraft.role.trim() || !editCareerDraft.department.trim()) return;
-    const start = parseMonthYear(editCareerDraft.start_date);
-    const end = parseMonthYear(editCareerDraft.end_date);
-    const payload = {
-      role: editCareerDraft.role,
-      department: editCareerDraft.department,
-      company: editCareerDraft.company,
-      description: editCareerDraft.description,
-      start_year: start.year,
-      start_month: start.month,
-      end_year: end.year,
-      end_month: end.month,
-    };
-    setCareerBusy(true);
-    try {
-      await api.put(`/users/me/career/${editingCareerId}`, payload);
-      await refreshProfile();
-      cancelEditCareer();
-      showToast(t('profile.toast.entryUpdated'));
-    } catch {
-      showToast(t('profile.toast.careerSaveError'));
-    } finally {
-      setCareerBusy(false);
-    }
-  }
 
   const linkedinHref = safeLinkedInHref(profile?.linkedin_url);
   const linkedinDisplay = linkedinHref ? linkedinHref.replace(/^https:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : '';
@@ -546,7 +449,7 @@ export default function Profile() {
         onChange={setTab}
       />
 
-      <div key={tab} id={`profile-panel-${tab}`} role="tabpanel" aria-labelledby={`profile-tab-${tab}`} tabIndex={0} className="profile-tab-content page-frame page-frame-body">
+      <div key={targetId} id={`profile-panel-${tab}`} role="tabpanel" aria-labelledby={`profile-tab-${tab}`} tabIndex={0} className="profile-tab-content page-frame page-frame-body">
       {tab === 'overview' && (
       <div className={`profile-overview-layout${editing ? ' is-editing' : ''}`}>
       <Surface className="profile-section profile-overview-header">
@@ -897,93 +800,9 @@ export default function Profile() {
         </div>
       )}
 
-      {tab === 'experience' && (
-      <Surface className="profile-section">
-        <SurfaceHeader
-          title={t('profile.career.title')}
-          action={
-            isOwnProfile ? (
-              <div className="flex items-center gap-2">
-              <CvImport profile={profile} onApplied={cvApplied} />
-              <Button
-                type="button"
-                variant={showAddCareer ? 'outline' : 'default'}
-                size="icon"
-                aria-label={showAddCareer ? t('profile.btn.cancel') : t('profile.career.addEntry')}
-                title={showAddCareer ? t('profile.btn.cancel') : t('profile.career.addEntry')}
-                aria-expanded={showAddCareer}
-                onClick={() => setShowAddCareer(!showAddCareer)}
-              >
-                {showAddCareer ? <X className="size-5" /> : <Plus className="size-5" />}
-              </Button>
-              </div>
-            ) : null
-          }
-        />
-        <SurfaceBody className="pt-5">
-
-        {isOwnProfile && showAddCareer && (
-          <div className="career-entry-form mb-5">
-            <CareerEntryFields value={newCareer} onChange={setNewCareer} />
-              <Button size="sm" disabled={careerBusy} onClick={handleAddCareer}>{t('profile.career.add')}</Button>
-          </div>
-        )}
-
-        {profile.career?.length > 0 ? (
-          <div className="space-y-5">
-            {groupCareerByCompany(profile.career).map((group, gIdx) => (
-              <div key={`group-${gIdx}-${group.company || 'no-co'}`} className="space-y-2">
-                {group.company && group.entries.length > 1 && (
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.company}
-                  </p>
-                )}
-                <div className={group.entries.length > 1 ? 'space-y-3 pl-4' : 'space-y-3'}>
-            {group.entries.map(entry => (
-              editingCareerId === entry.id && editCareerDraft ? (
-                <div key={entry.id} className="career-entry-form">
-                  <CareerEntryFields value={editCareerDraft} onChange={setEditCareerDraft} />
-                  <div className="flex gap-2">
-                    <Button size="sm" disabled={careerBusy} onClick={handleSaveEditedCareer}>{t('profile.btn.save')}</Button>
-                    <Button size="sm" variant="ghost" onClick={cancelEditCareer}>{t('profile.btn.cancel')}</Button>
-                  </div>
-                </div>
-              ) : (
-                <div key={entry.id} className="profile-career-entry flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm text-foreground">{entry.role}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {entry.department}
-                      {/* Hide the company name on individual rows when it's
-                          already shown as the group header above. */}
-                      {entry.company && group.entries.length === 1 && ` · ${entry.company}`}
-                      {(entry.start_year || entry.end_year) && ` · ${formatPeriod(entry.start_year, entry.start_month, entry.end_year, entry.end_month, t('profile.career.present'), t('profile.career.monthsShort').split(','))}`}
-                    </p>
-                    {entry.description && (
-                      <p className="text-xs text-secondary-foreground mt-1">{entry.description}</p>
-                    )}
-                  </div>
-                  {isOwnProfile && (
-                    <div className="profile-career-actions flex shrink-0 items-center gap-2">
-                      <Button variant="ghost" size="sm" disabled={careerBusy} onClick={() => startEditCareer(entry)}>{t('profile.career.edit')}</Button>
-                      <Button variant="danger" size="sm" disabled={careerBusy} onClick={() => handleDeleteCareer(entry.id)}>
-                        {t('profile.career.remove')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )
-            ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{isOwnProfile ? t('profile.career.emptyOwn') : t('profile.career.emptyOther')}</p>
-        )}
-        </SurfaceBody>
-      </Surface>
-      )}
+      <CareerHistory active={tab === 'experience'} profile={profile} isOwnProfile={isOwnProfile}
+        onImported={cvApplied} onRefresh={refreshProfile} showToast={showToast}
+        onRemoved={id => setProfile(previous => ({ ...previous, career: previous.career.filter(entry => entry.id !== id) }))} />
 
       {isOwnProfile && tab === 'reflections' && (
         <>

@@ -9,6 +9,12 @@ test('career removal asks for confirmation and removes only the selected entry @
   });
   await page.goto('/profile');
   await page.getByRole('tab', { name: 'Experience' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await page.locator('input[value="Data analyst"]').fill('Analytics lead');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await page.getByRole('tab', { name: 'Experience' }).click();
+  await expect(page.locator('input[value="Analytics lead"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   const remove = page.getByRole('button', { name: 'Remove', exact: true }).first();
   await remove.click();
   const dialog = page.getByRole('dialog');

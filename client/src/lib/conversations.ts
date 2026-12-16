@@ -14,13 +14,25 @@ export function conversationStatusLabel(session: Session, t: (key: string, fallb
   return isExpired(session) ? t('conversations.status.expired') : t(`conversations.status.${session.status}`, session.status);
 }
 
-export function conversationState(session: Session, now = Date.now()) {
-  const stage = sessionJourney(session, now);
-  if (['request_received', 'agree_time', 'time_proposed', 'reflect'].includes(stage)) return 'needs';
-  if (['request_sent', 'time_waiting', 'waiting_for_other_reflection'].includes(stage)) return 'waiting';
-  if (stage === 'meeting_set' || stage === 'in_progress') return 'scheduled';
-  return ['complete', 'closed'].includes(stage) ? 'past' : 'closed';
-}
+// Every new lifecycle stage must declare its inbox and action behavior.
+type Stage = ReturnType<typeof sessionJourney>;
+type Rule = { bucket: InboxState; active?: boolean; schedule?: boolean };
+const rules: Record<Stage, Rule> = {
+  request_received: { bucket: 'needs', active: true },
+  request_sent: { bucket: 'waiting', active: true },
+  agree_time: { bucket: 'needs', active: true, schedule: true },
+  time_proposed: { bucket: 'needs', active: true, schedule: true },
+  time_waiting: { bucket: 'waiting', active: true, schedule: true },
+  meeting_set: { bucket: 'scheduled', active: true, schedule: true },
+  in_progress: { bucket: 'scheduled', active: true },
+  reflect: { bucket: 'needs' },
+  waiting_for_other_reflection: { bucket: 'waiting' },
+  complete: { bucket: 'past' },
+  closed: { bucket: 'past' },
+  expired: { bucket: 'closed' },
+  declined: { bucket: 'closed' },
+  cancelled: { bucket: 'closed' },
+};
 
 export const CONVERSATION_FILTERS: { key: string; label: string; match: (state: InboxState, session: Session) => boolean; groups?: boolean }[] = [
   { key: 'all', label: 'conversations.filter.all', match: (_state, session) => !session?.conversation_archived, groups: true },
@@ -32,7 +44,7 @@ export const CONVERSATION_FILTERS: { key: string; label: string; match: (state: 
   { key: 'archived', label: 'conversations.filter.archived', match: (_state, session) => !!session?.conversation_archived },
 ];
 
-export function conversationPeerId(session: Session, viewerId: string) {
+function conversationPeerId(session: Session, viewerId: string) {
   if (!session || !viewerId) return null;
   return session.mentor_id === viewerId ? session.mentee_id : session.mentor_id;
 }
@@ -47,46 +59,28 @@ function newestSessionsFirst(sessions: Session[]) {
     .map(item => item.session);
 }
 
-export function peerConversationSessions(sessions: Session[], session: Session, viewerId: string) {
-  if (!supportsPeerConversationHistory(sessions)) return session ? [session] : [];
-  const peerId = conversationPeerId(session, viewerId);
-  if (!peerId) return [];
-  return newestSessionsFirst(sessions.filter(item => conversationPeerId(item, viewerId) === peerId));
-}
-
-// The inbox shows one row per person. Its state must represent the whole
-// relationship, otherwise a newer request can hide an older meeting that still
-// needs the member's reflection.
-export function peerConversationState(sessions: Session[], session: Session, viewerId: string, now = Date.now()) {
-  return historyState(peerSessionFlow(sessions, session, viewerId, true, now), now);
-}
-
-function historyState(flow: ReturnType<typeof historyFlow>, now: number): InboxState {
-  return flow.reflection ? 'needs' : flow.current ? conversationState(flow.current, now) : 'closed';
-}
-
 // Group once per snapshot. The lookup also resolves links to older meetings.
 export function indexConversations(sessions: Session[], viewerId: string, now = Date.now()) {
   const grouped = supportsPeerConversationHistory(sessions);
   const histories = new Map<string | number, Session[]>();
-  const bySession = new Map<number, Session[]>();
   for (const session of grouped ? newestSessionsFirst(sessions) : sessions) {
     const key = grouped ? conversationPeerId(session, viewerId) : session.id;
     if (key == null) continue;
     const history = histories.get(key) || [];
     history.push(session);
     histories.set(key, history);
-    bySession.set(session.id, history);
   }
   const threads = Array.from(histories.values(), history => {
-    const flow = historyFlow(history, history[0], true, now);
-    return { session: history[0], history, flow, state: historyState(flow, now) };
+    const session = history[0];
+    const peer = session.mentor_id === viewerId ? session.mentee : session.mentor;
+    const flow = historyFlow(history, peer?.mentorship_available !== false, now);
+    return { session, history, flow, state: flow.state };
   });
+  const bySession = new Map<number, typeof threads[number]>();
+  for (const thread of threads) {
+    for (const session of thread.history) bySession.set(session.id, thread);
+  }
   return { threads, bySession, grouped };
-}
-
-export function conversationThreads(sessions: Session[], viewerId: string) {
-  return indexConversations(sessions, viewerId).threads.map(thread => thread.session);
 }
 
 export function conversationUnreadCount(sessions: Session[], counts: Record<number, number> = {}) {
@@ -103,10 +97,6 @@ function activityTime(item: InboxItem) {
     : item.data.updated_at || item.data.last_activity_at || item.data.created_at;
   const parsed = Date.parse(value || '');
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-export function conversationListItems(sessions: Session[], groups: Group[], filter = 'all', viewerId = '') {
-  return visibleThreads(indexConversations(sessions, viewerId).threads, groups, filter);
 }
 
 export function visibleThreads(threads: Thread[], groups: Group[], filter: string) {
@@ -147,11 +137,6 @@ export function meetingEnd(session: Session) {
   return Date.parse(session.scheduled_at || '') + (session.duration_minutes || 60) * 60000;
 }
 
-export function canCompleteMeeting(session: Session, now = Date.now()) {
-  return ['scheduled', 'completed'].includes(session?.status) && !session.viewer_completed
-    && (session.status === 'completed' || meetingEnd(session) <= now);
-}
-
 // The same participant-facing state drives the inbox, header and action card.
 // Database status alone cannot distinguish an accepted request without a time,
 // a meeting that has passed, or one person's completed reflection.
@@ -178,42 +163,22 @@ export function sessionJourney(session: Session | null, now = Date.now()) {
   return 'meeting_set';
 }
 
-export function sessionJourneyStep(stage: ReturnType<typeof sessionJourney>) {
-  if (['request_received', 'request_sent'].includes(stage)) return 1;
-  if (['agree_time', 'time_proposed', 'time_waiting'].includes(stage)) return 2;
-  if (stage === 'meeting_set' || stage === 'in_progress') return 3;
-  if (['reflect', 'waiting_for_other_reflection', 'complete'].includes(stage)) return 4;
-  return null;
-}
-
-// A stale `needs_my_completion` flag must never turn a cancelled, declined or
-// expired request into a reflection task. Reflections belong only to meetings
-// that happened (or whose completion has been explicitly recorded).
 export function needsMeetingReflection(session: Session, now = Date.now()) {
-  return canCompleteMeeting(session, now);
+  return sessionJourney(session, now) === 'reflect';
 }
 
-// Keep the inbox badge and the thread action bound to exactly the same
-// session. This prevents a stale historical row from advertising a reflection
-// that the opened thread cannot actually perform.
-export function threadReflectionSession(sessions: Session[], session: Session, viewerId: string, now = Date.now()) {
-  return peerConversationSessions(sessions, session, viewerId).find(item => needsMeetingReflection(item, now)) || null;
-}
-
-// One participant-facing state and one set of allowed transitions for a chat.
-// A chat can contain older sessions, but an unfinished reflection or active
-// request takes precedence over its latest historical session.
-export function peerSessionFlow(sessions: Session[], session: Session, viewerId: string, mentorAvailable = true, now = Date.now()) {
-  return historyFlow(peerConversationSessions(sessions, session, viewerId), session, mentorAvailable, now);
-}
-
-export function historyFlow(history: Session[], session: Session | null, mentorAvailable = true, now = Date.now()) {
-  // The newest live request/meeting owns the dock. An older reflection
-  // remains reachable on its own request and still gates a new request.
-  const active = history.find(item => (item.status === 'pending' && !isExpired(item, now))
-    || (item.status === 'scheduled' && !item.viewer_completed && !needsMeetingReflection(item, now)));
-  const reflection = history.find(item => needsMeetingReflection(item, now));
-  const current = active || reflection || history[0] || session || null;
+// A newer live request owns the action bar. Older private reflections
+// stay actionable in history and count toward the Needs you filter.
+function historyFlow(history: Session[], mentorAvailable: boolean, now: number) {
+  let active: Session | null = null;
+  let reflection: Session | null = null;
+  for (const item of history) {
+    const stage = sessionJourney(item, now);
+    if (!active && rules[stage].active) active = item;
+    if (!reflection && stage === 'reflect') reflection = item;
+    if (active && reflection) break;
+  }
+  const current = active || reflection || history[0] || null;
   const stage = sessionJourney(current, now);
   const requestBlock = reflection ? 'reflect' : active
     ? active.status === 'pending' ? 'pending' : 'meeting'
@@ -224,15 +189,18 @@ export function historyFlow(history: Session[], session: Session | null, mentorA
   const reflectionTarget = reflection || (current?.viewer_completed ? current : null);
   return {
     current, stage, requestBlock, reflection,
-    showNextStep: ['request_received', 'request_sent', 'agree_time', 'time_proposed', 'time_waiting', 'meeting_set', 'in_progress', 'reflect'].includes(stage),
+    state: reflection ? 'needs' as const : rules[stage].bucket,
+    showNextStep: !!active || stage === 'reflect',
     canRequestAgain: !requestBlock,
     canEditRequest,
     canWithdraw: canEditRequest,
     canCancelMeeting,
-    canSchedule: ['agree_time', 'meeting_set', 'time_proposed', 'time_waiting'].includes(stage),
+    canSchedule: !!rules[stage].schedule,
     reflectionTarget,
   };
 }
+
+export const emptyFlow = historyFlow([], false, 0);
 
 export function meetingFeedback(session: Session, reflection: string, rating: number | null) {
   return {
@@ -244,11 +212,16 @@ export function meetingFeedback(session: Session, reflection: string, rating: nu
 
 // Prefer a live or imminent meeting, then a decision, then the next booking.
 // Preserve the inbox's newest-first ordering for equally urgent requests.
-export function nextConversation(sessions: Session[], now = Date.now()) {
+export function nextConversation(threads: Thread[], now = Date.now()) {
   let next = null;
-  for (const session of sessions) {
-    if (session.conversation_archived) continue;
-    const stage = sessionJourney(session, now);
+  for (const thread of threads) {
+    if (thread.session.conversation_archived) continue;
+    let { current: session, stage } = thread.flow;
+    if (thread.flow.reflection && (stage === 'request_sent' || stage === 'time_waiting')) {
+      session = thread.flow.reflection;
+      stage = 'reflect';
+    }
+    if (!session) continue;
     const start = Date.parse(session.scheduled_at || '');
     const priorities: Partial<Record<typeof stage, number>> = {
       in_progress: 0,

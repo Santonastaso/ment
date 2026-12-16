@@ -1,9 +1,9 @@
 import { CircleCheck, CircleX, Info } from 'lucide-react';
-import { sessionJourney, conversationStatusLabel, requestText } from '../../lib/conversations.ts';
+import { conversationStatusLabel, requestText } from '../../lib/conversations.ts';
 import { formatDayTime } from '../../lib/utils.js';
 
 export function initials(name = '') {
-  return name.split(' ').map((part) => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+  return (name || '').split(' ').map((part) => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
 }
 
 export function otherPerson(session, viewerId) {
@@ -11,8 +11,7 @@ export function otherPerson(session, viewerId) {
 }
 
 // Short enough to sit inline beside the name.
-export function stateLabel(session, state, t, lang) {
-  const stage = sessionJourney(session);
+export function stateLabel({ current: session, stage }, t, lang) {
   if (stage === 'request_received') return t('conversations.journey.requestReceivedShort');
   if (stage === 'request_sent') return t('conversations.journey.requestSentShort');
   if (stage === 'agree_time') return t('conversations.journey.agreeTimeShort');
@@ -22,11 +21,7 @@ export function stateLabel(session, state, t, lang) {
   if (stage === 'reflect') return t('conversations.state.markComplete');
   if (stage === 'waiting_for_other_reflection') return t('conversations.journey.waitingReflectionShort');
   if (stage === 'complete') return t('conversations.journey.completeShort');
-  if (state === 'needs') {
-    return t('conversations.filter.needsYou');
-  }
-  if (state === 'waiting') return t('conversations.state.awaitingReply');
-  if (state === 'scheduled') return formatDayTime(session.scheduled_at, lang);
+  if (stage === 'meeting_set') return formatDayTime(session.scheduled_at, lang);
   return conversationStatusLabel(session, t);
 }
 
