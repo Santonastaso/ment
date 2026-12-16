@@ -1,3 +1,7 @@
+import {
+  type Candidate, type RankedMatch, candidateForModel, cleanText, grounding, humanize, normalizeRanked, publicCandidate,
+} from './ranking.ts';
+import { networkCoverage, ownedDiscoveryThread, persistTurns } from './threads.ts';
 import { corsHeaders, jsonError, jsonOk, requireUser } from '../_shared/index.ts';
 import { recordAiRun } from '../_shared/ai-telemetry.ts';
 import { aiErrorResponse, mistralJson } from '../_shared/mistral.ts';
@@ -24,26 +28,6 @@ const LOCATION_BUSY: Record<string, (place: string) => string> = {
   French: (place) => `Personne ${atPlace('French', place)} n'est disponible en ce moment.`,
 };
 
-type Candidate = {
-  id: string;
-  name: string;
-  role?: 'student' | 'alumnus';
-  job_title?: string | null;
-  department?: string | null;
-  program?: string | null;
-  cohort_year?: number | null;
-  location?: string | null;
-  seniority?: string | null;
-  tenure_years?: number | null;
-  bio?: string | null;
-  linkedin_headline?: string | null;
-  skills: string[];
-  experience: string[];
-  experience_facts: string[];
-};
-
-const cleanText = (value: unknown, max = 2000) => String(value || '').trim().slice(0, max);
-
 function conversationFromTurns(turns: Array<Record<string, unknown>>, query: string) {
   let previousUserMessage = '';
   const conversation = turns.flatMap((turn) => {
@@ -63,13 +47,6 @@ function conversationFromTurns(turns: Array<Record<string, unknown>>, query: str
   });
   return [...conversation.slice(-16), { role: 'user', content: query }];
 }
-
-type RankedMatch = {
-  profile_id?: string;
-  reasons?: string[];
-  matched_expertise?: string[];
-  confidence?: number;
-};
 
 type MatchResult = {
   outcome?: 'matches' | 'nearest' | 'clarification' | 'no_match';
@@ -164,25 +141,6 @@ function formatRequestDraft(language: string, sender: string, recipient: string,
   if (language === 'Italian') return `Ciao ${recipient},\n\n${body}\n\nA presto,\n${sender}`;
   if (language === 'French') return `Bonjour ${recipient},\n\n${body}\n\nMerci,\n${sender}`;
   return `Hi ${recipient},\n\n${body}\n\nThanks,\n${sender}`;
-}
-
-// A reason can only be as specific as the facts behind it. The ranking model is
-// sent the candidate's whole teachable vocabulary; the card still shows only the
-// few items the model actually matched on.
-const EXPERTISE_POOL = 6;
-const EXPERTISE_ON_CARD = 3;
-
-// The ranking model needs facts, not presentation. "background" only restates
-// program and department, "reasons" is always empty on the way in, and the
-// prompt forbids leaning on cohort year -- so all three inflated every request
-// for nothing.
-// What the model sees of a person: their facts under a stand-in id, never their
-// name or profile id. The alias is mapped back in code, so a name never needs
-// to leave the network for the model to rank or describe someone.
-function candidateForModel(candidate: Candidate, redactIdentity: boolean, alias: string) {
-  const { background: _background, reasons: _reasons, cohort_year: _cohortYear, name: _name, id: _id, ...lean } =
-    publicCandidate(candidate, undefined, redactIdentity);
-  return { id: alias, ...lean };
 }
 
 // Names in text bound for the model are swapped for PERSON_n and swapped back
@@ -380,11 +338,6 @@ function broadQuestion(language: string, department: string) {
 
 function askTemplate(language: string, coverage: unknown) {
   return (ASK_SENTENCE[language] || ASK_SENTENCE.English)(departmentExamples(language, coverage));
-}
-
-// The prompt bans these words and the small model uses them anyway.
-function humanize(text: string) {
-  return text.replace(/\b(explicitly|verified|currently)\s+/gi, '').replace(/\s{2,}/g, ' ').trim();
 }
 
 // What a message is doing, decided by phrase rather than by the model: asked to
@@ -668,140 +621,6 @@ function messageIntent(text: string, hasResults: boolean, namesSomething: boolea
     return intent;
   }
   return '';
-}
-
-function normalizeRanked(item: RankedMatch | null | undefined): RankedMatch {
-  const toArray = (value: unknown): string[] => {
-    if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === 'string');
-    return typeof value === 'string' && value.trim() ? [value] : [];
-  };
-  return {
-    ...(item || {}),
-    reasons: toArray(item?.reasons),
-    matched_expertise: toArray(item?.matched_expertise),
-  };
-}
-
-// The guard asks whether the model cited a fact the candidate actually supplied.
-// Past role titles and employers are such facts, so they belong in that set --
-// without them a correct citation of a previous role is discarded as ungrounded.
-function grounding(candidate: Candidate): Candidate {
-  return { ...candidate, skills: [...(candidate.skills || []), ...(candidate.experience_facts || [])] };
-}
-
-// The employer of the most recent role, when it is still ongoing. Career
-// lines arrive newest first as "Role at Company (2019)" -- a single year means
-// no end year, i.e. current -- or "(2015-2019)" for a finished role.
-function currentCompany(candidate: Candidate) {
-  const latest = cleanText((candidate.experience || [])[0], 400);
-  return latest.match(/^.* at (.+?) \(\d{4}\)(?:\s|$)/)?.[1]?.trim().slice(0, 80) || '';
-}
-
-function publicCandidate(candidate: Candidate, ranked?: RankedMatch, redactIdentity = false) {
-  const pool = [...new Set([...(candidate.skills || []), redactIdentity ? null : candidate.job_title, candidate.department].filter(Boolean))].slice(0, EXPERTISE_POOL);
-  // Past roles and employers are citable evidence but are not "expertise", so
-  // they widen what matched_expertise may copy without widening what is shown.
-  const allowedExpertise = new Map([...pool, ...(redactIdentity ? [] : candidate.experience_facts || [])]
-    .map((item) => [String(item).toLowerCase(), String(item)]));
-  const matchedExpertise = Array.isArray(ranked?.matched_expertise)
-    ? ranked.matched_expertise.map((item) => allowedExpertise.get(cleanText(item, 100).toLowerCase())).filter(Boolean).slice(0, EXPERTISE_ON_CARD)
-    : [];
-  return {
-    id: candidate.id,
-    role: candidate.role,
-    name: redactIdentity ? 'Network member' : candidate.name,
-    job_title: redactIdentity ? null : candidate.job_title,
-    // Employer plus role identifies a person, so redacted candidates have none.
-    current_company: redactIdentity ? null : (currentCompany(candidate) || null),
-    department: candidate.department,
-    program: candidate.program,
-    cohort_year: candidate.cohort_year,
-    linkedin_headline: redactIdentity ? null : candidate.linkedin_headline,
-    // Filters, not expertise: the clarify step stops asking about location and
-    // seniority, so the matcher has to be able to honour them when the user
-    // does supply them. Kept for redacted candidates, at the same granularity
-    // as department, which redaction already keeps.
-    // Employer plus role identifies a person, so redacted candidates keep none.
-    experience: redactIdentity ? [] : (candidate.experience || []),
-    location: candidate.location,
-    seniority: candidate.seniority,
-    tenure_years: candidate.tenure_years,
-    expertise: ranked ? (matchedExpertise.length ? matchedExpertise : pool.slice(0, EXPERTISE_ON_CARD)) : pool,
-    background: [candidate.program, candidate.department].filter(Boolean).join(' · ')
-      || (redactIdentity ? 'Professional experience' : candidate.job_title || 'Professional experience'),
-    reasons: Array.isArray(ranked?.reasons)
-      ? ranked.reasons.map((reason) => humanize(cleanText(reason, 180))).filter(Boolean).slice(0, 2)
-      : [],
-  };
-}
-
-
-// What this network actually covers, as plain vocabulary: no names, no ids, so
-// the clarify call stays identity-free and small enough to send every turn.
-// Without it the clarify step cannot tell that nobody works in the field being
-// asked about, and spends questions narrowing a search that cannot succeed.
-async function networkCoverage(ctx: Awaited<ReturnType<typeof requireUser>>, organizationId: string, query: string) {
-  const { data, error } = await ctx.sb.rpc('discovery_network_coverage_for_query', {
-    p_organization_id: organizationId, p_viewer_id: ctx.user.id, p_query: query,
-  });
-  if (error || !data) throw new Error('candidate_load_failed');
-  return data;
-}
-
-async function ownedDiscoveryThread(ctx: Awaited<ReturnType<typeof requireUser>>, id: string) {
-  const { data, error } = await ctx.sb.from('discovery_threads').select('id,turns')
-    .eq('id', id).eq('user_id', ctx.user.id).maybeSingle();
-  if (error) throw new Error('conversation_save_failed');
-  return data;
-}
-
-async function persistTurns(
-  ctx: Awaited<ReturnType<typeof requireUser>>,
-  threadId: unknown,
-  query: string,
-  assistant: Record<string, unknown>,
-  selectedPersonId?: string,
-  clientTurnId = '',
-) {
-  const now = new Date().toISOString();
-  const existing = typeof threadId === 'string' && threadId ? await ownedDiscoveryThread(ctx, threadId) : null;
-  if (existing && savedDiscoveryReply(existing, clientTurnId, query)) return existing.id;
-  if (clientTurnId && Array.isArray(existing?.turns) &&
-    existing.turns.some(turn => turn?.role === 'user' && turn.client_turn_id === clientTurnId)) {
-    throw new Error('conversation_save_failed');
-  }
-  const nextTurns = assistant.kind === 'draft'
-    ? [{ role: 'assistant', ...assistant, at: now }]
-    : [{ role: 'user', content: query, at: now, ...(clientTurnId && { client_turn_id: clientTurnId }) },
-      { role: 'assistant', ...assistant, at: now }];
-  const turns = [
-    ...(Array.isArray(existing?.turns) ? existing.turns : []),
-    ...nextTurns,
-  ];
-  if (existing?.id) {
-    const { data, error } = await ctx.sb.from('discovery_threads').update({
-      turns,
-      selected_person_id: selectedPersonId || null,
-      updated_at: now,
-    }).eq('id', existing.id).eq('user_id', ctx.user.id).select('id').single();
-    if (error || !data?.id) throw new Error('conversation_save_failed');
-    return data.id;
-  }
-  const { data, error } = await ctx.sb.from('discovery_threads').insert({
-    // Before the first response there is no server thread ID in the browser.
-    // The stable key gives overlapping attempts the same primary key.
-    ...(clientTurnId && { id: clientTurnId }),
-    user_id: ctx.user.id,
-    title: query.slice(0, 80),
-    turns,
-    selected_person_id: selectedPersonId || null,
-  }).select('id').single();
-  if (error?.code === '23505' && clientTurnId) {
-    const winner = await ownedDiscoveryThread(ctx, clientTurnId);
-    if (winner && savedDiscoveryReply(winner, clientTurnId, query)) return winner.id;
-  }
-  if (error || !data?.id) throw new Error('conversation_save_failed');
-  return data.id;
 }
 
 // Live progress: a caller that accepts NDJSON gets one line per stage while

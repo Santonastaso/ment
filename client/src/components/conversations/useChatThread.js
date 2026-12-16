@@ -7,6 +7,8 @@ import { clearSentDraft } from '../../lib/conversations.ts';
 import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../../lib/pendingMessage.mjs';
 import api from '../../api/index.js';
 
+const MAX_CACHED_THREADS = 12;
+
 function appendMessage(current, row) {
   return current.some((item) => item.id === row.id) ? current : [...current, row].sort((a, b) => a.id - b.id);
 }
@@ -46,6 +48,7 @@ export function useChatThread({
   const changedRowsRef = useRef(new Map());
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const view = useRef(0);
   const [drafts, setDrafts] = useState(() => pendingDrafts(window.sessionStorage, user?.id));
   const [sendingThreads, setSendingThreads] = useState({});
   const pendingSends = useRef(new Set());
@@ -85,9 +88,10 @@ export function useChatThread({
 
   async function loadThread(kind, id, before = null, initial = false) {
     const key = `${kind}:${id}`;
+    const generation = view.current;
     const query = before ? `?before=${before}` : '';
     const { data } = await api.get(`/${kind}s/${id}/messages${query}`);
-    if (activeThreadRef.current !== key) return;
+    if (generation !== view.current || activeThreadRef.current !== key) return;
     const previousEnd = snapshotEnds.current.get(key);
     const pages = [data.messages];
     let page = data;
@@ -95,7 +99,7 @@ export function useChatThread({
       while (page.hasMore && page.messages[0]?.id > previousEnd) {
         const cursor = page.messages[0].id;
         page = (await api.get(`/${kind}s/${id}/messages?before=${cursor}`)).data;
-        if (activeThreadRef.current !== key) return;
+        if (generation !== view.current || activeThreadRef.current !== key) return;
         if (!page.messages.length || page.messages.at(-1).id >= cursor) throw new Error('invalid_history_cursor');
         pages.push(page.messages);
       }
@@ -126,16 +130,21 @@ export function useChatThread({
   async function loadOlderMessages() {
     const oldest = messages[0]?.id;
     if ((!selectedId && !selectedGroupId) || !oldest || loadingOlder) return;
+    const generation = view.current;
     setLoadingOlder(true);
     try {
       if (selectedGroupId) await loadThread('group', selectedGroupId, oldest);
       else await loadThread('session', selectedId, oldest);
+    } catch (requestError) {
+      if (generation === view.current) setError(errorMessage(requestError, t, t('conversations.error')));
+    } finally {
+      if (generation === view.current) setLoadingOlder(false);
     }
-    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
-    finally { setLoadingOlder(false); }
   }
 
   useLayoutEffect(() => {
+    view.current++;
+    setLoadingOlder(false);
     const cached = messageCacheRef.current.get(threadKey);
     setMessages(cached ? preserveMessageChanges(threadKey, cached.messages) : []);
     setHasOlder(cached?.hasOlder ?? false);
@@ -144,7 +153,16 @@ export function useChatThread({
 
   useEffect(() => {
     if (loadedThreadKey && loadedThreadKey === threadKey) {
-      messageCacheRef.current.set(loadedThreadKey, { messages, hasOlder });
+      const cache = messageCacheRef.current;
+      cache.delete(threadKey);
+      cache.set(threadKey, { messages, hasOlder });
+      // Drop the cursor with its history so revisiting fetches a fresh first page.
+      if (cache.size > MAX_CACHED_THREADS) {
+        const oldest = cache.keys().next().value;
+        cache.delete(oldest);
+        snapshotEnds.current.delete(oldest);
+        changedRowsRef.current.delete(oldest);
+      }
     }
   }, [loadedThreadKey, messages, hasOlder, threadKey]);
 

@@ -1,18 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.mjs';
-
-// Reuse the existing auth/app fixture, but run the real history API branches
-// against an isolated PostgREST-shaped store. No shared fixture changes.
-const source = readFileSync(new URL('../../client/src/api/index.js', import.meta.url), 'utf8');
-const getHistory = source.slice(source.indexOf("  if (url === '/discovery/threads'"), source.indexOf("  if (url === '/users/me')"));
-const delStart = source.indexOf('async function del(');
-const historyDeleteBranch = source.indexOf(String.raw`  if (/^\/discovery\/threads\/`, delStart);
-const deleteHistory = source.slice(historyDeleteBranch, source.indexOf("  if (/^\\/users\\/me\\/skills", delStart));
 
 async function historyFixture(page, { failInitial = false } = {}) {
   await page.route('**/src/api/index.js*', async route => {
     if (new URL(route.request().url()).searchParams.has('history-base')) return route.fallback();
     await route.fulfill({ contentType: 'text/javascript', body: `
+      import { getHistory, deleteHistory } from '/src/api/discoveryHistory.js';
       import base from '/src/api/index.js?history-base';
       import { ApiError } from '/src/lib/apiError.mjs';
       const state = window.fixture;
@@ -60,11 +52,9 @@ async function historyFixture(page, { failInitial = false } = {}) {
         };
         return query;
       }};
-      async function get(url) { const viewer=state.user; ${getHistory} }
-      async function del(url) { const viewer=state.user; ${deleteHistory} }
       export default {...base,
-        get: url => url.startsWith('/discovery/threads') ? get(url) : base.get(url),
-        delete: url => url.startsWith('/discovery/threads') ? del(url) : base.delete(url),
+        get: url => url.startsWith('/discovery/threads') ? getHistory(url, state.user, supabase) : base.get(url),
+        delete: url => url.startsWith('/discovery/threads') ? deleteHistory(url, state.user, supabase) : base.delete(url),
         put: async (url,body) => {
           if(!url.startsWith('/discovery/threads/')) return base.put(url,body);
           const row=state.history.find(row=>row.id===url.split('/')[3]&&row.user_id===state.user.id);

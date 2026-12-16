@@ -140,6 +140,8 @@
   "admin.access.statusContacted": "Contactée",
   "admin.access.statusClosed": "Clôturée",
   "admin.access.empty": "Aucune demande d'accès pour le moment.",
+  "admin.feedback.loadFailed": "Impossible de charger les avis. Actualisez la page.",
+  "admin.feedback.saveFailed": "Impossible de modifier le statut. Réessayez.",
   "admin.feedback.title": "Aide et retours",
   "admin.feedback.descriptionOne": "{count} message de vos étudiants et alumni.",
   "admin.feedback.descriptionMany": "{count} messages de vos étudiants et alumni.",
