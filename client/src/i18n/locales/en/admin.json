@@ -150,6 +150,8 @@
   "admin.access.statusContacted": "Contacted",
   "admin.access.statusClosed": "Closed",
   "admin.access.empty": "No access requests yet.",
+  "admin.feedback.loadFailed": "Could not load feedback. Try refreshing.",
+  "admin.feedback.saveFailed": "Could not update the status. Try again.",
   "admin.feedback.title": "Help & Feedback",
   "admin.feedback.descriptionOne": "{count} message from your students and alumni.",
   "admin.feedback.descriptionMany": "{count} messages from your students and alumni.",

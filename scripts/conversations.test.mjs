@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   nextConversation, indexConversations, visibleThreads, CONVERSATION_FILTERS, requestText,
-  resumableSearch, clearSentDraft, needsMeetingReflection, meetingFeedback,
+  clearSentDraft, needsMeetingReflection, meetingFeedback,
   conversationUnreadCount, supportsPeerConversationHistory, sessionJourney,
 } from '../client/src/lib/conversations.ts';
 
@@ -188,13 +188,10 @@ test('the old session API remains usable while the migration rolls out', () => {
   assert.deepEqual(indexConversations(sessions, 'viewer').threads.map(item => item.session), sessions);
   assert.deepEqual(indexConversations(sessions, 'viewer').bySession.get(1).history, [sessions[0]]);
 });
-test('internal criteria stay private and only unfinished searches resume', () => {
+test('internal criteria stay private', () => {
   assert.equal(requestText('{"role":"finance"}', 'Finance advice'), 'Finance advice');
   assert.equal(requestText('["finance"]', 'Finance advice'), 'Finance advice');
   assert.equal(requestText('Finance advice'), 'Finance advice');
-  assert.equal(resumableSearch({ id: '1', turns: [{ role: 'assistant', kind: 'matches' }] }), true);
-  assert.equal(resumableSearch({ id: '1', archived: true, turns: [{ role: 'assistant', kind: 'draft' }] }), false);
-  assert.equal(resumableSearch({ id: '1', turns: [{ role: 'assistant', kind: 'no_match' }] }), false);
 });
 
 test('both participants move from scheduled to live to reflection at the exact boundaries', () => {

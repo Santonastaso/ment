@@ -120,12 +120,6 @@ export function requestText(value: unknown, fallback = '') {
   return text || fallback;
 }
 
-export function resumableSearch(thread: { id: string; archived?: boolean; turns?: { role: string; kind: string }[] }) {
-  if (!thread?.id || thread.archived) return false;
-  const turn = [...(thread.turns || [])].reverse().find(item => item?.role === 'assistant');
-  return ['clarification', 'matches', 'draft'].includes(turn?.kind || '');
-}
-
 export function clearSentDraft(drafts: Record<string, string>, key: string, sentDraft: string) {
   if (drafts[key] !== sentDraft) return drafts;
   const next = { ...drafts };

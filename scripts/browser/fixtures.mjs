@@ -50,6 +50,21 @@ function fixtureApi(state, ApiError) {
     if (state.refuseNext?.path === path) { const { code } = state.refuseNext; state.refuseNext = null; throw new ApiError(code, 400); }
     if (method === 'post' && state.failNext === path) { state.failNext = null; throw dropped(); }
     if (method === 'put' && state.failPut === path) { state.failPut = null; throw dropped(); }
+    if (path === '/users/me/career' && method === 'post') {
+      const row = { ...body, id: 8 };
+      state.profile.career.push(row);
+      return row;
+    }
+    if (state.feedback && path.startsWith('/admin/feedback')) {
+      if (state.feedbackOffline) throw dropped();
+      if (method === 'put') {
+        const id = Number(path.split('/').at(-1));
+        if (state.holdFeedback === id) await new Promise(resolve => { state.resumeFeedback = resolve; });
+        return Object.assign(state.feedback.find(row => row.id === id), body);
+      }
+      const status = new URLSearchParams(path.split('?')[1]).get('status');
+      return state.feedback.filter(row => !status || row.status === status);
+    }
     if (method === 'get') {
       if (state.failGet === path) throw dropped();
       if (path === '/users/me') return state.profile || { ...state.user, skills: [], career: [] };
@@ -297,11 +312,6 @@ function fixtureApi(state, ApiError) {
     if (method === 'get' && path.startsWith('/admin/')) {
       const [route] = path.split('?');
       const admin = {
-        '/admin/stats': { totalUsers: 4, totalEmployees: 4, onboarded: 3, onboardedOf: 4, onboardingComplete: 3, onboardingRate: 75,
-          totalMatches: 5, sessionsRequested: 6, matchPairs: [],
-          departmentParticipation: [{ department: 'Finance', members: 8, active_members: null, mentors_active: null }],
-          deptActivity: [{ department: 'Finance', session_count: null }],
-          sessionsByStatus: [{ status: 'pending', cnt: null }, { status: 'scheduled', cnt: null }, { status: 'completed', cnt: null }] },
         '/admin/users': { users: [
           { id: 'peer', name: 'Peer Mentor', email: 'peer@example.test', role: 'alumnus', department: 'Finance', sessions: 3 },
           { id: 'viewer', name: 'Viewer Student', email: 'student@example.test', role: 'student', department: 'Finance', sessions: 2 },

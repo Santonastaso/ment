@@ -140,6 +140,8 @@
   "admin.access.statusContacted": "Contattata",
   "admin.access.statusClosed": "Chiusa",
   "admin.access.empty": "Ancora nessuna richiesta di accesso.",
+  "admin.feedback.loadFailed": "Impossibile caricare i feedback. Prova ad aggiornare.",
+  "admin.feedback.saveFailed": "Impossibile aggiornare lo stato. Riprova.",
   "admin.feedback.title": "Aiuto e feedback",
   "admin.feedback.descriptionOne": "{count} messaggio dai tuoi studenti e alumni.",
   "admin.feedback.descriptionMany": "{count} messaggi dai tuoi studenti e alumni.",

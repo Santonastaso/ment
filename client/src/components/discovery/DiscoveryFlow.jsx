@@ -13,7 +13,8 @@ import { Skeleton } from '../ui/skeleton.jsx';
 import { MobileDetail } from '../MobileDetail.jsx';
 import { MobileNavigationButton, usePhoneLayout } from '../MobileNavigation.jsx';
 import DirectoryFilter from '../DirectoryFilter.jsx';
-import { CONVERSATION_FILTERS, indexConversations, requestText, resumableSearch, isExpired } from '../../lib/conversations.ts';
+import { useDiscoveryHistory } from './useDiscoveryHistory.js';
+import { CONVERSATION_FILTERS, indexConversations, requestText, isExpired } from '../../lib/conversations.ts';
 import { sessionPath } from '../../lib/conversationLinks.mjs';
 import { homeCopy } from '../demo/homeCopy.js';
 import { avatarTint } from '../../lib/avatarTint.js';
@@ -113,7 +114,8 @@ export default function DiscoveryFlow() {
   const retryButton = useRef(null);
   const restoreRetryFocus = useRef(false);
   const [connections, setConnections] = useState([]);
-  const [historyReady, setHistoryReady] = useState(false);
+  const { history, historyReady, historyLoadError, historyLoading, historyCursor,
+    refreshHistory, removeFromHistory } = useDiscoveryHistory(user?.id);
   const clock = useMeetingClock(connections);
   const [connectionsFailed, setConnectionsFailed] = useState(false);
   const [retryConnections, setRetryConnections] = useState(0);
@@ -121,14 +123,7 @@ export default function DiscoveryFlow() {
   const [connectionCategory, setConnectionCategory] = useState(null);
   const [sessionId, setSessionId] = useState(null);
   const [threadId, setThreadId] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [resumeThread, setResumeThread] = useState(null);
   const [historyError, setHistoryError] = useState('');
-  const [historyLoadError, setHistoryLoadError] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyCursor, setHistoryCursor] = useState(null);
-  const historyVersion = useRef(0);
-  const historyBusy = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const deleteBusy = useRef(false);
   const [reopening, setReopening] = useState(false);
@@ -180,38 +175,8 @@ export default function DiscoveryFlow() {
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
   }, [query, stage]);
 
-  async function refreshHistory(append = false) {
-    if (append && (historyBusy.current || !historyCursor)) return;
-    const version = append ? historyVersion.current : ++historyVersion.current;
-    historyBusy.current = true;
-    setHistoryLoading(true);
-    try {
-      const page = await api.get(`/discovery/threads?limit=8${append ? `&cursor=${encodeURIComponent(historyCursor)}` : ''}`);
-      if (version !== historyVersion.current) return;
-      setHistoryLoadError(false);
-      const rows = page.data || [];
-      setHistory(current => append
-        ? [...current, ...rows.filter(row => !current.some(item => item.id === row.id))]
-        : rows);
-      setHistoryCursor(page.nextCursor || null);
-      if (!append) setResumeThread(rows.find(resumableSearch) || null);
-    } catch {
-      if (version === historyVersion.current) setHistoryLoadError(true);
-    } finally {
-      if (version === historyVersion.current) {
-        historyBusy.current = false;
-        setHistoryLoading(false);
-        setHistoryReady(true);
-      }
-    }
-  }
 
   useEffect(() => { if (stage !== 'ask') threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [stage, selected, turns.length]);
-  useEffect(() => {
-    setHistory([]); setHistoryCursor(null); setHistoryReady(false);
-    if (user?.id) refreshHistory();
-    return () => { historyVersion.current += 1; historyBusy.current = false; };
-  }, [user?.id]);
   useEffect(() => {
     const requested = searchParams.get('thread');
     if (!user?.id || !requested || requested === threadId || resumedFromUrl.current === requested) return;
@@ -463,8 +428,7 @@ export default function DiscoveryFlow() {
     deleteBusy.current = true; setDeleting(true); setHistoryError('');
     try {
       await api.delete(`/discovery/threads/${id}`);
-      setHistory(items => items.filter(item => item.id !== id));
-      if (resumeThread?.id === id) setResumeThread(null);
+      removeFromHistory(id);
       if (threadId === id) reset(false);
       setDeleteTargetId(null);
     } catch {

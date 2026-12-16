@@ -1,4 +1,4 @@
-import { safeLinkedInHref, conciseHeadline, attachSkillEvidence } from '../lib/profile.mjs';
+import { shapeCareer, safeLinkedInHref, conciseHeadline, attachSkillEvidence } from '../lib/profile.mjs';
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,8 +6,8 @@ import SkillTagInput from '../components/SkillTagInput.jsx';
 import TeachSkillsEditor from '../components/TeachSkillsEditor.jsx';
 import SkillCloud, { SkillCloudFilters } from '../components/SkillCloud.jsx';
 import { Field } from '../components/ui/field.jsx';
-import { exportToCsv } from '../lib/exportCsv.mjs';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
+import ProfileData from '../components/profile/ProfileData.jsx';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog.jsx';
 import SessionRequestModal from '../components/SessionRequestModal.jsx';
 
 import { departmentOptions } from '../components/CareerEntryFields.jsx';
@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { ArrowLeft, Settings, Download, Info, Trash2 } from 'lucide-react';
+import { ArrowLeft, Settings, Info } from 'lucide-react';
 import api from '../api/index.js';
 import { supabase } from '../lib/supabase.js';
 import { useT } from '../i18n/index.jsx';
@@ -34,7 +34,7 @@ import { sessionPath } from '../lib/conversationLinks.mjs';
 
 export default function Profile() {
   const { id } = useParams();
-  const { user: currentUser, updateUser, signOut } = useAuth();
+  const { user: currentUser, updateUser } = useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const { t, lang } = useT();
@@ -87,14 +87,6 @@ export default function Profile() {
   const [notifyError, setNotifyError] = useState('');
   const [notifyPending, setNotifyPending] = useState(false);
   const notificationVerification = React.useRef(null);
-  const [exporting, setExporting] = useState(false);
-  const [aiSaving, setAiSaving] = useState(false);
-  const [cvWithdrawing, setCvWithdrawing] = useState(false);
-  const [cvWithdrawalError, setCvWithdrawalError] = useState('');
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteWord, setDeleteWord] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
 
   // Edit form state
   const [form, setForm] = useState({});
@@ -177,75 +169,6 @@ export default function Profile() {
   function showToast(msg) {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
-  }
-
-  // GDPR access and portability: everything stored about the member, as one
-  // CSV file, built by the database for the signed-in user only.
-  async function handleExportData() {
-    setExporting(true);
-    try {
-      const res = await api.get('/users/me/export');
-      const url = URL.createObjectURL(new Blob([exportToCsv(res.data)], { type: 'text/csv;charset=utf-8' }));
-      const link = Object.assign(document.createElement('a'), { href: url, download: `ment-data-${new Date().toISOString().slice(0, 10)}.csv` });
-      document.body.appendChild(link);
-      link.click();
-      // Give the browser time to claim both the anchor and the blob. Removing
-      // either immediately can cancel the download in Chromium and mobile WebKit.
-      window.setTimeout(() => {
-        link.remove();
-        URL.revokeObjectURL(url);
-      }, 1000);
-    } catch {
-      showToast(t('profile.data.error'));
-    } finally {
-      setExporting(false);
-    }
-  }
-
-  // GDPR objection: keeps the member out of AI matching, CV reading and
-  // reflection tagging. The directory still lists them.
-  async function setAiOptOut(optOut) {
-    setAiSaving(true);
-    try {
-      const res = await api.put('/users/me', { ai_opt_out: optOut });
-      setProfile(prev => ({ ...prev, ...res.data }));
-      showToast(t(optOut ? 'profile.ai.offSaved' : 'profile.ai.onSaved'));
-    } catch {
-      showToast(t('components.sessionRequest.errorGeneric'));
-    } finally {
-      setAiSaving(false);
-    }
-  }
-
-  async function withdrawCvConsent() {
-    setCvWithdrawing(true);
-    setCvWithdrawalError('');
-    setToast('');
-    try {
-      await api.post('/users/me/consents/cv/withdraw');
-      showToast(t('profile.ai.cvWithdrawn'));
-    } catch (error) {
-      setCvWithdrawalError(error?.response?.data?.error === 'cv_upload_cleanup_pending'
-        ? 'profile.ai.cvCleanupPending'
-        : 'components.sessionRequest.errorGeneric');
-    } finally {
-      setCvWithdrawing(false);
-    }
-  }
-
-  // GDPR erasure. The server removes the data and closes the login; the
-  // session here is then ended, since it can no longer be used.
-  async function handleDeleteAccount() {
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      await api.post('/users/me/delete');
-      await signOut();
-      navigate('/login', { replace: true });
-    } catch {
-      setDeleteError(t('profile.delete.error'));
-      setDeleting(false);
-    }
   }
 
   // Saved on its own rather than with the profile form: it lives on a
@@ -754,54 +677,14 @@ export default function Profile() {
         </div>
       )}
 
-      {isOwnProfile && tab === 'data' && (
-        <div className="settings-stack">
-            <section className="settings-panel settings-data-section">
-              <div className="flex items-center gap-1">
-                <h3 className="settings-heading">{t('profile.data.title')}</h3>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('data')} aria-label={t('profile.data.help')} title={t('profile.data.help')}><Info aria-hidden="true" /></Button>
-              </div>
-              <Button type="button" variant="outline" className="mt-3" data-testid="export-my-data" onClick={handleExportData} disabled={exporting}>
-                <Download />{exporting ? t('profile.data.preparing') : t('profile.data.download')}
-              </Button>
-            </section>
-            <section className="settings-panel settings-data-section">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-1">
-                  <h3 className="settings-heading">{t('profile.ai.title')}</h3>
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('ai')} aria-label={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} title={t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')}><Info aria-hidden="true" /></Button>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  className="availability-switch shrink-0"
-                  data-testid="toggle-ai"
-                  aria-checked={!profile.ai_opt_out}
-                  aria-label={t('profile.ai.title')}
-                  disabled={aiSaving}
-                  onClick={() => setAiOptOut(!profile.ai_opt_out)}
-                />
-              </div>
-              <Button type="button" variant="outline" size="sm" className="mt-2" data-testid="withdraw-cv-consent"
-                onClick={withdrawCvConsent} disabled={cvWithdrawing}>
-                {t('profile.ai.cvWithdraw')}
-              </Button>
-              {cvWithdrawalError && <p role="alert" className="mt-2 text-xs text-destructive">{t(cvWithdrawalError)}</p>}
-            </section>
-            <section className="settings-panel settings-data-section">
-              <div className="flex items-center gap-1">
-                <h3 className="settings-heading">{t('profile.delete.title')}</h3>
-                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setProfileInfo('delete')} aria-label={t('profile.delete.help')} title={t('profile.delete.help')}><Info aria-hidden="true" /></Button>
-              </div>
-              <Button type="button" variant="outline" className="mt-3 text-destructive hover:text-destructive" data-testid="delete-account" onClick={() => { setDeleteWord(''); setDeleteError(''); setDeleteOpen(true); }}>
-                <Trash2 />{t('profile.delete.button')}
-              </Button>
-            </section>
-        </div>
-      )}
+      {isOwnProfile && <ProfileData active={tab === 'data'} profile={profile} setProfile={setProfile}
+        setProfileInfo={setProfileInfo} showToast={showToast} setToast={setToast} />}
 
       <CareerHistory active={tab === 'experience'} profile={profile} isOwnProfile={isOwnProfile}
-        onImported={cvApplied} onRefresh={refreshProfile} showToast={showToast}
+        onImported={cvApplied} showToast={showToast}
+        onSaved={saved => setProfile(previous => ({
+          ...previous, career: shapeCareer([...(previous.career || []).filter(entry => entry.id !== saved.id), saved]),
+        }))}
         onRemoved={id => setProfile(previous => ({ ...previous, career: previous.career.filter(entry => entry.id !== id) }))} />
 
       {isOwnProfile && tab === 'reflections' && (
@@ -837,29 +720,6 @@ export default function Profile() {
             <DialogTitle>{profileInfo === 'reflection' ? t('profile.reflection.quickTitle') : profileInfo === 'notifications' ? t('profile.notifyEmail.title') : profileInfo === 'data' ? t('profile.data.title') : profileInfo === 'ai' ? t('profile.ai.title') : t('profile.delete.title')}</DialogTitle>
             <DialogDescription>{profileInfo === 'reflection' ? t('profile.reflection.quickDesc') : profileInfo === 'notifications' ? t('profile.notifyEmail.help') : profileInfo === 'data' ? t('profile.data.help') : profileInfo === 'ai' ? `${t(profile.ai_opt_out ? 'profile.ai.offHelp' : 'profile.ai.onHelp')} ${t('profile.ai.cvConsentHelp')}` : t('profile.delete.help')}</DialogDescription>
           </DialogHeader>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('profile.delete.confirmTitle')}</DialogTitle>
-            <DialogDescription>{t('profile.delete.confirmBody')}</DialogDescription>
-          </DialogHeader>
-          <Field
-            label={t('profile.delete.typeWord', { word: t('profile.delete.word') })}
-            value={deleteWord}
-            onChange={e => setDeleteWord(e.target.value)}
-            autoComplete="off"
-            data-testid="delete-account-word"
-          />
-          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>{t('common.cancel')}</Button>
-            <Button type="button" variant="danger" data-testid="delete-account-confirm" onClick={handleDeleteAccount}
-              disabled={deleting || deleteWord.trim().toLocaleUpperCase() !== t('profile.delete.word').toLocaleUpperCase()}>
-              {deleting ? t('profile.delete.deleting') : t('profile.delete.confirm')}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
       {showModal && (

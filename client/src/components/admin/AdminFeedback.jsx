@@ -10,34 +10,46 @@ export default function AdminFeedback({ active, t }) {
   const [feedback, setFeedback] = useState([]);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [feedbackFilter, setFeedbackFilter] = useState('');
-  const [updatingFeedbackId, setUpdatingFeedbackId] = useState(null);
+  const [saving, setSaving] = useState(new Set());
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
+  const [revision, reload] = useState(0);
   useEffect(() => {
     if (active) loadFeedback(feedbackFilter);
     return () => { generation.current++; };
-  }, [active, feedbackFilter]);
+  }, [active, feedbackFilter, revision]);
 
   async function loadFeedback(status = feedbackFilter) {
     const request = ++generation.current;
+    setLoadFailed(false);
     setFeedbackLoading(true);
     try {
       const params = status ? `?status=${encodeURIComponent(status)}` : '';
       const res = await api.get(`/admin/feedback${params}`);
       if (request === generation.current) setFeedback(Array.isArray(res.data) ? res.data : []);
     } catch {
-      if (request === generation.current) setFeedback([]);
+      if (request === generation.current) setLoadFailed(true);
     } finally {
       if (request === generation.current) setFeedbackLoading(false);
     }
   }
 
   async function updateFeedbackStatus(id, nextStatus) {
-    setUpdatingFeedbackId(id);
+    setSaving(ids => new Set(ids).add(id));
+    setSaveFailed(false);
     try {
-      const res = await api.put(`/admin/feedback/${id}`, { status: nextStatus });
-      setFeedback(prev => prev.map(f => f.id === id ? { ...f, ...res.data } : f));
+      await api.put(`/admin/feedback/${id}`, { status: nextStatus });
+      // Re-read the current filter, even if it changed while saving.
+      reload(value => value + 1);
+    } catch {
+      setSaveFailed(true);
     } finally {
-      setUpdatingFeedbackId(null);
+      setSaving(ids => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
     }
   }
 
@@ -47,7 +59,7 @@ export default function AdminFeedback({ active, t }) {
       <SurfaceHeader
         title={t('admin.feedback.title')}
         description={
-          feedback.length
+          !loadFailed && !feedbackLoading && feedback.length
             ? (feedback.length === 1
                 ? t('admin.feedback.descriptionOne', { count: feedback.length })
                 : t('admin.feedback.descriptionMany', { count: feedback.length }))
@@ -73,7 +85,10 @@ export default function AdminFeedback({ active, t }) {
       />
       <SurfaceBody className="pt-5">
         <p className="mb-4 rounded-[var(--item-radius)] border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">{t('admin.pm.feedbackInbox')}</p>
-        {feedbackLoading ? (
+        {saveFailed && <p role="alert">{t('admin.feedback.saveFailed')}</p>}
+        {loadFailed ? (
+          <p role="alert">{t('admin.feedback.loadFailed')}</p>
+        ) : feedbackLoading ? (
           <p className="text-sm text-muted-foreground">{t('admin.common.loading')}</p>
         ) : feedback.length ? (
           <ul className="space-y-3">
@@ -104,7 +119,7 @@ export default function AdminFeedback({ active, t }) {
                   <select
                     className="input filter-control w-44 text-sm"
                     value={item.status}
-                    disabled={updatingFeedbackId === item.id}
+                    disabled={saving.has(item.id)}
                     onChange={e => updateFeedbackStatus(item.id, e.target.value)}
                   >
                     <option value="new">{t('admin.feedback.statusNew')}</option>

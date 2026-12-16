@@ -19,7 +19,7 @@ function careerPayload({ role, department, company, description, start_date, end
     end_year: end.year, end_month: end.month };
 }
 
-export default function CareerHistory({ active, profile, isOwnProfile, onImported, onRefresh, onRemoved, showToast }) {
+export default function CareerHistory({ active, profile, isOwnProfile, onImported, onSaved, onRemoved, showToast }) {
   const { t } = useT();
   const [confirm, confirmDialog] = useConfirm();
   const [newCareer, setNewCareer] = useState(emptyEntry);
@@ -33,8 +33,8 @@ export default function CareerHistory({ active, profile, isOwnProfile, onImporte
     const payload = careerPayload(newCareer);
     setCareerBusy(true);
     try {
-      await api.post('/users/me/career', payload);
-      await onRefresh();
+      const { data } = await api.post('/users/me/career', payload);
+      onSaved(data);
       setNewCareer(emptyEntry);
       setShowAddCareer(false);
       showToast(t('profile.toast.careerAdded'));
@@ -82,8 +82,8 @@ export default function CareerHistory({ active, profile, isOwnProfile, onImporte
     const payload = careerPayload(editCareerDraft);
     setCareerBusy(true);
     try {
-      await api.put(`/users/me/career/${editingCareerId}`, payload);
-      await onRefresh();
+      const { data } = await api.put(`/users/me/career/${editingCareerId}`, payload);
+      onSaved(data);
       cancelEditCareer();
       showToast(t('profile.toast.entryUpdated'));
     } catch {

@@ -4,6 +4,11 @@
 // This is a translation layer kept tight on purpose. New code should call
 // `supabase` directly from `client/src/lib/supabase.js`.
 
+import { ok } from './result.js';
+import { createChatApi } from './chat.js';
+import { getHistory, deleteHistory, updateHistory } from './discoveryHistory.js';
+import { withdrawCvConsent } from './cvWithdrawal.js';
+import { shapeCareer } from '../lib/profile.mjs';
 import { supabase } from '../lib/supabase.js';
 import { createSessionReader } from './sessions.js';
 import { updateSession } from './sessionActions.js';
@@ -16,9 +21,7 @@ import { firstPersonize } from '../lib/utils.js';
 
 const { loadInbox, enrichSession } = createSessionReader(supabase);
 
-function ok(data, status = 200) {
-  return { data, status };
-}
+const chat = createChatApi(supabase);
 
 async function edgeFunctionError(error, data, fallback) {
   let payload = data;
@@ -119,28 +122,6 @@ function shapeProfile(row, viewerId) {
     current_role: row.job_title, // legacy alias
     must_change_password: isSelf ? row.must_change_password : undefined,
   };
-}
-
-function shapeCareer(rows) {
-  // Sort reverse-chronologically by (start_year, start_month) so the latest
-  // role is always first regardless of insertion order. Null months treated
-  // as 0 so they fall behind dated entries within the same year. Null years
-  // get pushed to the bottom of the list.
-  const list = (rows || []).map((c) => ({ ...c, role: c.role_title }));
-  list.sort((a, b) => {
-    const ay = a.start_year ?? -Infinity;
-    const by = b.start_year ?? -Infinity;
-    if (by !== ay) return by - ay;
-    const am = a.start_month ?? 0;
-    const bm = b.start_month ?? 0;
-    if (bm !== am) return bm - am;
-    // Tie-break by end_year descending so an ongoing role wins over a
-    // completed one with the same start.
-    const aey = a.end_year ?? Infinity;
-    const bey = b.end_year ?? Infinity;
-    return bey - aey;
-  });
-  return list;
 }
 
 // ============================================================
@@ -329,58 +310,7 @@ async function uploadToStorage(bucket, prefix, file) {
 async function get(url) {
   const viewer = await getViewer();
 
-  if (url === '/discovery/threads/latest') {
-    const { data, error } = await supabase
-      .from('discovery_threads')
-      .select('id,title,intent,turns,selected_person_id,session_id,archived,created_at,updated_at')
-      .eq('user_id', viewer.id)
-      .eq('archived', false)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw new ApiError(error.message);
-    return ok(data || null);
-  }
-
-  if (url === '/discovery/threads' || url.startsWith('/discovery/threads?')) {
-    const params = new URLSearchParams(url.split('?')[1] || '');
-    const limit = Math.min(30, Math.max(1, Math.floor(Number(params.get('limit')) || 10)));
-    const cursor = params.get('cursor');
-    let boundary = null;
-    if (cursor) {
-      try { boundary = JSON.parse(cursor); } catch { throw new ApiError('invalid_history_cursor', 400); }
-      // Validate before interpolating the composite PostgREST filter. Keep the
-      // original timestamp precision: rounding to milliseconds can skip rows.
-      if (!boundary || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(boundary.created_at)
-        || !Number.isFinite(Date.parse(boundary.created_at))
-        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boundary.id)) {
-        throw new ApiError('invalid_history_cursor', 400);
-      }
-    }
-    // Creation time is immutable; reopening a search changes updated_at.
-    // The ID breaks ties, so deletions and updates cannot shift later pages.
-    let query = supabase.from('discovery_threads')
-      .select('id,title,turns,selected_person_id,session_id,archived,created_at,updated_at')
-      .eq('user_id', viewer.id)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false });
-    if (boundary) query = query.or(`created_at.lt.${boundary.created_at},and(created_at.eq.${boundary.created_at},id.lt.${boundary.id})`);
-    const { data, error } = await query.limit(limit + 1);
-    if (error) throw new ApiError(error.message);
-    const rows = (data || []).slice(0, limit);
-    const last = rows.at(-1);
-    return { ...ok(rows), nextCursor: data?.length > limit && last
-      ? JSON.stringify({ created_at: last.created_at, id: last.id }) : null };
-  }
-
-  if (/^\/discovery\/threads\/[0-9a-f-]+$/i.test(url)) {
-    const id = url.split('/')[3];
-    const { data, error } = await supabase.from('discovery_threads')
-      .select('id,title,intent,turns,selected_person_id,session_id,archived,created_at,updated_at')
-      .eq('id', id).eq('user_id', viewer.id).single();
-    if (error) throw new ApiError(error.message);
-    return ok(data);
-  }
+  if (url === '/discovery/threads' || url.startsWith('/discovery/threads?') || url.startsWith('/discovery/threads/')) return getHistory(url, viewer, supabase);
 
   if (url === '/users/me') {
     return ok(await loadProfile(viewer.id, viewer.id));
@@ -448,16 +378,8 @@ async function get(url) {
     if (error) throw new ApiError(error.message);
     return ok(Array.isArray(data) ? data : []);
   }
-  if (/^\/groups\/\d+\/messages(?:\?.*)?$/.test(url)) {
-    const [path, query] = url.split('?');
-    const id = Number(path.split('/')[2]);
-    const before = new URLSearchParams(query || '').get('before');
-    const { data, error } = await supabase.rpc('my_group_messages', {
-      p_group_id: id, p_limit: 50, p_before: before ? Number(before) : null,
-    });
-    if (error) throw new ApiError(error.message, 403);
-    return ok(data || { messages: [], hasMore: false });
-  }
+  const history = url.match(/^\/(sessions|groups)\/(\d+)\/messages(?:\?(.*))?$/);
+  if (history) return chat.history(history[1], Number(history[2]), new URLSearchParams(history[3]).get('before'));
   if (/^\/groups\/\d+\/requests$/.test(url)) {
     const { data, error } = await supabase.rpc('pending_group_requests', { p_group_id: Number(url.split('/')[2]) });
     if (error) throw new ApiError(error.message);
@@ -466,14 +388,6 @@ async function get(url) {
 
   if (url === '/sessions') {
     return ok(await loadInbox(viewer.id));
-  }
-  if (/^\/sessions\/\d+\/messages(?:\?.*)?$/.test(url)) {
-    const [path, query] = url.split('?');
-    const id = Number(path.split('/')[2]);
-    const before = new URLSearchParams(query || '').get('before');
-    const { data, error } = await supabase.rpc('my_session_messages', { p_session_id: id, p_before: before ? Number(before) : null });
-    if (error) throw new ApiError(error.message, 404);
-    return ok(data || { messages: [], hasMore: false });
   }
 
   if (url === '/sessions/pending-acceptances') {
@@ -542,11 +456,6 @@ async function get(url) {
   }
   if (url === '/admin/fields-of-study') {
     const { data, error } = await supabase.rpc('admin_fields_of_study', { p_skill_limit: 12 });
-    if (error) throw new ApiError(error.message);
-    return ok(data);
-  }
-  if (url === '/admin/stats') {
-    const { data, error } = await supabase.rpc('admin_stats');
     if (error) throw new ApiError(error.message);
     return ok(data);
   }
@@ -727,12 +636,7 @@ async function post(url, body = {}, opts = {}) {
     return ok(data, 201);
   }
 
-  if (url === '/users/me/consents/cv/withdraw') {
-    const { data, error } = await invokeUserFunction('withdraw-cv-consent', {});
-    if (error || data?.error) throw await edgeFunctionError(error, data, 'cv_withdrawal_unavailable');
-    if (data?.cleanup_complete !== true) throw new ApiError('cv_upload_cleanup_pending', 503);
-    return ok(data);
-  }
+  if (url === '/users/me/consents/cv/withdraw') return withdrawCvConsent(invokeUserFunction, edgeFunctionError);
 
   if (url === '/users/me/skills') {
     const { skill, type, example_project } = body;
@@ -845,15 +749,12 @@ async function post(url, body = {}, opts = {}) {
     return ok(await enrichSession(data, viewer.id), 201);
   }
 
-  if (/^\/sessions\/\d+\/messages$/.test(url)) {
-    const id = Number(url.split('/')[2]);
-    const { data, error } = await supabase.rpc('send_session_message', {
-      p_session_id: id,
-      p_body: body.body,
-      p_client_id: body.client_id,
-    });
-    if (error) throw new ApiError(error.message);
-    return ok(data, 201);
+  const chatAction = url.match(/^\/(sessions|groups)\/(\d+)\/(messages|read)$/);
+  if (chatAction) {
+    const [, collection, id, action] = chatAction;
+    return action === 'read'
+      ? chat.read(collection, Number(id), body.message_id)
+      : chat.send(collection, Number(id), body);
   }
 
   if (url === '/users/me/skills/batch') {
@@ -863,16 +764,6 @@ async function post(url, body = {}, opts = {}) {
     });
     if (error) throw new ApiError(error.message);
     return ok(null);
-  }
-
-  if (/^\/sessions\/\d+\/read$/.test(url)) {
-    const id = Number(url.split('/')[2]);
-    if (!body.message_id) return ok({ id, read: false });
-    const { error } = await supabase.rpc('mark_chat_read_through', {
-      p_collection: 'sessions', p_thread_id: id, p_message_id: body.message_id,
-    });
-    if (error) throw new ApiError(error.message, 404);
-    return ok({ id, read: true });
   }
 
   if (/^\/sessions\/\d+\/archive$/.test(url)) {
@@ -920,22 +811,6 @@ async function post(url, body = {}, opts = {}) {
     const { error } = await supabase.rpc('review_group_join', { p_group_id: Number(url.split('/')[2]), p_user_id: body.user_id, p_accept: body.accept });
     if (error) throw new ApiError(error.message);
     return ok({ ok: true });
-  }
-
-  if (/^\/groups\/\d+\/messages$/.test(url)) {
-    const id = Number(url.split('/')[2]);
-    const { data, error } = await supabase.rpc('send_group_message', { p_group_id: id, p_body: body.body, p_client_id: body.client_id });
-    if (error) throw new ApiError(error.message, 403);
-    return ok(data, 201);
-  }
-  if (/^\/groups\/\d+\/read$/.test(url)) {
-    const id = Number(url.split('/')[2]);
-    if (!body.message_id) return ok({ id, read: false });
-    const { error } = await supabase.rpc('mark_chat_read_through', {
-      p_collection: 'groups', p_thread_id: id, p_message_id: body.message_id,
-    });
-    if (error) throw new ApiError(error.message, 403);
-    return ok({ id, read: true });
   }
 
   if (url === '/feedback') {
@@ -1117,33 +992,9 @@ async function put(url, body = {}) {
   const viewer = await getViewer();
 
   const message = url.match(/^\/(sessions|groups)\/(\d+)\/messages\/(\d+)$/);
-  if (message) {
-    const { data, error } = await supabase.rpc('edit_chat_message', {
-      p_collection: message[1], p_thread_id: Number(message[2]), p_message_id: Number(message[3]),
-      p_body: body.body, p_revision: body.revision,
-    });
-    if (error) throw new ApiError(error.message, error.message === 'message_unavailable' ? 409 : 500);
-    return ok(data);
-  }
+  if (message) return chat.edit(message[1], Number(message[2]), Number(message[3]), body);
 
-  if (/^\/discovery\/threads\/[^/]+$/.test(url)) {
-    const id = url.split('/')[3];
-    const changes = {};
-    if (typeof body.archived === 'boolean') changes.archived = body.archived;
-    if (body.intent === 'one_off' || body.intent === 'ongoing') changes.intent = body.intent;
-    if (body.selected_person_id === null || typeof body.selected_person_id === 'string') {
-      changes.selected_person_id = body.selected_person_id;
-    }
-    changes.updated_at = new Date().toISOString();
-    const { data, error } = await supabase.from('discovery_threads')
-      .update(changes)
-      .eq('id', id)
-      .eq('user_id', viewer.id)
-      .select('id,title,intent,turns,selected_person_id,session_id,archived,created_at,updated_at')
-      .single();
-    if (error) throw new ApiError(error.message);
-    return ok(data);
-  }
+  if (/^\/discovery\/threads\/[^/]+$/.test(url)) return updateHistory(url, viewer, supabase, body);
 
   if (url === '/users/me') {
     const allowed = [
@@ -1302,13 +1153,7 @@ async function del(url) {
   const viewer = await getViewer();
 
   const message = url.match(/^\/(sessions|groups)\/(\d+)\/messages\/(\d+)$/);
-  if (message) {
-    const { data, error } = await supabase.rpc(message[1] === 'sessions' ? 'unsend_session_message' : 'unsend_group_message', {
-      p_thread_id: Number(message[2]), p_message_id: Number(message[3]),
-    });
-    if (error) throw new ApiError(error.message, error.message === 'not_found' ? 404 : 500);
-    return ok(data);
-  }
+  if (message) return chat.unsend(message[1], Number(message[2]), Number(message[3]));
 
   if (/^\/sessions\/\d+\/delete$/.test(url)) {
     const id = Number(url.split('/')[2]);
@@ -1317,13 +1162,7 @@ async function del(url) {
     return ok({ id, deleted: true });
   }
 
-  if (/^\/discovery\/threads\/[0-9a-f-]+$/i.test(url)) {
-    const id = url.split('/')[3];
-    const { error } = await supabase.from('discovery_threads').delete()
-      .eq('id', id).eq('user_id', viewer.id);
-    if (error) throw new ApiError(error.message);
-    return ok({ ok: true });
-  }
+  if (/^\/discovery\/threads\/[0-9a-f-]+$/i.test(url)) return deleteHistory(url, viewer, supabase);
 
   if (/^\/users\/me\/skills\/\d+$/.test(url)) {
     const id = Number(url.split('/')[4]);

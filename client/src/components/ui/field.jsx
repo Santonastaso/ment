@@ -39,7 +39,7 @@ export function Field({
 
   const control =
     as === 'select' ? (
-      <Dropdown id={id} value={value} onChange={onChange} disabled={readOnly}>{children}</Dropdown>
+      <Dropdown fixedAnchor id={id} value={value} onChange={onChange} disabled={readOnly}>{children}</Dropdown>
     ) : as === 'textarea' ? (
       <textarea ref={textareaRef} id={id} value={value ?? ''} onChange={onChange} readOnly={readOnly} data-auto-grow={autoGrow || undefined} {...props} />
     ) : (

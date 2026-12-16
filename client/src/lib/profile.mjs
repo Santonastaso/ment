@@ -67,3 +67,25 @@ export function attachSkillEvidence(profile, evidence) {
   const skills = (profile.skills || []).map(enrich);
   return { ...profile, skills, skillProgress: profile.skillProgress?.map(enrich) ?? skills };
 }
+
+export function shapeCareer(rows) {
+  // Sort reverse-chronologically by (start_year, start_month) so the latest
+  // role is always first regardless of insertion order. Null months treated
+  // as 0 so they fall behind dated entries within the same year. Null years
+  // get pushed to the bottom of the list.
+  const list = (rows || []).map((c) => ({ ...c, role: c.role_title ?? c.role }));
+  list.sort((a, b) => {
+    const ay = a.start_year ?? -Infinity;
+    const by = b.start_year ?? -Infinity;
+    if (by !== ay) return by - ay;
+    const am = a.start_month ?? 0;
+    const bm = b.start_month ?? 0;
+    if (bm !== am) return bm - am;
+    // Tie-break by end_year descending so an ongoing role wins over a
+    // completed one with the same start.
+    const aey = a.end_year ?? Infinity;
+    const bey = b.end_year ?? Infinity;
+    return bey - aey;
+  });
+  return list;
+}
