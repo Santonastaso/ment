@@ -67,6 +67,7 @@ test('a peer chat has one current state and one set of allowed actions', () => {
 
   const overdue = { ...base, id: 3, status: 'scheduled', scheduled_at: '2026-09-20', created_at: '2026-09-18' };
   const newerClosed = { ...base, id: 4, status: 'cancelled', created_at: '2026-09-29' };
+  assert.equal(peerConversationState([newerClosed, { ...reflected, created_at: '2026-09-10' }], newerClosed, 'viewer', now), 'closed');
   const unfinished = peerSessionFlow([newerClosed, overdue], newerClosed, 'viewer', true, now);
   assert.equal(unfinished.current.id, 3);
   assert.equal(unfinished.stage, 'reflect');
@@ -95,7 +96,7 @@ test('an expired suggestion stops waiting without losing a confirmed appointment
   assert.equal(sessionJourney(proposal, now - 1), 'time_waiting');
   assert.equal(sessionJourney(proposal, now), 'agree_time');
   assert.equal(conversationState(proposal, now), 'needs');
-  assert.equal(sessionJourney({ ...proposal, isMentor: true }, now), 'time_proposed');
+  assert.equal(sessionJourney({ ...proposal, isMentor: true }, now), 'agree_time');
   assert.equal(sessionJourney({ ...proposal, scheduled_at: '2026-10-02' }, now), 'meeting_set');
 });
 

@@ -40,9 +40,10 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     setSaving(true);
     setError('');
     try {
-      await api.put(`/sessions/${session.id}`, meetingFeedback(session, reflection, rating));
-      // The student's answer to "did it help?" feeds the school's impact figure; optional.
-      if (!session.isMentor && benefit) await api.post(`/sessions/${session.id}/benefit`, { answer: benefit });
+      await api.put(`/sessions/${session.id}`, {
+        ...meetingFeedback(session, reflection, rating),
+        ...(!session.isMentor && benefit ? { benefit } : {}),
+      });
       await onSaved();
       close();
     } catch (err) {

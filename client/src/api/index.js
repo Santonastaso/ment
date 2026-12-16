@@ -877,7 +877,10 @@ async function post(url, body = {}, opts = {}) {
 
   if (/^\/sessions\/\d+\/read$/.test(url)) {
     const id = Number(url.split('/')[2]);
-    const { error } = await supabase.rpc('mark_session_read', { p_session_id: id });
+    if (!body.message_id) return ok({ id, read: false });
+    const { error } = await supabase.rpc('mark_chat_read_through', {
+      p_collection: 'sessions', p_thread_id: id, p_message_id: body.message_id,
+    });
     if (error) throw new ApiError(error.message, 404);
     return ok({ id, read: true });
   }
@@ -937,7 +940,10 @@ async function post(url, body = {}, opts = {}) {
   }
   if (/^\/groups\/\d+\/read$/.test(url)) {
     const id = Number(url.split('/')[2]);
-    const { error } = await supabase.rpc('mark_group_read', { p_group_id: id });
+    if (!body.message_id) return ok({ id, read: false });
+    const { error } = await supabase.rpc('mark_chat_read_through', {
+      p_collection: 'groups', p_thread_id: id, p_message_id: body.message_id,
+    });
     if (error) throw new ApiError(error.message, 403);
     return ok({ id, read: true });
   }
@@ -1236,19 +1242,6 @@ async function put(url, body = {}) {
       });
       if (error) throw new ApiError(error.message);
       session = data;
-    } else if (body.status === 'completed') {
-      // Per-role completion: send the matching reflection/rating to the RPC
-      const role = (await supabase.rpc('my_session', { p_session_id: id })).data;
-      const isMentor = role?.mentor_id === viewer.id;
-      const refl = isMentor ? body.mentor_reflection : body.reflection;
-      const rating = isMentor ? body.mentor_rating : body.mentee_rating;
-      const { data, error } = await supabase.rpc('complete_session', {
-        p_session_id: id,
-        p_reflection: refl ?? null,
-        p_rating: rating ?? null,
-      });
-      if (error) throw new ApiError(error.message);
-      session = data;
     } else if (body.status === 'cancelled' || body.status === 'declined') {
       const { data, error } = await supabase.rpc('cancel_session', {
         p_session_id: id, p_status: body.status,
@@ -1268,21 +1261,13 @@ async function put(url, body = {}) {
       if (error) throw new ApiError(error.message);
       session = data;
     } else {
-      // Field-only update (reflection text, rating after-the-fact) — routed
-      // through a security-definer RPC that enforces participant-only,
-      // role-scoped writes. The RPC figures out the caller's role, so we
-      // collapse the mentor/mentee variants into a single reflection +
-      // rating pair.
-      const refl = Object.prototype.hasOwnProperty.call(body, 'mentor_reflection')
-        ? body.mentor_reflection
-        : (Object.prototype.hasOwnProperty.call(body, 'reflection') ? body.reflection : null);
-      const rating = Object.prototype.hasOwnProperty.call(body, 'mentor_rating')
-        ? body.mentor_rating
-        : (Object.prototype.hasOwnProperty.call(body, 'mentee_rating') ? body.mentee_rating : null);
-      const { data, error } = await supabase.rpc('update_session_feedback', {
+      // The database selects the caller's role and saves all answers atomically.
+      if (!('reflection' in body || 'mentor_reflection' in body)) throw new ApiError('invalid_feedback', 400);
+      const { data, error } = await supabase.rpc('save_meeting_feedback', {
         p_session_id: id,
-        p_reflection: refl ?? null,
-        p_rating: rating ?? null,
+        p_reflection: body.mentor_reflection ?? body.reflection ?? null,
+        p_rating: body.mentor_rating ?? body.mentee_rating ?? null,
+        p_benefit: body.benefit ?? null,
       });
       if (error) throw new ApiError(error.message);
       session = data;

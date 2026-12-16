@@ -16,6 +16,15 @@ export default function ForcePasswordChange({ recovery = false }) {
   const { t } = useT();
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  async function leaveSession() {
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch {
+      setError(t('common.signOutFailed'));
+    }
+  }
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [recoveryReady, setRecoveryReady] = useState(!recovery);
@@ -61,8 +70,7 @@ export default function ForcePasswordChange({ recovery = false }) {
       if (recovery) {
         const { error: changeError } = await supabase.auth.updateUser({ password: next });
         if (changeError) throw changeError;
-        await signOut();
-        navigate('/login', { replace: true });
+        await leaveSession();
       } else {
         const { error: changeError } = await supabase.functions.invoke('complete-password-change', {
           body: { password: next },
@@ -108,7 +116,7 @@ export default function ForcePasswordChange({ recovery = false }) {
               {loading ? t('auth.forcePassword.submitting') : t(recovery ? 'auth.recovery.submit' : 'auth.forcePassword.submit')}
             </Button>
           </form>
-          <Button type="button" variant="ghost" className="mt-3 w-full" onClick={async () => { await signOut(); navigate('/login', { replace: true }); }}>
+          <Button type="button" variant="ghost" className="mt-3 w-full" onClick={leaveSession}>
             {t(recovery ? 'auth.recovery.backToSignIn' : 'auth.forcePassword.signOut')}
           </Button>
         </CardContent>

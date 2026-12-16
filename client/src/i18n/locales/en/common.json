@@ -1,4 +1,5 @@
 {
+  "common.signOutFailed": "Sign out failed. You’re still signed in. Try again.",
   "nav.platformAdminRole": "Platform admin",
   "nav.schoolAdminRole": "School admin",
   "nav.navigation": "Navigation",

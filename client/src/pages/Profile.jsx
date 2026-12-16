@@ -409,6 +409,20 @@ export default function Profile() {
     }
   }
 
+  async function handleDeleteCareer(id) {
+    if (careerBusy || !(await confirm(t('profile.career.confirmRemove')))) return;
+    setCareerBusy(true);
+    try {
+      await api.delete(`/users/me/career/${id}`);
+      setProfile(previous => ({ ...previous, career: previous.career.filter(entry => entry.id !== id) }));
+      showToast(t('profile.toast.entryRemoved'));
+    } catch {
+      showToast(t('profile.toast.careerSaveError'));
+    } finally {
+      setCareerBusy(false);
+    }
+  }
+
   async function cvApplied(saved) {
     updateUser(saved);
     await refreshProfile();

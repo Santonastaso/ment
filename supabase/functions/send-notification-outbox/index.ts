@@ -73,13 +73,14 @@ Deno.serve(async (req) => {
   let sent = 0;
   let failed = 0;
   for (const row of rows || []) {
-    const { data: claim } = await sb
+    const { data: claim, error: claimError } = await sb
       .from('notification_outbox')
       .update({ status: 'sending', claimed_at: new Date().toISOString(), attempts: row.attempts + 1 })
       .eq('id', row.id)
       .eq('status', 'queued')
       .select('id')
       .maybeSingle();
+    if (claimError) { failed++; continue; }
     if (!claim) continue;
 
     async function fail(reason: string, retryable = false) {
@@ -102,19 +103,22 @@ Deno.serve(async (req) => {
     let session = null;
     if (row.topic !== 'reflection_reminder' && row.topic !== 'group_join_request_received') {
       const sessionId = Number(payload.session_id);
-      const { data } = await sb.from('sessions')
+      const { data, error: lookupError } = await sb.from('sessions')
         .select('mentor_id, mentee_id, status, scheduled_at, proposed_time_at, proposed_time_by, route_token').eq('id', sessionId).maybeSingle();
+      if (lookupError) { await fail('lookup_failed', true); continue; }
       session = data;
     }
     let message = null;
     if (sessionMessageTopics.has(row.topic)) {
       const messageId = Number(payload.message_id);
       if (Number.isSafeInteger(messageId) && messageId > 0) {
-        const { data } = await sb.from('session_messages')
+        const { data, error: messageError } = await sb.from('session_messages')
           .select('id, session_id, sender_id, kind, created_at, unsent_at').eq('id', messageId).maybeSingle();
+        if (messageError) { await fail('lookup_failed', true); continue; }
         if (data) {
-          const { data: read } = await sb.from('session_reads')
+          const { data: read, error: readError } = await sb.from('session_reads')
             .select('last_read_at').eq('session_id', data.session_id).eq('user_id', row.user_id).maybeSingle();
+          if (readError) { await fail('lookup_failed', true); continue; }
           message = { ...data, last_read_at: read?.last_read_at || null };
         }
       }
@@ -122,11 +126,12 @@ Deno.serve(async (req) => {
     if (row.topic === 'group_join_request_received') {
       const groupId = Number(payload.group_id);
       const requesterId = String(payload.requester_id || '');
-      const { data: membership } = await sb.from('group_members')
+      const { data: membership, error: membershipError } = await sb.from('group_members')
         .select('role').eq('group_id', groupId).eq('user_id', row.user_id)
         .in('role', ['owner', 'admin']).maybeSingle();
-      const { data: request } = await sb.from('group_join_requests')
+      const { data: request, error: requestError } = await sb.from('group_join_requests')
         .select('status, expires_at').eq('group_id', groupId).eq('user_id', requesterId).maybeSingle();
+      if (membershipError || requestError) { await fail('lookup_failed', true); continue; }
       if (!membership || !request || request.status !== 'pending' || new Date(request.expires_at).getTime() <= Date.now()) {
         await fail('not_deliverable');
         continue;
@@ -141,10 +146,14 @@ Deno.serve(async (req) => {
     // Where the member asked to be written to, falling back to the address
     // they sign in with. The two differ whenever the login is a placeholder or
     // an address they no longer control.
-    const [{ data: profile }, { data: authUser }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: authUser, error: authError }] = await Promise.all([
       sb.from('profiles').select('notification_email').eq('id', row.user_id).maybeSingle(),
       sb.auth.admin.getUserById(row.user_id),
     ]);
+    if (profileError || !profile || (authError && !profile.notification_email)) {
+      await fail('recipient_lookup_failed', true);
+      continue;
+    }
     const email = profile?.notification_email || authUser?.user?.email;
     if (!isDeliverableEmail(email, blockedDomains)) {
       await fail(email ? 'recipient_email_blocked' : 'recipient_email_missing');
@@ -171,8 +180,9 @@ Deno.serve(async (req) => {
         await fail(`resend_${response.status}`, [409, 429].includes(response.status) || response.status >= 500);
         continue;
       }
+      const { error: saveError } = await sb.from('notification_outbox').update({ status: 'sent', claimed_at: null, sent_at: new Date().toISOString(), last_error: null }).eq('id', row.id).eq('status', 'sending');
+      if (saveError) { failed++; continue; } // The stale-claim sweep retries with the same idempotency key.
       sent++;
-      await sb.from('notification_outbox').update({ status: 'sent', claimed_at: null, sent_at: new Date().toISOString(), last_error: null }).eq('id', row.id).eq('status', 'sending');
     } catch {
       await fail('resend_network_error', true);
     }

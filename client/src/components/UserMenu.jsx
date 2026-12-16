@@ -15,6 +15,8 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
   const email = session?.user?.email || '';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -44,9 +46,17 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
   }, [open]);
 
   async function handleSignOut() {
-    setOpen(false);
-    await logout();
-    navigate('/login');
+    setSigningOut(true);
+    setLogoutFailed(false);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setLogoutFailed(true);
+      setOpen(true);
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -120,12 +130,13 @@ export default function UserMenu({ compact = false, placement = 'topbar' }) {
           <button
             type="button"
             role="menuitem"
-            onClick={handleSignOut}
+            disabled={signingOut} onClick={handleSignOut}
             className="flex h-10 w-full items-center gap-3 rounded-full px-3 text-sm hover:bg-[var(--control-surface)]"
           >
             <LogOut className="size-5" strokeWidth={2.2} />
             {t('common.signOut')}
           </button>
+          {logoutFailed && <p role="alert" className="p-2 text-sm text-destructive">{t('common.signOutFailed')}</p>}
           <div className="mt-1 flex items-center justify-between border-t border-border px-2.5 pt-2">
             <span className="text-xs text-muted-foreground">{t('common.language')}</span>
             <LanguageSwitcher />

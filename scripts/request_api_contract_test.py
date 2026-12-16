@@ -127,12 +127,16 @@ def check_meeting(student: str, mentor: str, session_id: int) -> None:
         check("a retried message appears once for the other participant",
               sum(row.get("client_id") == message["p_client_id"] for row in rows) == 1)
 
+        status, _ = call("POST", "/rest/v1/rpc/mark_chat_read_through", reader, {
+            "p_collection": "sessions", "p_thread_id": session_id, "p_message_id": rows[-1]["id"]})
+        check("both participants can acknowledge their fetched page", status in (200, 204))
+
     # Advance only the disposable local fixture past its meeting end.
     status, rows = call("PATCH", f"/rest/v1/sessions?id=eq.{session_id}", None,
                         {"scheduled_at": (now - timedelta(hours=2)).isoformat()}, key=SERVICE)
     if status != 200 or len(rows) != 1:
         raise SystemExit(f"Could not advance local meeting: {status}")
-    waiting = rpc(student, "complete_session", p_reflection="Student note", p_rating=4)
+    waiting = rpc(student, "save_meeting_feedback", p_reflection="Student note", p_rating=4, p_benefit="yes")
     check("one reflection leaves the other participant free to respond",
           waiting["status"] == "scheduled" and not rpc(mentor, "my_session").get("reflection"))
     done = rpc(mentor, "complete_session", p_reflection="Mentor note", p_rating=5)
@@ -143,6 +147,10 @@ def check_meeting(student: str, mentor: str, session_id: int) -> None:
           and mine["reflection"] == "Student note" and mine["mentee_rating"] == 4
           and not mine.get("mentor_reflection") and not done.get("reflection")
           and mine.get("mentor_rating") is None and done.get("mentee_rating") is None)
+    cleared = rpc(mentor, "save_meeting_feedback", p_reflection=None, p_rating=None, p_benefit=None)
+    check("clearing private feedback preserves the other person's answer",
+          cleared["mentor_reflection"] == "" and cleared["mentor_rating"] is None
+          and rpc(student, "my_session")["reflection"] == "Student note")
 
 
 def main() -> int:

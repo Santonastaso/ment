@@ -58,7 +58,7 @@ export function useInboxData() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, refreshSessions)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'session_messages' }, refreshSessions)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'session_messages' }, ({ new: row }) => {
-        if (row.unsent_at) refreshSessions();
+        if (row.unsent_at || row.revision) refreshSessions();
       })
       .subscribe();
     const groupChannel = supabase.channel('conversation-group-list')
@@ -66,7 +66,7 @@ export function useInboxData() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, refreshGroups)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, refreshGroups)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages' }, ({ new: row }) => {
-        if (row.unsent_at) refreshGroups();
+        if (row.unsent_at || row.revision) refreshGroups();
       })
       .subscribe();
     return () => {

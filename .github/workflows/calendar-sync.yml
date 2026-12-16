@@ -10,9 +10,8 @@ permissions:
 
 jobs:
   reconcile:
-    # Calendar providers are not configured yet, so the schedule stays off until
-    # they are; a manual run still works. Same switch as notification-outbox.
-    if: github.event_name == 'workflow_dispatch' || vars.CALENDAR_SYNC_ENABLED == 'true'
+    # An explicit pause wins. Otherwise discover readiness before touching the queue.
+    if: github.event_name == 'workflow_dispatch' || vars.CALENDAR_SYNC_ENABLED != 'false'
     environment: production
     runs-on: ubuntu-latest
     concurrency:
@@ -30,6 +29,16 @@ jobs:
             echo '::error::Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.'
             exit 1
           fi
+          status=$(curl --silent --show-error --fail --max-time 20 --retry 2 \
+            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header 'Content-Type: application/json' --data '{"action":"sync_status"}' \
+            "$SUPABASE_URL/functions/v1/calendar-provider")
+          count=$(jq -er '.providers | arrays | length' <<<"$status")
+          if [ "$count" = 0 ]; then
+            echo '::notice::No calendar provider configured. Queue left untouched.'
+            exit 0
+          fi
+          echo "Calendar providers configured: $count"
           curl --silent --show-error --fail-with-body --max-time 120 \
             --retry 2 --retry-delay 5 --retry-all-errors \
             --request POST \

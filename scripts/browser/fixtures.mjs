@@ -96,6 +96,11 @@ function fixtureApi(state, ApiError) {
           .flatMap(session => (state.messages[`/sessions/${session.id}/messages`] || []).map(message => ({ ...message, session_id: session.id })))
           .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id)
           : state.messages[messagePath] || [];
+        if (state.pageMessages) {
+          const before = Number(path.split('?before=')[1]) || Infinity;
+          const visible = rows.filter(row => row.id < before);
+          return { messages: visible.slice(-50), hasMore: visible.length > 50 };
+        }
         return { messages: rows, hasMore: false };
       }
     }
@@ -236,6 +241,7 @@ function fixtureApi(state, ApiError) {
       if (path.startsWith('/discovery/threads')) return {};
       if (/^\/sessions\/\d+$/.test(path)) {
         const session = state.sessions.find(s => s.id === Number(path.split('/')[2]));
+        if (body.benefit) state.benefits = [...(state.benefits || []), { path: path + '/benefit', answer: body.benefit }];
         if (body.edit_request) {
           if (session.status !== 'pending' || session.mentee_id !== state.user.id) throw new ApiError('request_not_editable', 400);
           session.title = body.title;
@@ -273,6 +279,10 @@ function fixtureApi(state, ApiError) {
       state.hiddenPeerIds ||= {};
       state.hiddenPeerIds[state.user.id] = [...new Set([...(state.hiddenPeerIds[state.user.id] || []), peerId])];
       return { id: session.id, deleted: true };
+    }
+    if (method === 'delete' && path.startsWith('/users/me/career/')) {
+      state.profile.career = state.profile.career.filter(entry => entry.id !== Number(path.split('/').at(-1)));
+      return {};
     }
     if (['delete', 'put'].includes(method) && /^\/(sessions|groups)\/\d+\/messages\/\d+$/.test(path)) {
       const pos = path.lastIndexOf('/');
@@ -394,7 +404,7 @@ export const test = base.extend({
           };
           window.fixture.setUser = updateUser;
           const value = { user, session: user ? {user: {email:user.email}} : null, loading:false, pendingAcceptanceCount:0, unreadCounts,
-            updateUser, logout:async()=>updateUser(null), signOut:async()=>updateUser(null),
+            updateUser, logout:async()=>{if(window.fixture.failLogout)throw new Error('offline');updateUser(null)}, signOut:async()=>updateUser(null),
             refreshProfile:async()=>{if(window.fixture.requireFreshAuth&&!window.fixture.authReady)throw new Error('stale_session')},
             signIn:async(email,password)=>{
               const invited = window.fixture.invitedUser;

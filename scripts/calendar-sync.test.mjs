@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 const { build } = createRequire(new URL('../client/package.json', import.meta.url))('esbuild');
 const secret = 'local-test-calendar-secret-32-bytes';
 
-async function handler() {
+async function handler(configured = true) {
   const bundled = await build({
     entryPoints: [fileURLToPath(new URL('../supabase/functions/calendar-provider/index.ts', import.meta.url))],
     bundle: true, write: false, format: 'esm', platform: 'node',
-    banner: { js: `const Deno = { serve: fn => { globalThis.__calendarHandler = fn; }, env: { get: key => ({ CALENDAR_TOKEN_ENCRYPTION_KEY: '${secret}', GOOGLE_CLIENT_ID: 'fixture-client', GOOGLE_CLIENT_SECRET: 'fixture-secret' })[key] || '' } };
+    banner: { js: `const Deno = { serve: fn => { globalThis.__calendarHandler = fn; }, env: { get: key => ({ SUPABASE_SERVICE_ROLE_KEY: 'worker', APP_ORIGIN: '${configured ? 'https://fixture.test' : ''}', CALENDAR_TOKEN_ENCRYPTION_KEY: '${secret}', GOOGLE_CLIENT_ID: 'fixture-client', GOOGLE_CLIENT_SECRET: 'fixture-secret' })[key] || '' } };
       const fetch = (...args) => globalThis.__calendarFixture.fetch(...args);` },
     plugins: [{ name: 'calendar-auth-fixture', setup(builder) {
       builder.onResolve({ filter: /_shared\/index\.ts$/ }, () => ({ path: 'auth', namespace: 'calendar-fixture' }));
@@ -164,4 +164,18 @@ test('calendar status shares the join link with participants and the event link 
   assert.deepEqual((await (await status()).json()).event, { reused: true, join_url: event.join_url, html_url: null });
   user.id = 'other';
   assert.equal((await status()).status, 404);
+});
+
+test('calendar worker checks readiness before claiming pending jobs', async () => {
+  let claimed = 0;
+  globalThis.__calendarFixture = { ctx: { sb: { rpc: async () => { claimed++; return { data: [] }; } } } };
+  for (const ready of [false, true]) {
+    const run = await handler(ready);
+    const call = action => run(new Request('https://fixture.invalid/calendar', {
+      method: 'POST', headers: { authorization: 'Bearer worker' }, body: JSON.stringify({ action }),
+    }));
+    assert.deepEqual((await (await call('sync_status')).json()).providers, ready ? ['google'] : []);
+    assert.equal((await call('drain_sync_queue')).status, ready ? 200 : 503);
+    assert.equal(claimed, ready ? 1 : 0);
+  }
 });

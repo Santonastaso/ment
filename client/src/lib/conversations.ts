@@ -58,15 +58,11 @@ export function peerConversationSessions(sessions: Session[], session: Session, 
 // relationship, otherwise a newer request can hide an older meeting that still
 // needs the member's reflection.
 export function peerConversationState(sessions: Session[], session: Session, viewerId: string, now = Date.now()) {
-  return historyState(peerConversationSessions(sessions, session, viewerId), now);
+  return historyState(peerSessionFlow(sessions, session, viewerId, true, now), now);
 }
 
-function historyState(history: Session[], now: number): InboxState {
-  const states = history.map(item => conversationState(item, now));
-  if (states.includes('needs')) return 'needs';
-  if (states.includes('scheduled')) return 'scheduled';
-  if (states.includes('waiting')) return 'waiting';
-  return states.includes('past') ? 'past' : 'closed';
+function historyState(flow: ReturnType<typeof historyFlow>, now: number): InboxState {
+  return flow.reflection ? 'needs' : flow.current ? conversationState(flow.current, now) : 'closed';
 }
 
 // Group once per snapshot. The lookup also resolves links to older meetings.
@@ -82,10 +78,10 @@ export function indexConversations(sessions: Session[], viewerId: string, now = 
     histories.set(key, history);
     bySession.set(session.id, history);
   }
-  const threads = Array.from(histories.values(), history => ({
-    session: history[0], history, state: historyState(history, now),
-    flow: historyFlow(history, history[0], true, now),
-  }));
+  const threads = Array.from(histories.values(), history => {
+    const flow = historyFlow(history, history[0], true, now);
+    return { session: history[0], history, flow, state: historyState(flow, now) };
+  });
   return { threads, bySession, grouped };
 }
 
@@ -173,7 +169,7 @@ export function sessionJourney(session: Session | null, now = Date.now()) {
     const proposedByViewer = session.isMentor
       ? session.proposed_time_by === session.mentor_id
       : session.proposed_time_by === session.mentee_id;
-    if (proposedByViewer && Date.parse(session.proposed_time_at) <= now) {
+    if (Date.parse(session.proposed_time_at) <= now) {
       return session.scheduled_at ? 'meeting_set' : 'agree_time';
     }
     return proposedByViewer ? 'time_waiting' : 'time_proposed';
