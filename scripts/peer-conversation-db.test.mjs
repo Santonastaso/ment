@@ -60,6 +60,25 @@ test('peer history stays continuous and archiving is private and reversible', as
     sessions = (await db.query('select my_sessions() value')).rows[0].value;
     assert.equal(sessions.find(session => session.id === 1).conversation_archived, false);
 
+    await db.exec(`
+      create table group_members(group_id bigint, user_id uuid);
+      create table group_messages(id bigint, group_id bigint, created_at timestamptz);
+      create table group_reads(group_id bigint, user_id uuid, last_read_at timestamptz, primary key(group_id,user_id));
+      insert into group_members values (9, '${viewer}');
+      insert into group_messages values (5,9,'2026-01-01'),(6,9,'2026-01-02');
+      update session_messages set created_at = '2026-01-01'::date + id::int;
+    `);
+    await db.exec(await readFile(new URL('../supabase/migrations/20261217111000_chat_read_through.sql', import.meta.url), 'utf8'));
+    const read = (kind, thread, id) => db.query('select mark_chat_read_through($1,$2,$3)', [kind, thread, id]);
+    await assert.rejects(read('sessions', 1, 3), /not_found/);
+    await assert.rejects(read('groups', 8, 5), /not_found/);
+    await read('groups', 9, 5);
+    assert.equal((await db.query("select last_read_at < '2026-01-02' as bounded from group_reads")).rows[0].bounded, true);
+    await read('sessions', 2, 1);
+    assert.equal((await db.query("select count(*)::int as n from session_reads where last_read_at < '2026-01-03'")).rows[0].n, 2);
+    await read('sessions', 1, 2);
+    await read('sessions', 1, 1);
+    assert.equal((await db.query("select count(*)::int as n from session_reads where last_read_at = '2026-01-03'")).rows[0].n, 2);
     await db.query('select mark_session_read(1)');
     assert.equal((await db.query('select count(*)::int value from session_reads')).rows[0].value, 2);
 

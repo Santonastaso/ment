@@ -41,8 +41,7 @@ export default function SessionLifecycleCard({ session, stage, canSchedule, onRe
       ? t('conversations.journey.requestSentWithTime', { date: time })
       : t('conversations.journey.requestSentBody'),
     agree_time: proposalExpired ? t('conversations.journey.timeWaitingExpired') : t('conversations.journey.agreeTimeBody'),
-    time_proposed: proposalExpired ? t('conversations.journey.timeExpired')
-      : session.scheduled_at ? t('conversations.journey.timeProposedChange', { date: time }) : t('conversations.journey.timeProposedNew'),
+    time_proposed: session.scheduled_at ? t('conversations.journey.timeProposedChange', { date: time }) : t('conversations.journey.timeProposedNew'),
     time_waiting: t('conversations.journey.timeWaitingBody', { date: formatDayTime(session.proposed_time_at, lang) }),
   };
 
@@ -52,7 +51,7 @@ export default function SessionLifecycleCard({ session, stage, canSchedule, onRe
         <div className="conversation-lifecycle-copy">
           <strong>{titles[stage] || conversationStatusLabel(session, t)}</strong>
           {descriptions[stage] && <span>{descriptions[stage]}</span>}
-          {time && (stage === 'time_waiting' || (stage === 'time_proposed' && proposalExpired)) &&
+          {time && stage === 'time_waiting' &&
             <span>{t('conversations.confirmedTime', { date: time })}</span>}
         </div>
         {!editing && (join || stage !== 'in_progress') && <div className="conversation-lifecycle-actions">
@@ -61,9 +60,7 @@ export default function SessionLifecycleCard({ session, stage, canSchedule, onRe
           {stage === 'request_sent' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onEdit}>{t('conversations.editRequest')}</Button>}
           {stage === 'agree_time' && <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.setTime')}</Button>}
           {stage === 'time_proposed' && <>
-            {proposalExpired
-              ? <Button type="button" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.proposeTime')}</Button>
-              : <Button type="button" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(true, session)}>{t('conversations.journey.acceptProposedTime')}</Button>}
+            <Button type="button" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(true, session)}>{t('conversations.journey.acceptProposedTime')}</Button>
             <Button type="button" variant="outline" size="sm" disabled={busy || !session.proposal_revision} onClick={() => onRespondTime(false, session)}>{t('conversations.journey.declineProposedTime')}</Button>
           </>}
           {stage === 'time_waiting' && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onSchedule}>{t('conversations.journey.changeProposal')}</Button>}

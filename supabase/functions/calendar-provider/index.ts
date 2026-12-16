@@ -43,6 +43,13 @@ async function verifyState(state: string, userId: string, provider: Provider) {
   return parsed.userId === userId && parsed.provider === provider && Number(parsed.expires) > Date.now();
 }
 
+function configuredProviders() {
+  return (['google', 'microsoft'] as Provider[]).filter(item => {
+    try { providerConfig(item); return !!appOrigin() && (Deno.env.get('CALENDAR_TOKEN_ENCRYPTION_KEY') || '').length >= 32; }
+    catch { return false; }
+  });
+}
+
 function providerConfig(provider: Provider) {
   if (provider === 'google') {
     const clientId = Deno.env.get('GOOGLE_CLIENT_ID');
@@ -141,7 +148,11 @@ Deno.serve(async (req) => {
     const action = String(body.action || 'status');
     const provider = body.provider;
 
+    if (serviceRequest && action === 'sync_status') {
+      return jsonOk({ providers: configuredProviders() });
+    }
     if (serviceRequest && action === 'drain_sync_queue') {
+      if (!configuredProviders().length) return jsonError('calendar_not_configured', 503);
       const sb = adminClient();
       const { data: jobs, error } = await sb.rpc('claim_calendar_sync_jobs', { p_limit: 20 });
       if (error) return jsonError('calendar_job_claim_failed', 500);
@@ -180,10 +191,7 @@ Deno.serve(async (req) => {
     if (action === 'status') {
       const { data, error } = await ctx.sb.from('calendar_connections').select('provider,provider_email,token_expires_at').eq('user_id', ctx.user.id);
       if (error) return jsonError('calendar_status_failed', 500);
-      const providers = (['google', 'microsoft'] as Provider[]).filter(item => {
-        try { providerConfig(item); return !!appOrigin() && (Deno.env.get('CALENDAR_TOKEN_ENCRYPTION_KEY') || '').length >= 32; }
-        catch { return false; }
-      });
+      const providers = configuredProviders();
       const sessionId = Number(body.session_id);
       let event = null;
       if (Number.isSafeInteger(sessionId) && sessionId > 0) {

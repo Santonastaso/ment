@@ -1,4 +1,5 @@
 {
+  "common.signOutFailed": "La déconnexion a échoué. Votre session est toujours active. Réessayez.",
   "nav.platformAdminRole": "Admin de la plateforme",
   "nav.schoolAdminRole": "Admin de l’établissement",
   "nav.navigation": "Navigation",

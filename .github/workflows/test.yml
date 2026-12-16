@@ -277,6 +277,23 @@ jobs:
           supabase link --project-ref "$project_ref"
           supabase functions deploy --project-ref "$project_ref"
 
+      - name: Check calendar worker readiness without sending invites
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CALENDAR_SYNC_ENABLED: ${{ vars.CALENDAR_SYNC_ENABLED }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --fail --max-time 20 --retry 4 --retry-all-errors \
+            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header 'Content-Type: application/json' --data '{"action":"sync_status"}' \
+            "$SUPABASE_URL/functions/v1/calendar-provider")
+          count=$(jq -er '.providers | arrays | length' <<<"$status")
+          echo "Calendar providers configured: $count"
+          if [ "$CALENDAR_SYNC_ENABLED" = false ]; then
+            echo '::notice::Calendar reconciliation is explicitly paused.'
+          fi
+
       - name: Verify linked database
         id: production-lint
         env:

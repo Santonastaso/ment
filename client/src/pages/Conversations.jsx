@@ -102,6 +102,8 @@ export default function Conversations() {
   const [failedThread, setFailedThread] = useState('');
   const [retryThread, setRetryThread] = useState(0);
   const [loadedThreadKey, setLoadedThreadKey] = useState('');
+  // Only fully fetched pages advance this cursor. Realtime inserts may skip a gap.
+  const snapshotEnds = useRef(new Map());
   const messageCacheRef = useRef(new Map());
   // An older load must never bring back text after a removal in this view.
   const changedRowsRef = useRef(new Map());
@@ -255,7 +257,20 @@ export default function Conversations() {
     const query = before ? `?before=${before}` : '';
     const { data } = await api.get(`/${kind}s/${id}/messages${query}`);
     if (activeThreadRef.current !== key) return;
-    const rows = preserveMessageChanges(key, data.messages);
+    const previousEnd = snapshotEnds.current.get(key);
+    const pages = [data.messages];
+    let page = data;
+    if (!before && previousEnd !== undefined) {
+      while (page.hasMore && page.messages[0]?.id > previousEnd) {
+        const cursor = page.messages[0].id;
+        page = (await api.get(`/${kind}s/${id}/messages?before=${cursor}`)).data;
+        if (activeThreadRef.current !== key) return;
+        if (!page.messages.length || page.messages.at(-1).id >= cursor) throw new Error('invalid_history_cursor');
+        pages.push(page.messages);
+      }
+    }
+    const rows = preserveMessageChanges(key, pages.reverse().flat());
+    if (!before) snapshotEnds.current.set(key, Math.max(snapshotEnds.current.get(key) || 0, rows.at(-1)?.id || 0));
     const pending = pendingMessage(window.sessionStorage, user?.id, key);
     if (pending && rows.some(item => item.client_id === pending.id)) {
       finishPendingMessage(window.sessionStorage, user?.id, key, pending.id);
@@ -273,7 +288,7 @@ export default function Conversations() {
       preserveReadingPosition();
       setMessages((current) => mergeLatestMessages(current, rows));
     }
-    if (initial || before) setHasOlder(data.hasMore);
+    if (before || (initial && previousEnd === undefined)) setHasOlder(page.hasMore);
     return rows;
   }
 
@@ -354,7 +369,7 @@ export default function Conversations() {
       if (!visible() || !loaded || marker === lastRead) return;
       lastRead = marker;
       try {
-        await api.post(`/${kind}s/${id}/read`, {});
+        await api.post(`/${kind}s/${id}/read`, { message_id: marker });
         await refreshUnreadCounts();
       } catch {
         if (lastRead === marker) lastRead = null;
@@ -371,7 +386,7 @@ export default function Conversations() {
         loaded = true;
         setFailedThread('');
         setLoadedThreadKey(threadKey);
-        await markRead(rows.at(-1)?.id ?? 'empty');
+        await markRead(rows.at(-1)?.id ?? 0);
       } catch {
         if (active()) {
           setFailedThread(threadKey);
@@ -391,8 +406,8 @@ export default function Conversations() {
         if (group && !name) { void refresh(); return; }
         preserveReadingPosition();
         setMessages(current => appendMessage(current, group ? { ...row, sender_name: name } : row));
-        if (!loaded) retry = true;
-        else if (row.sender_id !== user?.id) void markRead(row.id);
+        if (!loaded || refreshing) retry = true;
+        else if (connected && row.sender_id !== user?.id) void markRead(row.id);
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: `${kind}_messages`, filter }, ({ new: row }) => {
         if (!active() || (!row.unsent_at && !row.revision)) return;
@@ -561,6 +576,7 @@ export default function Conversations() {
   }
 
   async function toggleArchive() {
+    const key = threadKey;
     if (!selected || archiving) return;
     const archived = !selected.conversation_archived;
     setArchiving(true);
@@ -568,9 +584,10 @@ export default function Conversations() {
     try {
       await api.post(`/sessions/${selected.id}/archive`, { archived });
       await loadSessions();
+      if (activeThreadRef.current !== key) return;
       navigate(archived ? '/conversations?filter=archived' : sessionPath(selected));
     } catch (requestError) {
-      setError(errorMessage(requestError, t, t('conversations.error')));
+      if (activeThreadRef.current === key) setError(errorMessage(requestError, t, t('conversations.error')));
     } finally { setArchiving(false); }
   }
 
@@ -615,6 +632,7 @@ export default function Conversations() {
   }
 
   async function deleteConversation() {
+    const key = threadKey;
     if (!selected || deleting) return;
     if (!(await confirm(t('conversations.deleteConfirm')))) return;
     setDeleting(true);
@@ -622,9 +640,10 @@ export default function Conversations() {
     try {
       await api.delete(`/sessions/${selected.id}/delete`);
       await loadSessions();
+      if (activeThreadRef.current !== key) return;
       closeThread();
     } catch (requestError) {
-      setError(errorMessage(requestError, t, t('conversations.error')));
+      if (activeThreadRef.current === key) setError(errorMessage(requestError, t, t('conversations.error')));
     } finally { setDeleting(false); }
   }
 

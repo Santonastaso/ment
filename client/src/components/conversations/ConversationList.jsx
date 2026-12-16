@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useT } from '../../i18n/index.jsx';
 import { cn } from '../../lib/utils.js';
 import { sessionPath, groupPath } from '../../lib/conversationLinks.mjs';
-import { CONVERSATION_FILTERS as FILTERS, visibleThreads, conversationState as rowState, conversationUnreadCount } from '../../lib/conversations.ts';
+import { CONVERSATION_FILTERS as FILTERS, visibleThreads, conversationUnreadCount } from '../../lib/conversations.ts';
 import { Avatar, AvatarFallback } from '../ui/avatar.jsx';
 import { Button } from '../ui/button.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
@@ -119,7 +119,7 @@ export default memo(function ConversationList({ threads, groups, filter, phone, 
           const session = item.data;
           const peer = otherPerson(session, user?.id);
           const { history: threadSessions, flow: rowFlow } = item.thread;
-          const state = rowState(rowFlow.current);
+          const state = item.thread.state;
           const reflectionSession = rowFlow.reflection;
           const unreadCount = conversationUnreadCount(threadSessions, unreadCounts.sessionMessages);
           return (

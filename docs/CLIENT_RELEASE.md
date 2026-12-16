@@ -35,10 +35,9 @@ member records.
 - Before broad invitations, verify `RESEND_API_KEY`, sender domain, and
   notification recipients. A changed notification address remains inactive
   until the member confirms its link.
-- Leave the GitHub Actions variable `CALENDAR_SYNC_ENABLED` unset until the
-  calendar provider secrets are set and the repository has `SUPABASE_URL` and
-  `SUPABASE_SERVICE_ROLE_KEY`. Set it to `true` only after a successful manual
-  `calendar-sync` run to enable the 5-minute schedule.
+- The five-minute calendar workflow checks provider configuration before claiming work.
+  Set `CALENDAR_SYNC_ENABLED` to `false` to pause scheduled reconciliation.
+  Manual runs check configuration even while the schedule is paused.
 
 ## 2. Staging verification
 
