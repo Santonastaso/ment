@@ -22,7 +22,7 @@
     "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.8",
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "1.65.2",
     "supabase": "2.119.0",
     "typescript": "5.9.3"
