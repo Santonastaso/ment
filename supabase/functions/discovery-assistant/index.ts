@@ -678,6 +678,8 @@ async function handle(req: Request): Promise<Response> {
   let query = spoken;
   let requestForMatch = query;
   let nearestOnly = false;
+  // The clarify model judged that nothing in the network does what was asked.
+  let outsideCoverage = false;
   let nearestTerms: string[] = [];
   let relatedTerms: string[] = [];
   let anchorTerms: string[] = [];
@@ -883,6 +885,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
       });
       const rawDecision = result.value?.decision;
       const decision = rawDecision === 'ready' ? 'ready' : rawDecision === 'no_match' ? 'no_match' : 'clarify';
+      outsideCoverage = decision === 'no_match';
 
       // Nothing in the network could serve this. Say so now rather than
       // narrowing a search that has no possible answer.
@@ -1465,7 +1468,11 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
   locationFilterApplied = narrowed.active.includes('place');
   departmentFilterApplied = Boolean(requiredDepartment) && narrowed.active.includes('subject');
   const relaxedParts = narrowed.relaxed.filter((key) => key !== 'subject');
-  if (action === 'chat' && !recipientRole && !recipientAsked && candidates.some((person) => person.role === 'student')
+  // Who to meet is only worth asking once the request itself has real
+  // answers. Asking it before saying "nobody here teaches cooking" spends the
+  // user's turn on a question whose answer changes nothing.
+  const exactPeopleExist = !nearestOnly && !outsideCoverage && narrowed.relaxed.length === 0;
+  if (action === 'chat' && exactPeopleExist && !recipientRole && !recipientAsked && candidates.some((person) => person.role === 'student')
     && candidates.some((person) => person.role === 'alumnus')) {
     const question = RECIPIENT_QUESTION[language] || RECIPIENT_QUESTION.English;
     const threadId = await saveTurn({

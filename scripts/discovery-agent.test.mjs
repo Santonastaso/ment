@@ -51,6 +51,18 @@ test('the member describing themselves as a student does not silently filter out
   assert.match(result.clarification, /student or an alumnus/);
 });
 
+test('a request nobody here can serve is answered before asking who to meet', async () => {
+  const student = { ...finance, id: 'student-peer', role: 'student' };
+  const alumnus = { ...finance, id: 'alumnus-peer', role: 'alumnus' };
+  const fixture = discoveryFixture({ candidates: [student, alumnus], responses: [
+    { decision: 'no_match', no_match_reason: 'Nobody here teaches cooking.', named_subject: 'cook', search_request: 'Someone who can teach me to cook' },
+    { outcome: 'no_match', no_match_reason: 'Nobody here teaches cooking.', matches: [] },
+  ] });
+  const result = await request(fixture, { action: 'chat', query: 'I am looking for someone who can teach me to cook', lang: 'en' });
+  assert.doesNotMatch(result.clarification || '', /student or an alumnus/);
+  assert.equal(fixture.thread.turns.some((turn) => turn.stage === 'recipient'), false);
+});
+
 test('topic changes reach the model as separate turns and the matcher uses its resolved goal', async () => {
   const turns = [{ role: 'user', content: 'Find a nurse' }, { role: 'assistant', kind: 'clarification', content: 'Which specialty?' }];
   const fixture = discoveryFixture({ turns, responses: [{ decision: 'ready', search_request: 'Financial modelling' }, directMatch] });
