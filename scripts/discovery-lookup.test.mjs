@@ -55,11 +55,11 @@ test('the model cannot veto an exact match', async () => {
 
 test('an absent subject goes to its nearest terms, and invented terms are discarded', async () => {
   const fixture = discoveryFixture({ responses: [
-    { decision: 'ready', search_request: 'audit', named_subject: 'audit', matching_terms: [], nearest_terms: ['Financial modelling', 'Invented Term'] },
+    { decision: 'ready', search_request: 'audit', named_subject: 'audit', subject_label: 'anyone in audit', matching_terms: [], nearest_terms: ['Financial modelling', 'Invented Term'] },
     { outcome: 'no_match', matches: [], no_match_reason: 'Nobody here works in audit.' },
   ] });
   const result = await throughScope(fixture, 'someone in audit', (question) => {
-    assert.match(question.clarification, /^I couldn't find anyone working in audit here\. Could one of these nearby areas do the trick\?/);
+    assert.match(question.clarification, /^I couldn't find anyone in audit here\. Could one of these nearby areas do the trick\?/);
     assert.deepEqual(question.suggestions.map((c) => c.label), ['Financial modelling', 'Show me the closest']);
   });
   assert.equal(result.clarification, '');
@@ -227,7 +227,17 @@ test('a close match names what is missing and what is close, in the singular', a
     { outcome: 'no_match', matches: [] },
   ] });
   const result = await throughScope(fixture, 'someone in audit');
-  assert.match(result.message, /^I couldn't find anyone working in audit here, but this person has a background in financial modelling/);
+  assert.match(result.message, /^I couldn't find an exact match, but this person has a background in financial modelling/);
+});
+
+test('the user\'s raw words are never pasted into a sentence where they do not fit', async () => {
+  const fixture = discoveryFixture({ responses: [
+    { decision: 'no_match', search_request: 'how to code', named_subject: 'how to code', matching_terms: [], nearest_terms: ['Financial modelling'] },
+    { outcome: 'no_match', matches: [] },
+  ] });
+  const result = await throughScope(fixture, 'can you teach me how to code?');
+  const said = [result.message, result.clarification, result.no_match_reason, ...fixture.thread.turns.map((turn) => turn.content)].join(' ');
+  assert.doesNotMatch(said, /working in how to code|in ambito how to code|travaille en how to code/i);
 });
 
 test('a no-match invites a more specific request instead of stopping', async () => {
@@ -568,14 +578,14 @@ const shownStrategy = [
     matches: [{ id: strategist.id, name: strategist.name }] },
 ];
 
-for (const [label, message, subject] of [
-  ['"what about construction instead"', 'What about somebody in construction instead?', /construction/],
-  ['"try the angle of real estate"', 'yes, try the angle of real estate', /real estate/],
-  ['"anything related to law"', 'anything related to law?', /law/],
+for (const [label, message, subject, phrase] of [
+  ['"what about construction instead"', 'What about somebody in construction instead?', /construction/, 'anyone in construction'],
+  ['"try the angle of real estate"', 'yes, try the angle of real estate', /real estate/, 'anyone in real estate'],
+  ['"anything related to law"', 'anything related to law?', /law/, 'anyone working in law'],
 ]) {
   test(`a new subject drops the old topic: ${label}`, async () => {
     const fixture = discoveryFixture({ candidates: [strategist, operator], turns: shownStrategy, responses: [
-      clarify({ named_subject: 'strategic consulting', search_request: 'strategic consulting with a twist' }),
+      clarify({ named_subject: 'strategic consulting', search_request: 'strategic consulting with a twist', subject_label: phrase }),
       { outcome: 'no_match', matches: [] },
     ] });
     const result = await say(fixture, message, 'thread');
@@ -588,16 +598,26 @@ for (const [label, message, subject] of [
   });
 }
 
+test('a stale phrase about the old subject is not used after a change of subject', async () => {
+  const fixture = discoveryFixture({ candidates: [strategist, operator], turns: shownStrategy, responses: [
+    clarify({ named_subject: 'strategic consulting', search_request: 'strategic consulting', subject_label: 'anyone in strategic consulting' }),
+    { outcome: 'no_match', matches: [] },
+  ] });
+  const result = await say(fixture, 'What about somebody in construction instead?', 'thread');
+  const [gapSentence] = result.no_match_reason.split(' — ');
+  assert.equal(gapSentence, "I couldn't find an exact match");
+});
+
 test('pushback searches again without the people already shown', async () => {
   const turns = [
     { role: 'user', content: 'What about somebody in construction instead?' },
     { role: 'assistant', kind: 'matches', framed: true, content: 'I couldn\'t find anyone working in construction here.', search_request: 'What about somebody in construction instead?', department: '', location: '',
       matches: [{ id: operator.id, name: operator.name }] },
   ];
-  const fixture = discoveryFixture({ candidates: [strategist, operator], turns, responses: [clarify(), { outcome: 'no_match', matches: [] }] });
+  const fixture = discoveryFixture({ candidates: [strategist, operator], turns, responses: [clarify({ subject_label: 'anyone in construction' }), { outcome: 'no_match', matches: [] }] });
   const result = await say(fixture, 'none of these have anything to do with construction', 'thread');
   assert.ok(!offered(fixture, 1).includes(operator.id), 'the rejected person is not offered again');
-  assert.match(result.no_match_reason, /^Sorry about that — nobody here works in construction directly/);
+  assert.match(result.no_match_reason, /^Sorry about that — I couldn't find anyone in construction here/);
 });
 
 test('switching while answering our own question restarts the funnel on the new subject', async () => {

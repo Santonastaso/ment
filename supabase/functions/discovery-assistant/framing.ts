@@ -54,9 +54,11 @@ const COPY: Record<string, Copy> = {
     ],
     missing: (gap) => {
       if (gap.kind === 'subject') {
-        return gap.role
-          ? `I couldn't find anyone working as ${/^[aeiou]/i.test(gap.value) ? 'an' : 'a'} ${gap.value} here`
-          : `I couldn't find anyone working in ${gap.value} here`;
+        // Only a role the user named with an article ("a painter") can be
+        // put back into a sentence safely. Any other raw subject ("cook",
+        // "how to code") reads as broken English, so it is never echoed; the
+        // model's checked subject_label covers that case as a 'phrase' gap.
+        if (gap.role) return `I couldn't find anyone working as ${/^[aeiou]/i.test(gap.value) ? 'an' : 'a'} ${gap.value} here`;
       }
       if (gap.kind === 'phrase') return `I couldn't find ${gap.value} here`;
       if (gap.kind === 'company') return `I couldn't find anyone who has worked at ${gap.value}`;
@@ -104,9 +106,7 @@ const COPY: Record<string, Copy> = {
     ],
     missing: (gap) => {
       if (gap.kind === 'subject') {
-        return gap.role
-          ? `Non ho trovato nessuno che lavori come ${gap.value}`
-          : `Non ho trovato nessuno che lavori in ambito ${gap.value}`;
+        if (gap.role) return `Non ho trovato nessuno che lavori come ${gap.value}`;
       }
       if (gap.kind === 'phrase') return `Non ho trovato ${gap.value} qui`;
       if (gap.kind === 'company') return `Non ho trovato nessuno che abbia lavorato in ${gap.value}`;
@@ -154,9 +154,7 @@ const COPY: Record<string, Copy> = {
     ],
     missing: (gap) => {
       if (gap.kind === 'subject') {
-        return gap.role
-          ? `Je n'ai trouvé personne qui travaille comme ${gap.value}`
-          : `Je n'ai trouvé personne qui travaille en ${gap.value}`;
+        if (gap.role) return `Je n'ai trouvé personne qui travaille comme ${gap.value}`;
       }
       if (gap.kind === 'phrase') return `Je n'ai pas trouvé ${gap.value} ici`;
       if (gap.kind === 'company') return `Je n'ai trouvé personne ayant travaillé chez ${gap.value}`;
@@ -554,19 +552,22 @@ export function frameSomeRepeated(language: string, fresh: number) {
   return (SOME_REPEATED[language] || SOME_REPEATED.English)(fresh);
 }
 
-const REJECTED_NONE: Record<string, (subject: string) => string> = {
-  English: (subject) => subject
-    ? `Sorry about that — nobody here works in ${subject} directly, so those were only the closest I could find. Want me to try a different angle?`
+// Only the model's checked subject_label names the subject here. The user's
+// raw words are never echoed: "nobody here works in how to code directly" is
+// the kind of sentence that makes the assistant sound broken.
+const REJECTED_NONE: Record<string, (label: string) => string> = {
+  English: (label) => label
+    ? `Sorry about that — I couldn't find ${label} here, so those were only the closest people. Want me to try a different angle?`
     : 'Sorry about that — those were the closest I could find. Want me to try a different angle?',
-  Italian: (subject) => subject
-    ? `Scusa, hai ragione: qui nessuno lavora direttamente in ambito ${subject}, quelle erano solo le persone più vicine. Vuoi che provi da un’altra angolazione?`
+  Italian: (label) => label
+    ? `Scusa: non ho trovato ${label} qui, quelle erano solo le persone più vicine. Vuoi che provi da un’altra angolazione?`
     : 'Scusa: quelle erano le persone più vicine che ho trovato. Vuoi che provi da un’altra angolazione?',
-  French: (subject) => subject
-    ? `Désolé — personne ici ne travaille directement en ${subject}, c’étaient seulement les profils les plus proches. Voulez-vous que j’essaie sous un autre angle ?`
+  French: (label) => label
+    ? `Désolé — je n'ai pas trouvé ${label} ici, c’étaient seulement les profils les plus proches. Voulez-vous que j’essaie sous un autre angle ?`
     : 'Désolé — c’étaient les profils les plus proches que j’ai trouvés. Voulez-vous que j’essaie sous un autre angle ?',
 };
-export function frameRejectedNone(language: string, subject: string) {
-  return (REJECTED_NONE[language] || REJECTED_NONE.English)(inSentence(subject));
+export function frameRejectedNone(language: string, label = '') {
+  return (REJECTED_NONE[language] || REJECTED_NONE.English)(label);
 }
 
 const CLARIFIED: Record<string, (one: boolean) => string> = {
