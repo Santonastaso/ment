@@ -13,7 +13,7 @@ import { departmentChoices, frameChat, frameExhausted, frameNarrow, frameNoMatch
 import { keepsFacts, repeats, sameOpening, VOICE_PROMPT, withoutRepeats } from './voice.ts';
 import { NO_PARTS, narrowStepwise, negatedWords, readParts, withoutExcluded, type Filter, type Parts } from './request.ts';
 
-const PROMPT_VERSION = 'discovery-v26';
+const PROMPT_VERSION = 'discovery-v27';
 
 // Written here rather than by the model, so the gap names the place the user
 // actually typed instead of drifting to a vaguer sentence about seniority.
@@ -678,8 +678,6 @@ async function handle(req: Request): Promise<Response> {
   let query = spoken;
   let requestForMatch = query;
   let nearestOnly = false;
-  // The clarify model judged that nothing in the network does what was asked.
-  let outsideCoverage = false;
   let nearestTerms: string[] = [];
   let relatedTerms: string[] = [];
   let anchorTerms: string[] = [];
@@ -692,7 +690,6 @@ async function handle(req: Request): Promise<Response> {
   // People already shown, for "more options", and how to word what follows.
   let excludeIds = new Set<string>();
   let followUp: '' | 'more' | 'reject' = '';
-  let rejectedSubject = '';
   let subjectLabel = '';
   let refineFallback: Array<Record<string, unknown>> = [];
   // Cities a named region or country stands for; empty for a single city.
@@ -857,7 +854,7 @@ Do not broaden explicit professions or domains into adjacent ones. For example, 
 "ruled_out_places": every place the user does NOT want people in ("not in London", "pas en France", "tranne Milano", "outside the UK"), each copied exactly as they wrote it. Read every turn: a place ruled out earlier stays ruled out until the user asks for it or says anywhere is fine. Saying of the people shown that they are not somewhere ("they are not in China") is a complaint that they wanted that place, not a ruling out. [] when none.
 "exclude_locations": every entry of coverage.locations that lies in a place listed in ruled_out_places, copied exactly from the coverage: the city itself, or each listed city inside a ruled-out country or region. [] when none.
 "follow_up": only when "shown_context" is not null, meaning people were already shown for that search: how the latest message relates to it. "narrow" when it keeps the same subject and adds, changes or removes a detail, such as a place, seniority, experience or employer, or asks for close or similar matches ("any close match in Europe?", "someone more senior?", "anywhere is fine"). "more" when it asks for more or other people for the same search. "reject" when it says the people shown are wrong. "new" when it names a different field, role or skill to look for. Words that describe the search itself, such as close match, similar, options or trends, are never a new subject. Empty when shown_context is null.
-"subject_label": a short, natural phrase in the reply language that completes the sentence "I couldn't find ___ here", describing what the user is looking for in their own terms -- for example "anyone in construction" or "a CFO who is still a student". At most eight words. Never add a place, language or detail they did not give. Empty when they named nothing.
+"subject_label": a short, natural phrase in the reply language that completes the sentence "I couldn't find ___ here", describing what the user is looking for in their own terms -- for example "anyone in construction", "a CFO who is still a student", "anyone who teaches cooking" or "anyone who can teach you to code". It must read as correct, professional ${language} once inserted: never paste their words in where they do not fit grammatically ("anyone working in how to code" is wrong). Reuse their own words for the subject. At most eight words. Never add a place, language or detail they did not give. Fill it whenever they named something to look for; empty only when they named nothing.
 "parts": the request split into what they want ONE person to be. Copy each value from the user's own words, in their language:
   "role": the job or title they asked for, or empty.
   "seniority": "junior", "mid" or "senior" only when they said so, else empty.
@@ -885,7 +882,6 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
       });
       const rawDecision = result.value?.decision;
       const decision = rawDecision === 'ready' ? 'ready' : rawDecision === 'no_match' ? 'no_match' : 'clarify';
-      outsideCoverage = decision === 'no_match';
 
       // Nothing in the network could serve this. Say so now rather than
       // narrowing a search that has no possible answer.
@@ -1055,6 +1051,9 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
       const knownWord = (word: string) => knownWords.some((other) => other === word || (other.length >= 5 && word.length >= 5 && other.slice(0, 5) === word.slice(0, 5)));
       subjectLabel = label && wordsOf(label).length <= 8 && contentWords(label).length > 0 && contentWords(label).every(knownWord)
         && withoutExcluded(label, parts.exclude) === label
+        // After a change of subject the phrase must describe the new one; every
+        // word of a stale "anyone in strategic consulting" is still the user's.
+        && (!topicShift || groundedInLatest(label))
         && !/\b(database|profile|candidate|network|coverage|json)\b/i.test(label) ? label : '';
       const subjectWithin = (name: string) => !namedSubject || contentWords(namedSubject).every((word) => wordsOf(name).includes(word));
       const lastResults = priorTurns.map((turn) => turn.role === 'assistant' && (turn.kind === 'matches' || turn.kind === 'no_match')).lastIndexOf(true);
@@ -1159,7 +1158,6 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
           .flatMap((turn) => Array.isArray(turn.matches) ? turn.matches.map((match: { id?: string }) => String(match?.id || '')) : []);
         excludeIds = new Set(shownBefore.filter(Boolean));
         followUp = 'reject';
-        rejectedSubject = namedSubject || latestSubjectWords.slice(0, 3).join(' ');
         if (latestSubjectWords.length) {
           requestForMatch = latestRaw;
         } else {
@@ -1468,18 +1466,6 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
   locationFilterApplied = narrowed.active.includes('place');
   departmentFilterApplied = Boolean(requiredDepartment) && narrowed.active.includes('subject');
   const relaxedParts = narrowed.relaxed.filter((key) => key !== 'subject');
-  // Who to meet is only worth asking once the request itself has real
-  // answers. Asking it before saying "nobody here teaches cooking" spends the
-  // user's turn on a question whose answer changes nothing.
-  const exactPeopleExist = !nearestOnly && !outsideCoverage && narrowed.relaxed.length === 0;
-  if (action === 'chat' && exactPeopleExist && !recipientRole && !recipientAsked && candidates.some((person) => person.role === 'student')
-    && candidates.some((person) => person.role === 'alumnus')) {
-    const question = RECIPIENT_QUESTION[language] || RECIPIENT_QUESTION.English;
-    const threadId = await saveTurn({
-      kind: 'clarification', stage: 'recipient', content: question, search_request: requestForMatch,
-    });
-    return answer({ matches: [], clarification: question, suggestions: [], thread_id: threadId });
-  }
   if (narrowed.relaxed.includes('company')) {
     nearestOnly = true;
     gapState = { kind: 'company', value: companyFilter, role: false };
@@ -1498,7 +1484,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
       const threadId = await saveTurn({ kind: 'matches', content: message, framed: true, search_request: requestForMatch, matches: refineFallback, nearest: true });
       return answer({ matches: refineFallback, clarification: '', nearest: true, message, no_match_reason: message, resolved_request: requestForMatch, thread_id: threadId });
     }
-    const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, rejectedSubject)
+    const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, subjectLabel)
       : followUp === 'more' ? frameExhausted(language) : EMPTY_POOL_MESSAGES[language], query, recentReplies);
     const threadId = await saveTurn({ kind: 'no_match', content: reason, search_request: requestForMatch });
     return answer({ matches: [], clarification: '', no_match: true, no_match_reason: reason, resolved_request: requestForMatch, thread_id: threadId });
@@ -1519,7 +1505,7 @@ Return JSON only: {"decision":"clarify"|"ready"|"no_match","question":"one conci
     const near = nearestOnly || relaxedParts.length > 0;
     const scope = near
       ? frameScope(language, {
-        gap: gapState, scope: gapState.kind === 'elsewhere' ? gapState.scope || '' : scopeName,
+        gap: requiredDepartment ? gapState : describedGap(gapState, subjectLabel), scope: gapState.kind === 'elsewhere' ? gapState.scope || '' : scopeName,
         place: locationFilterApplied ? namedLocationFilter : '', cities, skills: [],
         terms: nearestTerms.filter((term) => candidates.some((candidate) => carries(candidate, [term]))).slice(0, 3),
       })
@@ -1676,7 +1662,7 @@ Confidence must be at least 0.75 for "matches" and at least 0.35 for "nearest", 
       // Wording only: when the model extracted no subject, name the user's own
       // unfamiliar words rather than a generic "no exact match".
       const shownGap = describedGap(gapState, subjectLabel);
-      const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, rejectedSubject)
+      const reason = await voice(language, followUp === 'reject' ? frameRejectedNone(language, subjectLabel)
         : followUp === 'more' ? frameExhausted(language) : frameNoMatch(language, shownGap, topDepartments(networkCandidates.filter((candidate) => candidate.department !== requiredDepartment))), query, recentReplies);
       const threadId = await saveTurn({ kind: 'no_match', content: reason, search_request: requestForMatch });
       return answer({ matches: [], clarification: '', no_match: true, no_match_reason: reason, resolved_request: requestForMatch, thread_id: threadId, model: result.model });
@@ -1684,15 +1670,27 @@ Confidence must be at least 0.75 for "matches" and at least 0.35 for "nearest", 
     // A near result is still a result: the people render as cards, under the
     // sentence that says nothing matched exactly.
     const shown = matches.length ? matches : typedCarriers.length ? typedCarriers : fallback;
+    const isNear = constraintsMet || (!matches.length && typedCarriers.length > 0) ? false : (!matches.length || nearest || (nearestOnly && !locationFilterApplied) || relaxedParts.length > 0);
+    const shownIds = new Set(shown.map((person) => person.id));
+    const shownPeople = candidates.filter((candidate) => shownIds.has(candidate.id));
+    // Who to meet is asked only once the matcher has found real answers among
+    // both students and alumni. Asking it before "nobody here teaches
+    // cooking", or above people who are only close, spends the user's turn on
+    // a question whose answer changes nothing.
+    if (action === 'chat' && !isNear && !recipientRole && !recipientAsked
+      && shownPeople.some((person) => person.role === 'student') && shownPeople.some((person) => person.role === 'alumnus')) {
+      const question = RECIPIENT_QUESTION[language] || RECIPIENT_QUESTION.English;
+      const threadId = await saveTurn({
+        kind: 'clarification', stage: 'recipient', content: question, search_request: requestForMatch,
+      });
+      return answer({ matches: [], clarification: question, suggestions: [], thread_id: threadId, model: result.model });
+    }
     for (const person of shown) knownNames.push(...nameAndFirst(person.name));
     // Who is being put forward and why, in the reasons the user will see.
     progress({ stage: 'considering', people: shown.slice(0, 3).map((person) => ({
       first: person.name && person.name !== 'Network member' ? String(person.name).split(/\s+/)[0] : null,
       reason: Array.isArray(person.reasons) ? cleanText(person.reasons[0], 160) : '',
     })) });
-    const isNear = constraintsMet || (!matches.length && typedCarriers.length > 0) ? false : (!matches.length || nearest || (nearestOnly && !locationFilterApplied) || relaxedParts.length > 0);
-    const shownIds = new Set(shown.map((person) => person.id));
-    const shownPeople = candidates.filter((candidate) => shownIds.has(candidate.id));
     const closeTerms = nearestTerms.filter((term) => shownPeople.some((person) => carries(person, [term])));
     // Inside a chosen department the user's follow-up words ("career advice")
     // are not a field of their own, so they are never named as missing.

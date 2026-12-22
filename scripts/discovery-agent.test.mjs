@@ -25,8 +25,10 @@ test('website language governs clarification, matching and drafts', async () => 
 test('the assistant asks who to meet in the conversation, then filters the actual people', async () => {
   const student = { ...finance, id: 'student-peer', name: 'Student Peer', role: 'student' };
   const alumnus = { ...finance, id: 'alumnus-peer', name: 'Alumnus Peer', role: 'alumnus' };
+  const both = { outcome: 'matches', matches: [student, alumnus].map((person) => ({ profile_id: person.id, confidence: 0.95,
+    reasons: ['Teaches financial modelling.'], matched_expertise: ['Financial modelling'] })) };
   const fixture = discoveryFixture({ candidates: [student, alumnus], responses: [
-    { decision: 'ready', search_request: 'Financial modelling' },
+    { decision: 'ready', search_request: 'Financial modelling' }, both,
     { decision: 'ready', search_request: 'Financial modelling' },
     { outcome: 'matches', matches: [{ profile_id: student.id, confidence: 0.95,
       reasons: ['Teaches financial modelling.'], matched_expertise: ['Financial modelling'] }] },
@@ -46,6 +48,8 @@ test('the member describing themselves as a student does not silently filter out
   const alumnus = { ...finance, id: 'alumnus-peer', role: 'alumnus' };
   const fixture = discoveryFixture({ candidates: [student, alumnus], responses: [
     { decision: 'ready', search_request: 'Financial modelling' },
+    { outcome: 'matches', matches: [student, alumnus].map((person) => ({ profile_id: person.id, confidence: 0.95,
+      reasons: ['Teaches financial modelling.'], matched_expertise: ['Financial modelling'] })) },
   ] });
   const result = await request(fixture, { action: 'chat', query: 'I am a student seeking financial modelling advice', lang: 'en' });
   assert.match(result.clarification, /student or an alumnus/);
@@ -59,6 +63,19 @@ test('a request nobody here can serve is answered before asking who to meet', as
     { outcome: 'no_match', no_match_reason: 'Nobody here teaches cooking.', matches: [] },
   ] });
   const result = await request(fixture, { action: 'chat', query: 'I am looking for someone who can teach me to cook', lang: 'en' });
+  assert.doesNotMatch(result.clarification || '', /student or an alumnus/);
+  assert.equal(fixture.thread.turns.some((turn) => turn.stage === 'recipient'), false);
+});
+
+test('people who are only close are shown without asking who to meet', async () => {
+  const student = { ...finance, id: 'student-peer', role: 'student' };
+  const alumnus = { ...finance, id: 'alumnus-peer', role: 'alumnus' };
+  const fixture = discoveryFixture({ candidates: [student, alumnus], responses: [
+    { decision: 'ready', search_request: 'Coding lessons', named_subject: 'how to code', matching_terms: [], nearest_terms: ['Financial modelling'] },
+    { outcome: 'nearest', no_match_reason: 'Nobody here teaches coding.', matches: [student, alumnus].map((person) => ({ profile_id: person.id, confidence: 0.7,
+      reasons: ['Builds financial models in code.'], matched_expertise: ['Financial modelling'] })) },
+  ] });
+  const result = await request(fixture, { action: 'chat', query: 'can you teach me how to code?', lang: 'en' });
   assert.doesNotMatch(result.clarification || '', /student or an alumnus/);
   assert.equal(fixture.thread.turns.some((turn) => turn.stage === 'recipient'), false);
 });
