@@ -49,6 +49,9 @@ function fixtureApi(state, ApiError) {
     }
     if (state.refuseNext?.path === path) { const { code } = state.refuseNext; state.refuseNext = null; throw new ApiError(code, 400); }
     if (method === 'post' && state.failNext === path) { state.failNext = null; throw dropped(); }
+    if (method === 'put' && state.holdPut === path) {
+      await new Promise(resolve => { state.resumePut = resolve; });
+    }
     if (method === 'put' && state.failPut === path) { state.failPut = null; throw dropped(); }
     if (path === '/users/me/career' && method === 'post') {
       const row = { ...body, id: 8 };
@@ -166,7 +169,6 @@ function fixtureApi(state, ApiError) {
         job_title: 'Analyst', department: 'Engineering', bio: 'Built useful systems.', career_history: [], can_teach: [], wants_to_learn: [],
         } };
       }
-      if (path === '/profile/ingest/1/accept') return { ok: true };
       if (path === '/users/me/skills/batch') {
         // skillSave = { delay, fail }: a slow save, and one that ends in a dropped connection.
         if (state.skillSave?.delay) await new Promise(resolve => setTimeout(resolve, state.skillSave.delay));
@@ -412,7 +414,7 @@ export const test = base.extend({
           };
           window.fixture.setUser = updateUser;
           const value = { user, session: user ? {user: {email:user.email}} : null, loading:false, pendingAcceptanceCount:0, unreadCounts,
-            updateUser, logout:async()=>{if(window.fixture.failLogout)throw new Error('offline');updateUser(null)}, signOut:async()=>updateUser(null),
+            updateUser: partial => updateUser({ ...window.fixture.user, ...partial }), logout:async()=>{if(window.fixture.failLogout)throw new Error('offline');updateUser(null)}, signOut:async()=>updateUser(null),
             refreshProfile:async()=>{if(window.fixture.requireFreshAuth&&!window.fixture.authReady)throw new Error('stale_session')},
             signIn:async(email,password)=>{
               const invited = window.fixture.invitedUser;

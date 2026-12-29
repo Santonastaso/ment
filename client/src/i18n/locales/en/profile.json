@@ -1,4 +1,6 @@
 {
+  "profile.toast.refreshFailed": "Saved. Refresh to see the latest profile.",
+  "profile.availability.invalid": "Enter whole numbers from 1 to 50 per week and 1 to 200 per month. The monthly limit must cover at least one week.",
   "profile.backToChat": "Back to chat",
   "profile.tabs.label": "Profile sections",
   "profile.pageTitle": "Profile",

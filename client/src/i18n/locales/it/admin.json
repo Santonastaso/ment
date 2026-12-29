@@ -1,4 +1,5 @@
 {
+  "admin.feedback.itemStatus": "Stato della segnalazione {id}",
   "admin.pageTitle": "Admin",
   "admin.pageDescription": "Come sta andando il programma e dove intervenire.",
   "admin.dismiss": "Chiudi",

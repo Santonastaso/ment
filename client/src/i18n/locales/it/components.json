@@ -1,4 +1,12 @@
 {
+  "components.ics.revoke": "Revoca il consenso",
+  "components.ics.allow": "Consenti per questo incontro",
+  "components.ics.waiting": "In attesa dell’altra persona. Chiedile di aprire Aggiungi al calendario in questa chat e consentire la condivisione.",
+  "components.ics.privacy": "Per questo incontro Google o Microsoft riceverà entrambi gli indirizzi email di accesso e l’orario. Gli indirizzi saranno visibili a entrambi. Dopo il consenso di entrambi, chiunque dei due può inviare l’invito. Il download personale non condivide nulla.",
+  "components.ics.disconnectHint": "Scollegando il calendario interrompi gli aggiornamenti degli eventi. Gli inviti già inviati restano nel calendario.",
+  "components.ics.disconnect": "Scollega {provider}",
+  "components.ics.accounts": "Calendari collegati",
+  "components.sessionRequest.uncertain": "Invio non confermato. Riprova con la stessa richiesta o controlla i messaggi prima di iniziarne un’altra.",
   "components.ics.pending": "Invito in elaborazione. Riprova tra poco.",
   "components.ics.existing": "Esiste già un invito per questo incontro.",
   "components.ics.inProgress": "Incontro in corso",

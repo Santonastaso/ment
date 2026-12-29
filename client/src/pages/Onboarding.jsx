@@ -1,3 +1,4 @@
+import { validCapacity } from '../lib/capacity.mjs';
 ﻿import { Link } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -136,6 +137,7 @@ export default function Onboarding() {
 
   async function handleFinish() {
     if (saving) return;
+    if (!validCapacity(weeklyLimit, monthlyLimit)) { setError(t('profile.availability.invalid')); return; }
     if (!termsAccepted) { setError(t('onboarding.terms.required')); return; }
     if (!name.trim()) { setError(t('onboarding.error.nameRequired')); setStep(1); return; }
     if (!career[0]?.role.trim() || !career[0]?.department.trim()) {
@@ -173,8 +175,8 @@ export default function Onboarding() {
       await api.post('/users/me/consents', { purpose: 'terms_privacy' });
       // Availability goes first. Completing onboarding redirects away at once
       // (the profile update arrives live), so nothing may still be unsaved then.
-      const weekly = Math.max(1, Math.min(50, Number(weeklyLimit) || 1));
-      const monthly = Math.max(weekly, Math.min(200, Number(monthlyLimit) || weekly));
+      const weekly = Number(weeklyLimit);
+      const monthly = Number(monthlyLimit);
       try {
         await api.put('/users/me', { weekly_meeting_limit: weekly, monthly_meeting_limit: monthly, mentorship_paused: !acceptsRequests });
       } catch {
@@ -182,10 +184,8 @@ export default function Onboarding() {
         setStep(4);
         return;
       }
-      if (draftId) {
-        await api.post(`/profile/ingest/${draftId}/accept`, { accepted_json: accepted });
-      }
       const res = await api.post('/users/me/onboarding', {
+        ...(draftId && { cvDraft: { id: draftId, review: accepted } }),
         name, seniority: user?.seniority ?? null,
         shadow_role_response: user?.shadow_role_response ?? null,
         department: primaryCareer.department, current_role: primaryCareer.role, location, bio,
@@ -270,11 +270,11 @@ export default function Onboarding() {
                 <input type="checkbox" checked={aiConsent} onChange={e => setAiConsent(e.target.checked)} className="mt-0.5" />
                 <span>{t('onboarding.import.consent')}</span>
               </label>
-              <label className={`flex min-h-32 flex-col items-center justify-center rounded-xl border border-[var(--input)] bg-muted/40 p-6 text-center ${aiConsent ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed opacity-60'}`}>
+              <label className={`focus-within:ring-2 focus-within:ring-ring flex min-h-32 flex-col items-center justify-center rounded-xl border border-[var(--input)] bg-muted/40 p-6 text-center ${aiConsent ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed opacity-60'}`}>
                 <input
                   type="file"
                   accept=".docx,.pdf"
-                  className="hidden"
+                  className="sr-only"
                   disabled={uploading || !aiConsent}
                   onChange={e => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }}
                 />
@@ -415,10 +415,10 @@ export default function Onboarding() {
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="label block">{t('profile.availability.weekly')}
-                  <input type="number" min="1" max="50" className="input mt-1" disabled={!acceptsRequests} aria-label={t('profile.availability.weeklyLimit')} value={weeklyLimit} onChange={e => setWeeklyLimit(e.target.value)} />
+                  <input type="number" min="1" max="50" className="input mt-1" disabled={!acceptsRequests && validCapacity(weeklyLimit, monthlyLimit)} aria-label={t('profile.availability.weeklyLimit')} value={weeklyLimit} onChange={e => setWeeklyLimit(e.target.value)} />
                 </label>
                 <label className="label block">{t('profile.availability.monthly')}
-                  <input type="number" min="1" max="200" className="input mt-1" disabled={!acceptsRequests} aria-label={t('profile.availability.monthlyLimit')} value={monthlyLimit} onChange={e => setMonthlyLimit(e.target.value)} />
+                  <input type="number" min="1" max="200" className="input mt-1" disabled={!acceptsRequests && validCapacity(weeklyLimit, monthlyLimit)} aria-label={t('profile.availability.monthlyLimit')} value={monthlyLimit} onChange={e => setMonthlyLimit(e.target.value)} />
                 </label>
               </div>
               <label className="flex items-start gap-2 border-t border-[var(--border-subtle)] pt-4 text-sm">
@@ -434,7 +434,9 @@ export default function Onboarding() {
             </>
           )}
 
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {step === 4 && !validCapacity(weeklyLimit, monthlyLimit)
+            ? <p role="alert" className="text-destructive text-sm">{t('profile.availability.invalid')}</p>
+            : error && <p role="alert" className="text-destructive text-sm">{error}</p>}
 
           <div className="flex justify-between pt-2">
             {step > 0 ? (
@@ -448,7 +450,7 @@ export default function Onboarding() {
                 {t('onboarding.nav.continue')}
               </Button>
             ) : (
-              <Button onClick={handleFinish} disabled={saving}>
+              <Button onClick={handleFinish} disabled={saving || !validCapacity(weeklyLimit, monthlyLimit)}>
                 {saving ? t('onboarding.nav.saving') : t(persona === 'alumnus' ? 'onboarding.nav.finishAlumnus' : 'onboarding.nav.finish')}
               </Button>
             )}

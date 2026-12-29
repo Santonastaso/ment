@@ -67,7 +67,7 @@ export default function AdminFeedback({ active, t }) {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <select aria-label={t('admin.feedback.allStatuses')}
               className="input filter-control w-44 text-sm"
               value={feedbackFilter}
               onChange={e => setFeedbackFilter(e.target.value)}
@@ -116,7 +116,7 @@ export default function AdminFeedback({ active, t }) {
                     </div>
                     <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{item.message}</p>
                   </div>
-                  <select
+                  <select aria-label={t('admin.feedback.itemStatus', { id: item.id })}
                     className="input filter-control w-44 text-sm"
                     value={item.status}
                     disabled={saving.has(item.id)}

@@ -1,3 +1,4 @@
+import { clearPendingMessages } from '../lib/pendingMessage.mjs';
 import React, { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import { supabase } from '../lib/supabase.js';
 
@@ -76,7 +77,10 @@ export function AuthProvider({ children }) {
     // Keep the auth callback synchronous. Supabase invokes it while holding
     // its auth lock; profile hydration uses the same client and must run after
     // the callback returns.
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => { void hydrate(s); });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'SIGNED_OUT' || (lastUserId && s?.user?.id !== lastUserId)) clearPendingMessages();
+      void hydrate(s);
+    });
 
     return () => {
       mounted = false;

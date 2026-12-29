@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../client/src/lib/pendingMessage.mjs';
+import { clearPendingMessages, beginPendingMessage, finishPendingMessage, pendingDrafts, pendingMessage } from '../client/src/lib/pendingMessage.mjs';
 
 function storage() {
   const data = new Map();
@@ -26,4 +26,15 @@ test('pending sends reuse their ID, restore drafts and clear only the completed 
   assert.equal(pendingMessage(tab, 'viewer', 'session:1')?.id, newer);
   finishPendingMessage(tab, 'viewer', 'session:1', newer);
   assert.deepEqual(pendingDrafts(tab, 'viewer'), {});
+});
+
+test('sign-out removes pending messages without removing unrelated preferences', () => {
+  const tab = storage();
+  tab.setItem('language', 'it');
+  beginPendingMessage(tab, 'viewer', 'session:1', 'Message');
+  beginPendingMessage(tab, 'viewer', 'session:2', 'Another');
+  clearPendingMessages(tab);
+  assert.deepEqual(pendingDrafts(tab, 'viewer'), {});
+  assert.ok(!pendingMessage(tab, 'viewer', 'session:1'));
+  assert.equal(tab.getItem('language'), 'it');
 });

@@ -1,13 +1,52 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useT } from '../../i18n/index.jsx';
-import api from '../../api/index.js';
+import api, { invokeUserFunction } from '../../api/index.js';
 import { Button } from '@/components/ui/button';
 import { Download, Info, Trash2 } from 'lucide-react';
 import { Field } from '../ui/field.jsx';
 import { exportToCsv } from '../../lib/exportCsv.mjs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.jsx';
+
+function CalendarConnections() {
+  const { t } = useT();
+  const [accounts, setAccounts] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    invokeUserFunction('calendar-provider', { action: 'status' }).then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data?.connections) setFailed(true);
+      else setAccounts(data.connections);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  async function disconnect(provider) {
+    setBusy(true);
+    try {
+      const { data, error } = await invokeUserFunction('calendar-provider', { action: 'disconnect', provider });
+      if (error || !data?.disconnected) throw new Error();
+      setAccounts(items => items.filter(item => item.provider !== provider));
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+
+  if (!accounts.length && !failed) return null;
+  return <section className="settings-panel settings-data-section">
+    <h3 className="settings-heading">{t('components.ics.accounts')}</h3>
+    {failed && <div role="alert">{t('components.ics.connectFailed')} <Button onClick={() => setAttempt(n => n + 1)}>{t('explorer.retry')}</Button></div>}
+    {!!accounts.length && <p className="settings-hint">{t('components.ics.disconnectHint')}</p>}
+    {accounts.map(account => <Button key={account.provider} variant="outline" className="mt-2"
+      disabled={busy} onClick={() => disconnect(account.provider)}>
+      {t('components.ics.disconnect', { provider: account.provider === 'google' ? 'Google' : 'Microsoft' })}
+    </Button>)}
+  </section>;
+}
 
 export default function ProfileData({ active, profile, setProfile, showToast, setToast, setProfileInfo }) {
   const { t } = useT();
@@ -94,6 +133,7 @@ export default function ProfileData({ active, profile, setProfile, showToast, se
   return (
     <>
       <div className="settings-stack">
+          <CalendarConnections />
           <section className="settings-panel settings-data-section">
             <div className="flex items-center gap-1">
               <h3 className="settings-heading">{t('profile.data.title')}</h3>

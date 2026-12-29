@@ -40,11 +40,11 @@ export default function MeetingFeedback({ session, onSaved, compact = false, act
     setSaving(true);
     setError('');
     try {
-      await api.put(`/sessions/${session.id}`, {
+      const { data } = await api.put(`/sessions/${session.id}`, {
         ...meetingFeedback(session, reflection, rating),
         ...(!session.isMentor && benefit ? { benefit } : {}),
       });
-      await onSaved();
+      onSaved(data);
       close();
     } catch (err) {
       setError(errorMessage(err, t, t('conversations.error')));

@@ -46,7 +46,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
   }
 
   async function reviewDraft() {
-    if (hasInvalidTime()) { setError(t('components.sessionRequest.step3Invalid')); return; }
+    if (!submittedPayload.current && hasInvalidTime()) { setError(t('components.sessionRequest.step3Invalid')); return; }
     setError('');
     if (!draftEdited) {
       setGeneratingDraft(true);
@@ -111,7 +111,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
 
   async function handleSubmit() {
     if (step !== 4 || submitLock.current) return;
-    if (hasInvalidTime()) { setError(t('components.sessionRequest.step3Invalid')); setStep(3); return; }
+    if (!submittedPayload.current && hasInvalidTime()) { setError(t('components.sessionRequest.step3Invalid')); setStep(3); return; }
     if (!draft.trim() || !requestTitle.trim()) { setError(copy.emptyDraft); return; }
     if (!focus) {
       setError(t('components.sessionRequest.errorFocusQuestion'));
@@ -137,8 +137,8 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
       const response = await api.post('/sessions', submittedPayload.current);
       onSuccess?.(response.data);
     } catch (e) {
-      setError(errorMessage(e, t, t('components.sessionRequest.errorGeneric')));
       if (e.response?.status >= 400 && e.response?.status < 500) submittedPayload.current = null;
+      setError(submittedPayload.current ? t('components.sessionRequest.uncertain') : errorMessage(e, t, t('components.sessionRequest.errorGeneric')));
       submitLock.current = false;
     } finally {
       setSubmitting(false);
@@ -268,7 +268,7 @@ export default function SessionRequestModal({ mentor, onClose, onSuccess, initia
                 ].map(item => <div key={item.step} className="flex min-h-11 items-center gap-3 py-2">
                   <span className="w-20 shrink-0 text-muted-foreground">{item.label}</span>
                   <span className="min-w-0 flex-1 truncate" title={item.value}>{item.value}</span>
-                  <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setStep(item.step)} aria-label={`${t('components.sessionRequest.change')} ${item.label.toLowerCase()}`}>{t('components.sessionRequest.change')}</Button>
+                  <Button type="button" variant="ghost" size="sm" className="shrink-0" disabled={submitting || !!submittedPayload.current} onClick={() => setStep(item.step)} aria-label={`${t('components.sessionRequest.change')} ${item.label.toLowerCase()}`}>{t('components.sessionRequest.change')}</Button>
                 </div>)}
               </div>
             </div>

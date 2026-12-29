@@ -13,7 +13,7 @@ test('calendar return opens the right meeting and waits for explicit send @respo
     sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
     sessionStorage.setItem('ment.fixture.calendar', JSON.stringify({
         exchange: { data: { connected: true } },
-        status: { data: { providers: ['google'], connections: [{ provider: 'google', provider_email: 'viewer@example.test' }] } },
+        status: { data: { sharing: { mine: true, peer: true }, providers: ['google'], connections: [{ provider: 'google', provider_email: 'viewer@example.test' }] } },
         create_event: { data: { join_url: 'https://meet.google.com/example', html_url: 'https://calendar.google.com/example' } },
     }));
   });
@@ -66,7 +66,7 @@ test('an expired Outlook connection offers reconnect and keeps the personal copy
     window.fixture.sessions[0].scheduled_at = new Date(Date.now() + 86400000).toISOString();
     sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
     sessionStorage.setItem('ment.fixture.calendar', JSON.stringify({
-      status: { data: { providers: ['microsoft'], connections: [{ provider: 'microsoft' }] } },
+      status: { data: { sharing: { mine: true, peer: true }, providers: ['microsoft'], connections: [{ provider: 'microsoft' }] } },
       create_event: { error: { message: 'calendar_reconnect_required' } },
     }));
   });
@@ -160,4 +160,25 @@ test('one burst of realtime changes triggers only one refresh per inbox list', a
   await expect.poll(requests).toEqual([1, 1]);
   await page.evaluate(() => window.fixture.emit('sessions', { id: 1 }));
   await expect.poll(requests).toEqual([2, 1]);
+});
+
+test('both participants must approve a shared invitation @responsive', async ({ page }) => {
+  await page.evaluate(() => {
+    window.fixture.sessions[0].scheduled_at = new Date(Date.now() + 86400000).toISOString();
+    sessionStorage.setItem('ment.fixture.sessions', JSON.stringify(window.fixture.sessions));
+    sessionStorage.setItem('ment.fixture.calendar', JSON.stringify({
+      status: { data: { sharing: { mine: false, peer: false }, providers: ['google'], connections: [{ provider: 'google' }] } },
+      set_sharing: { data: { sharing: { mine: true, peer: false } } },
+    }));
+  });
+  await page.goto('/conversations?session=1');
+  await page.getByRole('button', { name: 'Add to calendar' }).click();
+  const dialog = page.getByRole('dialog');
+  const send = dialog.getByRole('button', { name: /Send Google/ });
+  await dialog.getByRole('button', { name: 'Allow sharing for this meeting' }).click();
+  await expect(dialog).toContainText('Waiting for the other person');
+  await expect(send).toHaveCount(0);
+  await page.evaluate(() => { window.fixture.calendar.status.data.sharing = { mine: true, peer: true }; });
+  await dialog.getByRole('button', { name: 'Refresh' }).click();
+  await expect(send).toBeVisible();
 });

@@ -81,8 +81,9 @@ export default function CvImport({ profile, onApplied }) {
     };
     setBusy(true); setError('');
     try {
-      await api.post(`/profile/ingest/${draft.draft_id}/accept`, { accepted_json: { ...draft.proposed, ...payload } });
-      const response = await api.post('/users/me/onboarding', payload);
+      const response = await api.post('/users/me/onboarding', {
+        ...payload, cvDraft: { id: draft.draft_id, review: { ...draft.proposed, ...payload } },
+      });
       close();
       await onApplied(response.data);
     } catch {

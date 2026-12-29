@@ -1,3 +1,4 @@
+import { validCapacity } from '../lib/capacity.mjs';
 import { shapeCareer, safeLinkedInHref, conciseHeadline, attachSkillEvidence } from '../lib/profile.mjs';
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -216,12 +217,20 @@ export default function Profile() {
     }
   }
 
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const refreshVersion = React.useRef(0);
   async function refreshProfile() {
-    const res = await api.get('/users/me');
-    const evidenceResponse = await api.get('/users/me/skill-evidence');
-    const loadedProfile = attachSkillEvidence(res.data, evidenceResponse.data);
-    setProfile(loadedProfile);
-    setWantsToLearn(loadedProfile.skills?.filter(s => s.type === 'wants_to_learn').map(s => s.skill) || []);
+    const version = ++refreshVersion.current;
+    try {
+      const [res, evidence] = await Promise.all([api.get('/users/me'), api.get('/users/me/skill-evidence')]);
+      if (version !== refreshVersion.current) return;
+      const updated = attachSkillEvidence(res.data, evidence.data);
+      setProfile(updated);
+      setWantsToLearn(updated.skills?.filter(s => s.type === 'wants_to_learn').map(s => s.skill) || []);
+      setRefreshFailed(false);
+    } catch {
+      if (version === refreshVersion.current) setRefreshFailed(true);
+    }
   }
 
   async function handleDeleteSkillFromBubble(entry) {
@@ -265,7 +274,8 @@ export default function Profile() {
     setCapacityError('');
     try {
       await api.put('/users/me', { mentorship_paused: paused });
-      await refreshProfile();
+      setProfile(previous => ({ ...previous, mentorship_paused: paused }));
+      updateUser({ mentorship_paused: paused });
       showToast(t('profile.toast.availabilityUpdated'));
     } catch {
       setCapacityError(t('components.sessionRequest.errorGeneric'));
@@ -275,16 +285,16 @@ export default function Profile() {
   }
 
   async function saveCapacity() {
-    const weekly = Math.max(1, Math.min(50, Number(capacityDraft.weekly_limit) || 1));
-    const monthly = Math.max(weekly, Math.min(200, Number(capacityDraft.monthly_limit) || weekly));
+    if (!validCapacity(capacityDraft.weekly_limit, capacityDraft.monthly_limit)) return;
+    const weekly = Number(capacityDraft.weekly_limit);
+    const monthly = Number(capacityDraft.monthly_limit);
     setAvailabilitySaving(true);
     setCapacityError('');
     try {
       await api.put('/users/me', { weekly_meeting_limit: weekly, monthly_meeting_limit: monthly });
-      const response = await api.get('/users/me/capacity');
-      setCapacity(response.data);
-      setCapacityDraft({ weekly_limit: response.data.weekly_limit, monthly_limit: response.data.monthly_limit });
-      await refreshProfile();
+      const limits = { weekly_limit: weekly, monthly_limit: monthly };
+      setCapacity(current => ({ ...current, ...limits }));
+      setCapacityDraft(limits);
       showToast(t('profile.toast.availabilityUpdated'));
     } catch {
       setCapacityError(t('components.sessionRequest.errorGeneric'));
@@ -372,6 +382,7 @@ export default function Profile() {
         onChange={setTab}
       />
 
+      {refreshFailed && <div role="alert">{t('profile.toast.refreshFailed')} <Button type="button" onClick={refreshProfile}>{t('explorer.retry')}</Button></div>}
       <div key={targetId} id={`profile-panel-${tab}`} role="tabpanel" aria-labelledby={`profile-tab-${tab}`} tabIndex={0} className="profile-tab-content page-frame page-frame-body">
       {tab === 'overview' && (
       <div className={`profile-overview-layout${editing ? ' is-editing' : ''}`}>
@@ -535,8 +546,8 @@ export default function Profile() {
       </Surface>
 
       {isOwnProfile && (
-        <details className="profile-section profile-quick-reflection">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-1">
+        <section className="profile-section profile-quick-reflection">
+          <div className="reflection-actions flex items-center justify-between gap-4 py-1">
               <span className="flex min-w-0 items-center gap-1">
               <span className="block text-section font-semibold">{t('profile.reflection.quickTitle')}</span>
               <Button type="button" variant="ghost" size="icon-sm" onClick={(event) => { event.preventDefault(); setProfileInfo('reflection'); }} aria-label={t('profile.reflection.quickDesc')} title={t('profile.reflection.quickDesc')}><Info aria-hidden="true" /></Button>
@@ -549,7 +560,7 @@ export default function Profile() {
                 {t('components.reflection.startCheckIn')}
               </Button>
             </span>
-          </summary>
+          </div>
           <div className="pt-3 sm:px-4">
             <ProfileReflection
               aiOff={!!profile.ai_opt_out}
@@ -561,7 +572,7 @@ export default function Profile() {
               onOpenChange={setReflectionOpen}
             />
           </div>
-        </details>
+        </section>
       )}
       </div>
       </div>
@@ -642,7 +653,9 @@ export default function Profile() {
                 );
               })}
               <div className="settings-panel-actions">
-                <Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || Number(capacityDraft.monthly_limit) < Number(capacityDraft.weekly_limit)}>
+                {!validCapacity(capacityDraft.weekly_limit, capacityDraft.monthly_limit) &&
+                  <p role="alert" className="text-sm text-destructive">{t('profile.availability.invalid')}</p>}
+                <Button type="button" data-testid="save-availability" onClick={saveCapacity} disabled={availabilitySaving || !validCapacity(capacityDraft.weekly_limit, capacityDraft.monthly_limit)}>
                   {availabilitySaving ? t('profile.btn.saving') : t('profile.availability.saveCapacity')}
                 </Button>
               </div>

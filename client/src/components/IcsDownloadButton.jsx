@@ -37,6 +37,7 @@ export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
   const [connections, setConnections] = useState([]);
   const [providers, setProviders] = useState(null);
   const [loading, setLoading] = useState('');
+  const [sharing, setSharing] = useState(null);
   const [created, setCreated] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -53,12 +54,28 @@ export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
         if (cancelled) return;
         if (error || !Array.isArray(data?.providers)) throw new Error();
         setConnections(data.connections || []);
+        setSharing(data.sharing || null);
         setProviders(data.providers);
         if (data.event) setCreated(data.event);
       })
       .catch(() => { if (!cancelled) setError(t('components.ics.connectFailed')); });
     return () => { cancelled = true; };
   }, [open, created, sessionId, attempt, t]);
+
+  async function changeSharing(allow) {
+    if (loading) return;
+    setLoading('sharing');
+    setError('');
+    try {
+      const { data, error } = await invokeUserFunction('calendar-provider', {
+        action: 'set_sharing', session_id: sessionId, allow,
+      });
+      if (error || (!data?.sharing && !data?.event)) throw new Error();
+      setSharing(data.sharing);
+      if (data.event) setCreated(data.event);
+    } catch { setError(t('components.ics.connectFailed')); }
+    finally { setLoading(''); }
+  }
 
   async function submit(provider, connected) {
     if (loading) return;
@@ -78,6 +95,7 @@ export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
       if (['calendar_not_connected', 'calendar_reconnect_required'].includes(code)) {
         setConnections(items => items.filter(item => item.provider !== provider));
       }
+      if (code === 'calendar_permission_required') { setAttempt(n => n + 1); return; }
       if (code === 'calendar_creation_in_progress') setProviders(null);
       setError(providerErrorMessage(code, t));
     } finally { setLoading(''); }
@@ -106,8 +124,18 @@ export default function IcsDownloadButton({ session, defaultOpen, onCreated }) {
         </DialogHeader>
         {created ? <p role="status" className="calendar-confirmed">{t(created.reused ? 'components.ics.existing' : 'components.ics.ready')}</p>
           : providers === null ? !error && <p role="status">{t('common.loading')}</p>
-          : <p className="text-sm text-muted-foreground">{t(providers.length ? 'components.ics.chooseMethod' : 'components.ics.noProvider')}</p>}
-        {!created && providers?.map(provider => {
+          : <p className="text-sm text-muted-foreground">{t(!providers.length ? 'components.ics.noProvider' : sharing?.mine && sharing.peer ? 'components.ics.chooseMethod' : 'components.ics.privacy')}</p>}
+        {!created && !!providers?.length && <>
+          {sharing?.mine && !sharing.peer && <>
+            <p role="status" className="text-sm">{t('components.ics.waiting')}</p>
+            <Button disabled={!!loading} onClick={() => setAttempt(n => n + 1)}>{t('admin.common.refresh')}</Button>
+          </>}
+          <Button type="button" disabled={!!loading} variant={sharing?.mine ? 'outline' : 'default'}
+            onClick={() => changeSharing(!sharing?.mine)}>
+            {t(sharing?.mine ? 'components.ics.revoke' : 'components.ics.allow')}
+          </Button>
+        </>}
+        {!created && sharing?.mine && sharing.peer && providers?.map(provider => {
           const account = connections.find(item => item.provider === provider);
           return <Button key={provider} type="button" variant={account ? 'default' : 'outline'} disabled={!!loading}
             onClick={() => submit(provider, !!account)}>

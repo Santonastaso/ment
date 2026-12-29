@@ -1,4 +1,12 @@
 {
+  "components.ics.revoke": "Retirer mon accord",
+  "components.ics.allow": "Autoriser pour cette rencontre",
+  "components.ics.waiting": "En attente de l’autre personne. Demandez-lui d’ouvrir Ajouter à l’agenda dans cette discussion et d’autoriser le partage.",
+  "components.ics.privacy": "Pour cette rencontre, Google ou Microsoft recevra les deux adresses de connexion et l’horaire. Les adresses seront visibles par les deux participants. Chacun pourra envoyer l’invitation après accord mutuel. Le téléchargement personnel ne partage rien.",
+  "components.ics.disconnectHint": "La déconnexion arrête la mise à jour de vos événements. Les invitations existantes restent dans l’agenda.",
+  "components.ics.disconnect": "Déconnecter {provider}",
+  "components.ics.accounts": "Agendas connectés",
+  "components.sessionRequest.uncertain": "Envoi non confirmé. Réessayez avec la même demande ou vérifiez vos messages avant d’en créer une autre.",
   "components.ics.pending": "Une invitation est en cours de traitement. Réessayez dans un instant.",
   "components.ics.existing": "Une invitation existe déjà pour ce rendez-vous.",
   "components.ics.inProgress": "Rendez-vous en cours",
