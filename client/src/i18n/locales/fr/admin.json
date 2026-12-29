@@ -1,4 +1,5 @@
 {
+  "admin.feedback.itemStatus": "Statut de l’avis {id}",
   "admin.pageTitle": "Admin",
   "admin.pageDescription": "Où en est le programme, et où agir.",
   "admin.dismiss": "Fermer",

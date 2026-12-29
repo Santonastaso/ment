@@ -1,4 +1,6 @@
 {
+  "profile.toast.refreshFailed": "Enregistré. Actualisez pour voir le profil à jour.",
+  "profile.availability.invalid": "Saisissez des nombres entiers de 1 à 50 par semaine et de 1 à 200 par mois. La limite mensuelle doit être au moins égale à la limite hebdomadaire.",
   "profile.backToChat": "Retour au chat",
   "profile.tabs.label": "Sections du profil",
   "profile.pageTitle": "Profil",

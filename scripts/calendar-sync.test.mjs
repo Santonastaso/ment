@@ -98,6 +98,7 @@ test('event creation stops if a refreshed OAuth token cannot be saved', async ()
             return { data: table === 'sessions' ? session : table === 'calendar_connections' ? connection : null, error: null };
           },
           then(resolve) {
+            if (table === 'calendar_invite_permissions') return resolve({ data: [{ user_id: 'mentor' }, { user_id: 'mentee' }] });
             mutations.push({ table, action });
             return Promise.resolve(resolve({ error: table === 'calendar_connections' && action === 'update' ? new Error('write failed') : null }));
           },
@@ -187,4 +188,46 @@ test('calendar worker checks readiness before claiming pending jobs', async () =
     assert.equal((await call('drain_sync_queue')).status, ready ? 200 : 503);
     assert.equal(claimed, ready ? 1 : 0);
   }
+});
+
+test('shared invites need both approvals and reconcile a recovered Google event before saving', async () => {
+  const run = await handler();
+  const rows = {
+    sessions: { id: 1, mentor_id: 'mentor', mentee_id: 'mentee', status: 'scheduled', scheduled_at: '2098-01-02T09:00:00.000Z', pre_session_question: 'Private question' },
+    calendar_invite_permissions: [{ user_id: 'mentor' }],
+    calendar_connections: { token_ciphertext: await encryptedToken('access'), token_expires_at: '2099-01-01T00:00:00Z' },
+  };
+  const calls = [];
+  const sb = {
+    rpc: async () => ({ data: 'lease' }),
+    auth: { admin: { getUserById: async id => ({ data: { user: { email: id + '@example.test' } } }) } },
+    from(table) {
+      const query = {
+        select: () => query, eq: () => query, order: () => query, limit: () => query, delete: () => query,
+        maybeSingle: async () => ({ data: rows[table] }),
+        then(resolve) { resolve({ data: rows[table] }); },
+        upsert: async value => { calls.push(['save', value.scheduled_for]); return {}; },
+      };
+      return query;
+    },
+  };
+  globalThis.__calendarFixture = {
+    ctx: { user: { id: 'mentor' }, sb },
+    fetch: async (_, { method = 'GET', body }) => {
+      calls.push([method, JSON.parse(body || '{}')]);
+      if (method === 'POST') return new Response(null, { status: 409 });
+      return Response.json({ id: 'ment1', hangoutLink: 'https://meet.google.com/example', start: { dateTime: '2098-01-01T09:00:00Z' } });
+    },
+  };
+  const send = () => run(new Request('https://fixture.test', {
+    method: 'POST', body: JSON.stringify({ action: 'create_event', provider: 'google', session_id: 1 }),
+  }));
+  assert.equal((await send()).status, 409);
+  assert.deepEqual(calls, []);
+  rows.calendar_invite_permissions.push({ user_id: 'mentee' });
+  assert.equal((await send()).status, 201);
+  assert.deepEqual(calls.map(([method]) => method), ['POST', 'GET', 'PATCH', 'save']);
+  assert.doesNotMatch(JSON.stringify(calls), /Private question/);
+  assert.equal(calls[2][1].start.dateTime, rows.sessions.scheduled_at);
+  assert.equal(calls[3][1], rows.sessions.scheduled_at);
 });

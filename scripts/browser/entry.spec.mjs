@@ -89,7 +89,7 @@ test('invited member signs in, changes temporary password, imports CV, and finis
       reauthenticated: window.fixture.reauthenticated,
       uploaded: [upload.body.get('kind'), upload.body.get('file').name, (await upload.body.get('file').arrayBuffer()).byteLength],
       saved: [save.body.name, save.body.department, save.body.current_role, save.body.can_teach[0].skill, save.body.wants_to_learn[0]],
-      acceptedDraft: calls.some(call => call.path === '/profile/ingest/1/accept'),
+      acceptedDraft: calls.some(call => call.path === '/users/me/onboarding' && call.body.cvDraft?.id === 1),
       ready: window.fixture.user.onboarding_complete,
     };
   })).toEqual({
@@ -183,7 +183,7 @@ test('CV import populates onboarding and can be saved', async ({ page }) => {
   await page.getByTestId('onboarding-accept-terms').check();
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page).toHaveURL(new URL('/', page.url()).href);
-  expect(await page.evaluate(() => window.fixture.calls.some(item => item.path === '/profile/ingest/1/accept'))).toBe(true);
+  expect(await page.evaluate(() => window.fixture.calls.some(item => item.path === '/users/me/onboarding' && item.body.cvDraft?.id === 1))).toBe(true);
   expect(await page.evaluate(() => window.fixture.consents.map(row => row.purpose))).toEqual(['ai_profile_import', 'terms_privacy']);
 });
 

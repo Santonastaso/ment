@@ -1,3 +1,4 @@
+import { clearPendingMessages } from '../lib/pendingMessage.mjs';
 // Backwards-compatible API shim. Routes legacy `api.get/post/put/delete(...)`
 // calls to Supabase: direct PostgREST queries, RPCs, or Edge Functions.
 //
@@ -685,14 +686,14 @@ async function post(url, body = {}, opts = {}) {
   }
 
   if (url === '/users/me/onboarding') {
-    const { error } = await supabase.rpc('save_onboarding', {
+    const args = {
       p_name: body.name ?? null,
       p_department: body.department,
       p_seniority: body.seniority ?? null,
       p_job_title: body.current_role || body.job_title || '',
       p_bio: body.bio || '',
       p_shadow_role_response: body.shadow_role_response ?? null,
-      p_tenure_years: parseInt(body.tenure_years || 0, 10),
+      p_tenure_years: body.tenure_years == null ? null : Number(body.tenure_years),
       p_location: body.location || '',
       p_career: (body.career || []).map((c) => ({
         role_title: c.role,
@@ -714,7 +715,10 @@ async function post(url, body = {}, opts = {}) {
       p_persona: body.persona || null,
       p_linkedin_url: body.linkedin_url || null,
       p_linkedin_headline: body.linkedin_headline || null,
-    });
+    };
+    const { error } = body.cvDraft
+      ? await supabase.rpc('apply_reviewed_cv', { ...args, p_draft_id: body.cvDraft.id, p_review: body.cvDraft.review })
+      : await supabase.rpc('save_onboarding', args);
     if (error) throw new ApiError(error.message);
     return ok({
       id: viewer.id,
@@ -884,16 +888,7 @@ async function post(url, body = {}, opts = {}) {
     return ok(data);
   }
 
-  if (/^\/profile\/ingest\/\d+\/accept$/.test(url)) {
-    const id = Number(url.split('/')[3]);
-    const { error } = await supabase
-      .from('profile_drafts')
-      .update({ accepted_json: body.accepted_json || body.accepted, accepted_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('user_id', viewer.id);
-    if (error) throw new ApiError(error.message);
-    return ok({ ok: true });
-  }
+
 
   if (url.startsWith('/admin/upload')) {
     if (!(body instanceof FormData)) throw new ApiError('expected_form_data', 400);
@@ -975,6 +970,7 @@ async function post(url, body = {}, opts = {}) {
   if (url === '/users/me/delete') {
     const { data, error } = await invokeUserFunction('delete-account', { confirm: 'DELETE' });
     if (error || data?.error) throw await edgeFunctionError(error, data, 'erase_failed');
+    clearPendingMessages();
     return ok(data);
   }
 

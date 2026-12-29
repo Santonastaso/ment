@@ -161,9 +161,9 @@
   .profile-settings-link span { display: none; }
   .profile-page .profile-settings-link { width: 44px; height: 44px; padding: 0; }
   .profile-page .profile-settings-link svg { width: 20px; height: 20px; }
-  .profile-quick-reflection > summary { display: grid; justify-content: stretch; gap: 8px; }
-  .profile-quick-reflection > summary > span:last-child { flex-wrap: wrap; }
-  .profile-quick-reflection > summary > span:last-child > button { min-height: 44px; height: auto; white-space: normal; }
+  .profile-quick-reflection > .reflection-actions { display: grid; justify-content: stretch; gap: 8px; }
+  .profile-quick-reflection > .reflection-actions > span:last-child { flex-wrap: wrap; }
+  .profile-quick-reflection > .reflection-actions > span:last-child > button { min-height: 44px; height: auto; white-space: normal; }
 
   .profile-workspace .profile-section:not(.profile-overview-header) > [data-slot="card-header"] {
     row-gap: 8px; align-items: flex-start;

@@ -1,4 +1,12 @@
 {
+  "components.ics.revoke": "Withdraw permission",
+  "components.ics.allow": "Allow sharing for this meeting",
+  "components.ics.waiting": "Waiting for the other person. Ask them to open Add to calendar in this chat and allow sharing.",
+  "components.ics.privacy": "For this meeting, Google or Microsoft will receive both sign-in email addresses and the meeting time. Both guests can see the addresses. Either person can send the invite once both agree. A personal download shares nothing.",
+  "components.ics.disconnectHint": "Disconnecting stops updates for your events. Existing invitations stay on the calendar.",
+  "components.ics.disconnect": "Disconnect {provider}",
+  "components.ics.accounts": "Connected calendars",
+  "components.sessionRequest.uncertain": "Delivery is unconfirmed. Retry the same request or check Messages before starting another.",
   "components.ics.pending": "An invitation is being processed. Check again in a moment.",
   "components.ics.existing": "This meeting already has a calendar invitation.",
   "components.ics.inProgress": "Meeting in progress",

@@ -105,7 +105,17 @@ test('admin provisioning atomically attaches Auth-only users and keeps tenant sc
     )`;
     await assert.rejects(db.query(onboarding, [JSON.stringify([{ role_title: 'Developer', department: 'Engineering', start_year: 'invalid' }])]), /invalid input syntax/);
     assert.equal((await one('select onboarding_complete from profiles where id = $1', [existingAuthId])).onboarding_complete, false);
-    await db.query(onboarding, ['[]']);
+    await db.exec(await read('migrations/20261229110000_reviewed_cv.sql'));
+    await db.query('update profiles set tenure_years=7 where id=$1', [existingAuthId]);
+    const draft = await one("insert into profile_drafts(user_id,source,proposed_json) values ($1,'cv','{}') returning id", [existingAuthId]);
+    const apply = onboarding.replace('public.save_onboarding(', `public.apply_reviewed_cv(p_draft_id => ${draft.id}, p_review => '{}'::jsonb,`);
+    const review = () => one('select accepted_at from profile_drafts where id=$1', [draft.id]);
+    await assert.rejects(db.query(apply, [JSON.stringify([{ role_title: 'Developer', department: 'Engineering', start_year: 'invalid' }])]), /invalid input syntax/);
+    assert.equal((await review()).accepted_at, null);
+    await db.query(apply, ['[]']);
+    assert.equal((await one('select tenure_years from profiles where id=$1', [existingAuthId])).tenure_years, 7);
+    assert.ok((await review()).accepted_at);
+    await assert.rejects(db.query(apply, ['[]']), /draft_unavailable/);
     assert.deepEqual(await one('select name, linkedin_url, linkedin_headline, onboarding_complete from profiles where id = $1', [existingAuthId]), {
       name: 'Finished', linkedin_url: 'https://linkedin.com/in/test', linkedin_headline: 'Coach', onboarding_complete: true,
     });

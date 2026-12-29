@@ -1,4 +1,6 @@
 {
+  "profile.toast.refreshFailed": "Salvato. Aggiorna per vedere il profilo aggiornato.",
+  "profile.availability.invalid": "Inserisci numeri interi da 1 a 50 a settimana e da 1 a 200 al mese. Il limite mensile deve essere almeno pari a quello settimanale.",
   "profile.backToChat": "Torna alla chat",
   "profile.tabs.label": "Sezioni del profilo",
   "profile.pageTitle": "Profilo",

@@ -1,4 +1,5 @@
 {
+  "admin.feedback.itemStatus": "Status of feedback {id}",
   "admin.pageTitle": "Admin",
   "admin.pageDescription": "How the programme is doing, and where to act.",
   "admin.dismiss": "Dismiss",

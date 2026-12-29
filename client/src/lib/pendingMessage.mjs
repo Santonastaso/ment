@@ -45,3 +45,15 @@ export function pendingDrafts(storage, userId) {
   } catch { /* Storage can be disabled. */ }
   return drafts;
 }
+
+// Preserve drafts across reloads, never across an explicit account exit.
+export function clearPendingMessages(storage) {
+  memory.clear();
+  try {
+    storage ??= window.sessionStorage;
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const storageKey = storage.key(i);
+      if (storageKey?.startsWith(prefix)) storage.removeItem(storageKey);
+    }
+  } catch { /* Storage may be disabled. */ }
+}

@@ -86,6 +86,13 @@ async function accessToken(connection: Record<string, unknown>, provider: Provid
   return { token: refreshed.access_token, update: { token_ciphertext: await encrypt(refreshed.access_token), refresh_ciphertext: refreshed.refresh_token ? await encrypt(refreshed.refresh_token) : connection.refresh_ciphertext, token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString(), updated_at: new Date().toISOString() } };
 }
 
+async function sharingStatus(sb: Awaited<ReturnType<typeof requireUser>>['sb'], id: number, viewer: string, peer: string) {
+  const { data, error } = await sb.from('calendar_invite_permissions').select('user_id').eq('session_id', id);
+  if (error) throw new Error('calendar_status_failed');
+  const users = new Set((data || []).map(row => row.user_id));
+  return { mine: users.has(viewer), peer: users.has(peer) };
+}
+
 async function syncSessionEvents(sb: ReturnType<typeof adminClient>, sessionId: number, userId?: string) {
   if (!Number.isSafeInteger(sessionId) || sessionId < 1) return jsonError('invalid_session', 400);
   const { data: session, error: sessionError } = await sb.from('sessions').select('id,mentor_id,mentee_id,status,scheduled_at,duration_minutes,meeting_url').eq('id', sessionId).maybeSingle();
@@ -197,7 +204,11 @@ Deno.serve(async (req) => {
     let ctx: Awaited<ReturnType<typeof requireUser>>;
     try { ctx = await requireUser(req); } catch (response) { return response as Response; }
 
-    if (action === 'status') {
+    if (action === 'status' || action === 'set_sharing') {
+      let sharing = null;
+      if (action === 'set_sharing' && (!Number.isSafeInteger(body.session_id) || typeof body.allow !== 'boolean')) {
+        return jsonError('invalid_session', 400);
+      }
       const { data, error } = await ctx.sb.from('calendar_connections').select('provider,provider_email,token_expires_at').eq('user_id', ctx.user.id);
       if (error) return jsonError('calendar_status_failed', 500);
       const providers = configuredProviders();
@@ -213,15 +224,31 @@ Deno.serve(async (req) => {
             .select('owner_id,join_url,html_url').eq('session_id', sessionId).eq('scheduled_for', session.scheduled_at)
             .order('updated_at', { ascending: false }).limit(1).maybeSingle();
           if (eventError) return jsonError('calendar_status_failed', 500);
+          if (!existing) {
+            if (action === 'set_sharing') {
+              const table = ctx.sb.from('calendar_invite_permissions');
+              const change = body.allow
+                ? await table.upsert({ session_id: sessionId, user_id: ctx.user.id })
+                : await table.delete().eq('session_id', sessionId).eq('user_id', ctx.user.id);
+              if (change.error) return jsonError('calendar_sharing_failed', 500);
+            }
+            const peer = session.mentor_id === ctx.user.id ? session.mentee_id : session.mentor_id;
+            sharing = await sharingStatus(ctx.sb, sessionId, ctx.user.id, peer);
+          }
           if (existing) event = { reused: true, join_url: existing.join_url, html_url: existing.owner_id === ctx.user.id ? existing.html_url : null };
         }
       }
-      return jsonOk({ connections: data || [], providers, event });
+      return jsonOk({ connections: data || [], providers, event, sharing });
     }
     if (action === 'sync_session_events') {
       return syncSessionEvents(ctx.sb, Number(body.session_id), ctx.user.id);
     }
     if (!validProvider(provider)) return jsonError('calendar_provider_required');
+
+    if (action === 'disconnect') {
+      const { error } = await ctx.sb.from('calendar_connections').delete().eq('user_id', ctx.user.id).eq('provider', provider);
+      return error ? jsonError('calendar_disconnect_failed', 500) : jsonOk({ disconnected: true });
+    }
 
     if (action === 'authorization_url') {
       const config = providerConfig(provider);
@@ -258,6 +285,9 @@ Deno.serve(async (req) => {
         return jsonOk({ provider: existingEvent.provider, join_url: existingEvent.join_url, html_url: existingEvent.owner_id === ctx.user.id ? existingEvent.html_url : null, reused: true });
       }
       if (existingEvent && (existingEvent.owner_id !== ctx.user.id || existingEvent.provider !== provider)) return jsonError('calendar_event_owner_only', 403);
+      const peer = session.mentor_id === ctx.user.id ? session.mentee_id : session.mentor_id;
+      const sharing = await sharingStatus(ctx.sb, sessionId, ctx.user.id, peer);
+      if (!sharing.mine || !sharing.peer) return jsonError('calendar_permission_required', 409);
       const connectionOwnerId = ctx.user.id;
       const { data: connection } = await ctx.sb.from('calendar_connections').select('*').eq('user_id', connectionOwnerId).eq('provider', provider).maybeSingle();
       if (!connection) return jsonError('calendar_not_connected', 409);
@@ -279,7 +309,7 @@ Deno.serve(async (req) => {
       const end = new Date(start.getTime() + Number(session.duration_minutes || 60) * 60_000);
       let externalEventId = ''; let joinUrl = ''; let htmlUrl = '';
       if (provider === 'google') {
-        const googlePayload: Record<string, unknown> = { summary: session.title, description: session.pre_session_question || '', start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() }, attendees: participants.filter(Boolean).map((email) => ({ email })) };
+        const googlePayload: Record<string, unknown> = { summary: 'Ment', start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() }, attendees: participants.filter(Boolean).map((email) => ({ email })) };
         const stableEventId = `ment${session.id.toString(32)}`;
         if (!existingEvent) {
           googlePayload.id = stableEventId;
@@ -287,14 +317,28 @@ Deno.serve(async (req) => {
         }
         const eventPath = existingEvent ? `/events/${encodeURIComponent(existingEvent.external_event_id)}` : '/events';
         const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary${eventPath}?conferenceDataVersion=1&sendUpdates=all`, { method: existingEvent ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${resolved.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(googlePayload) });
-        const eventResponse = response.status === 409 && !existingEvent
-          ? await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${stableEventId}`, { headers: { Authorization: `Bearer ${resolved.token}` } })
-          : response;
+        let eventResponse = response;
+        if (response.status === 409 && !existingEvent) {
+          // A previous create may have succeeded before local persistence failed.
+          // Reconcile the provider time before recording this slot as synced.
+          const recoveredUrl = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${stableEventId}`;
+          const headers = { Authorization: `Bearer ${resolved.token}`, 'Content-Type': 'application/json' };
+          eventResponse = await fetch(recoveredUrl, { headers });
+          if (eventResponse.ok) {
+            const recovered = await eventResponse.clone().json();
+            if (recovered.status === 'cancelled') throw new Error('calendar_event_cancelled');
+            if (Date.parse(recovered.start?.dateTime) !== start.getTime() || Date.parse(recovered.end?.dateTime) !== end.getTime()) {
+              eventResponse = await fetch(recoveredUrl + '?sendUpdates=all', {
+                method: 'PATCH', headers, body: JSON.stringify({ start: googlePayload.start, end: googlePayload.end }),
+              });
+            }
+          }
+        }
         if (!eventResponse.ok) throw new Error('calendar_event_create_failed');
         const event = await eventResponse.json(); externalEventId = event.id; joinUrl = event.hangoutLink || event.conferenceData?.entryPoints?.find((item: { entryPointType: string }) => item.entryPointType === 'video')?.uri || ''; htmlUrl = event.htmlLink || '';
       } else {
         const eventPath = existingEvent ? `/events/${encodeURIComponent(existingEvent.external_event_id)}` : '/events';
-        const response = await fetch(`https://graph.microsoft.com/v1.0/me${eventPath}`, { method: existingEvent ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${resolved.token}`, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' }, body: JSON.stringify({ subject: session.title, body: { contentType: 'text', content: session.pre_session_question || '' }, start: { dateTime: start.toISOString().replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: end.toISOString().replace('Z', ''), timeZone: 'UTC' }, attendees: participants.filter(Boolean).map((email) => ({ emailAddress: { address: email }, type: 'required' })), isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', ...(!existingEvent && { transactionId: `ment-session-${session.id}` }) }) });
+        const response = await fetch(`https://graph.microsoft.com/v1.0/me${eventPath}`, { method: existingEvent ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${resolved.token}`, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' }, body: JSON.stringify({ subject: 'Ment', start: { dateTime: start.toISOString().replace('Z', ''), timeZone: 'UTC' }, end: { dateTime: end.toISOString().replace('Z', ''), timeZone: 'UTC' }, attendees: participants.filter(Boolean).map((email) => ({ emailAddress: { address: email }, type: 'required' })), isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', ...(!existingEvent && { transactionId: `ment-session-${session.id}` }) }) });
         if (!response.ok) throw new Error('calendar_event_create_failed');
         const event = response.status === 204 ? null : await response.json();
         externalEventId = event?.id || existingEvent?.external_event_id || '';
@@ -303,10 +347,6 @@ Deno.serve(async (req) => {
       }
       const { error: saveError } = await ctx.sb.from('calendar_events').upsert({ session_id: session.id, provider, owner_id: connectionOwnerId, external_event_id: externalEventId, join_url: joinUrl || null, html_url: htmlUrl || null, scheduled_for: session.scheduled_at, updated_at: new Date().toISOString() }, { onConflict: 'session_id,provider' });
       if (saveError) return jsonError('calendar_event_save_failed', 500);
-      if (joinUrl) {
-        const { error: linkError } = await ctx.sb.from('sessions').update({ meeting_url: joinUrl }).eq('id', session.id);
-        if (linkError) return jsonError('calendar_event_save_failed', 500);
-      }
       return jsonOk({ provider, join_url: joinUrl, html_url: htmlUrl, event_id: externalEventId }, 201);
       } finally {
         await ctx.sb.from('calendar_event_claims').delete()

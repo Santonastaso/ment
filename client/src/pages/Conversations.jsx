@@ -73,7 +73,6 @@ export default function Conversations() {
   const [newRequestOpen, setNewRequestOpen] = useState(false);
   const [editRequestOpen, setEditRequestOpen] = useState(false);
   const [editRequestDraft, setEditRequestDraft] = useState({ title: '', question: '' });
-  const [editRequestSaving, setEditRequestSaving] = useState(false);
   const [reflectionTarget, setReflectionTarget] = useState(null);
   const [reflectedSessionHere, setReflectedSessionHere] = useState(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -82,13 +81,11 @@ export default function Conversations() {
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
   const [groupMembersError, setGroupMembersError] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
-  const [savingSchedule, setSavingSchedule] = useState(false);
-  const [transitioning, setTransitioning] = useState(false);
-  const pendingTransition = useRef(false);
+  const pendingTransitions = useRef(new Set());
+  const [busyThreads, setBusyThreads] = useState(new Set());
   const shellRef = useRef(null);
   const composerRef = useRef(null);
   const requestCardRef = useRef(null);
@@ -102,6 +99,11 @@ export default function Conversations() {
     selectedId, selectedGroupId, peerSessionIds, loading, composerRef, confirm, setError,
     refreshSessions, refreshGroups, loadSessions, loadGroups,
   });
+  const transitioning = busyThreads.has(threadKey);
+  const view = useMemo(() => ({ key: threadKey }), [threadKey]);
+  const currentView = useRef(view);
+  useLayoutEffect(() => { currentView.current = view; }, [view]);
+  const isCurrent = () => currentView.current === view;
   const person = selected ? otherPerson(selected, user?.id) : null;
   // One persistent lifecycle card owns the next step for this person. A
   // reflection remains a private action, never a replacement for the composer.
@@ -129,10 +131,13 @@ export default function Conversations() {
     action();
   }
 
-  async function finishMeetingReflection(session) {
-    await loadSessions();
-    if (session && !session.viewer_completed) setReflectedSessionHere(session.id);
-    requestAnimationFrame(() => composerRef.current?.focus());
+  function finishMeetingReflection(session, saved) {
+    setSessions(items => items.map(item => item.id === session.id
+      ? { ...item, ...saved, viewer_completed: true } : item));
+    loadSessions().catch(() => {}); // The inbox owns read failures and retries.
+    if (!isCurrent()) return;
+    if (!session.viewer_completed) setReflectedSessionHere(session.id);
+    requestAnimationFrame(() => { if (isCurrent()) composerRef.current?.focus(); });
   }
 
   function openEditRequest() {
@@ -143,14 +148,13 @@ export default function Conversations() {
 
   async function saveEditedRequest(event) {
     event.preventDefault();
-    if (!canEditRequest || editRequestSaving) return;
-    setEditRequestSaving(true);
+    if (!canEditRequest || transitioning) return;
     try {
       await mutateSession({ edit_request: true, title: editRequestDraft.title.trim(), pre_session_question: editRequestDraft.question.trim() }, lifecycleSession.id);
-      setEditRequestOpen(false);
+      if (isCurrent()) setEditRequestOpen(false);
     } catch (requestError) {
-      setError(errorMessage(requestError, t, t('conversations.error')));
-    } finally { setEditRequestSaving(false); }
+      if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error')));
+    }
   }
 
   useEffect(() => {
@@ -291,16 +295,16 @@ export default function Conversations() {
   }, [selected?.id, selected?.status, selected?.mentee_acknowledged_at]);
 
   async function mutateSession(body, targetSessionId = selected?.id) {
-    if (pendingTransition.current || !targetSessionId) return;
-    pendingTransition.current = true;
-    setTransitioning(true);
+    if (!isCurrent() || pendingTransitions.current.has(threadKey) || !targetSessionId) return;
+    pendingTransitions.current.add(threadKey);
+    setBusyThreads(new Set(pendingTransitions.current));
     setError('');
     try {
       const sessionId = targetSessionId;
       const response = await api.put(`/sessions/${sessionId}`, body);
       setSessions((items) => items.map((item) => item.id === sessionId ? response.data : item));
       loadSessions().catch(() => {});
-      if (activeThreadRef.current !== threadKey) return;
+      if (!isCurrent()) return;
       refreshHistory();
       if (body.status === 'scheduled') Promise.resolve(refreshPendingAcceptances?.()).catch(() => {});
       if (['cancelled', 'declined'].includes(body.status) && !['all', 'past'].includes(filter)) {
@@ -310,8 +314,8 @@ export default function Conversations() {
       }
       if (response.data.calendarSyncWarning) setError(t('conversations.calendarSyncWarning'));
     } finally {
-      pendingTransition.current = false;
-      setTransitioning(false);
+      pendingTransitions.current.delete(threadKey);
+      setBusyThreads(new Set(pendingTransitions.current));
     }
   }
 
@@ -323,18 +327,17 @@ export default function Conversations() {
       cancelLabel: t('conversations.journey.keepMeeting'),
     }))) return;
     try { await mutateSession({ status: 'cancelled' }, sessionId); }
-    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
+    catch (requestError) { if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error'))); }
   }
 
   async function withdrawRequest() {
-    if (withdrawing || !flow.canWithdraw) return;
-    setWithdrawing(true);
+    if (transitioning || !flow.canWithdraw) return;
     try {
       await mutateSession({ status: 'cancelled' }, lifecycleSession?.id);
-      setWithdrawOpen(false);
+      if (isCurrent()) setWithdrawOpen(false);
     }
-    catch (requestError) { setError(errorMessage(requestError, t, t('conversations.error'))); }
-    finally { setWithdrawing(false); }
+    catch (requestError) { if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error'))); }
+
   }
 
   async function toggleArchive() {
@@ -370,22 +373,21 @@ export default function Conversations() {
   }
 
   async function saveSchedule() {
-    if (!flow.canSchedule || !scheduledAt || savingSchedule || pendingTransition.current) return;
+    if (!flow.canSchedule || !scheduledAt || transitioning) return;
     if (!Number.isFinite(Date.parse(scheduledAt)) || localDateTime(scheduledAt) !== scheduledAt || new Date(scheduledAt).getTime() < Date.now() + 60 * 60 * 1000) { setError(t('components.sessionRequest.step3Invalid')); return; }
-    setSavingSchedule(true);
     try {
       await mutateSession({ scheduled_at: new Date(scheduledAt).toISOString() }, lifecycleSession?.id);
-      setScheduleOpen(false);
+      if (isCurrent()) setScheduleOpen(false);
     } catch (requestError) {
-      setError(errorMessage(requestError, t, t('conversations.error')));
-    } finally { setSavingSchedule(false); }
+      if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error')));
+    }
   }
 
   async function respondTime(accept, proposal) {
     try { await mutateSession({ respond_time: accept, proposal_revision: proposal.proposal_revision }, proposal.id); }
     catch (requestError) {
       if (requestError?.response?.data?.error === 'proposal_changed') await loadSessions().catch(() => {});
-      setError(errorMessage(requestError, t, t('conversations.error')));
+      if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error')));
     }
   }
 
@@ -393,7 +395,7 @@ export default function Conversations() {
     try { await mutateSession({ status }, session.id); }
     catch (requestError) {
       await loadSessions().catch(() => {});
-      setError(errorMessage(requestError, t, t('conversations.error')));
+      if (isCurrent()) setError(errorMessage(requestError, t, t('conversations.error')));
     }
   }
 
@@ -415,7 +417,7 @@ export default function Conversations() {
                 onEdit={openEditRequest}
                 onSchedule={() => setScheduleOpen(true)}
                 onRespondTime={respondTime}
-                scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={savingSchedule} t={t} lang={lang}
+                scheduleOpen={scheduleOpen} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} saveSchedule={saveSchedule} cancelSchedule={() => setScheduleOpen(false)} savingSchedule={transitioning} t={t} lang={lang}
               />
   ) : null;
 
@@ -491,9 +493,9 @@ export default function Conversations() {
                 </div>}
                 {itemNeedsReflection && <div className="conversation-request-actions conversation-reflection-action">
                   <span className="conversation-reflection-copy"><strong>{t('components.meeting.yourReflectionPrivate')}</strong><small>{t(itemSession.isMentor ? 'components.meeting.reflectionPromptMentor' : 'components.meeting.reflectionPromptMentee')}</small></span>
-                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
+                  <MeetingFeedback key={`reflection-${itemSession.id}`} session={itemSession} onSaved={saved => finishMeetingReflection(itemSession, saved)} actionLabel={t('components.meeting.reflectNow')} actionClassName="conversation-reflection-button" />
                 </div>}
-                {itemSession.viewer_completed && !currentRequest && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={() => finishMeetingReflection(itemSession)} /></div>}
+                {itemSession.viewer_completed && !currentRequest && <div className="conversation-request-actions"><MeetingFeedback session={itemSession} onSaved={saved => finishMeetingReflection(itemSession, saved)} /></div>}
                 {reflectedSessionHere === itemSession.id && <div className="conversation-request-actions flex-wrap">
                   <p role="status" className="text-sm text-muted-foreground">{t('conversations.reflectionSavedInChat')}</p>
                   <ButtonLink to="/profile?checkin=1" size="sm" variant="ghost">{t('conversations.updateProfileSkills')}</ButtonLink>
@@ -516,15 +518,15 @@ export default function Conversations() {
         </div>}
       </div>
       {newRequestOpen && person && <SessionRequestModal mentor={person} onClose={() => setNewRequestOpen(false)} onSuccess={async (session) => { setNewRequestOpen(false); const refreshed = await loadSessions(); navigate(sessionPath(refreshed.find(item => item.id === session.id) || session)); }} />}
-      {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={() => finishMeetingReflection(reflectionTarget)} onClose={() => setReflectionTarget(null)} />}
-      <Dialog open={editRequestOpen} onOpenChange={value => { if (!editRequestSaving) setEditRequestOpen(value); }}>
+      {reflectionTarget && <MeetingFeedback key={reflectionTarget.id} session={reflectionTarget} onSaved={saved => finishMeetingReflection(reflectionTarget, saved)} onClose={() => { if (isCurrent()) setReflectionTarget(null); }} />}
+      <Dialog open={editRequestOpen} onOpenChange={value => { if (!transitioning) setEditRequestOpen(value); }}>
         <DialogContent className="conversation-overview">
           <DialogHeader><DialogTitle>{t('conversations.editRequest')}</DialogTitle><DialogDescription>{t('conversations.action.editHelp')}</DialogDescription></DialogHeader>
           <form onSubmit={saveEditedRequest} className="grid gap-4">
             <Field label={t('components.sessionRequest.requestTitle')} value={editRequestDraft.title} maxLength={120} required onChange={event => setEditRequestDraft(current => ({ ...current, title: event.target.value }))} />
             <label className="grid gap-2 text-sm font-medium">{t('conversations.action.focus')}<textarea className="input min-h-28 resize-y font-normal" value={editRequestDraft.question} maxLength={6000} required onChange={event => setEditRequestDraft(current => ({ ...current, question: event.target.value }))} /></label>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter><Button type="button" variant="outline" onClick={() => setEditRequestOpen(false)} disabled={editRequestSaving}>{t('common.cancel')}</Button><Button type="submit" disabled={editRequestSaving || !editRequestDraft.title.trim() || !editRequestDraft.question.trim()}>{t('profile.btn.save')}</Button></DialogFooter>
+            <DialogFooter><Button type="button" variant="outline" onClick={() => setEditRequestOpen(false)} disabled={transitioning}>{t('common.cancel')}</Button><Button type="submit" disabled={transitioning || !editRequestDraft.title.trim() || !editRequestDraft.question.trim()}>{t('profile.btn.save')}</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -607,16 +609,16 @@ export default function Conversations() {
           </DialogFooter>}
         </DialogContent>
       </Dialog>}
-      <Dialog open={withdrawOpen} onOpenChange={value => { if (!withdrawing) setWithdrawOpen(value); }}>
-        <DialogContent className="conversation-overview" showCloseButton={!withdrawing}>
+      <Dialog open={withdrawOpen} onOpenChange={value => { if (!transitioning) setWithdrawOpen(value); }}>
+        <DialogContent className="conversation-overview" showCloseButton={!transitioning}>
           <DialogHeader>
             <DialogTitle>{t('conversations.withdrawConfirmTitle')}</DialogTitle>
             <DialogDescription>{t('conversations.withdrawConfirmBody')}</DialogDescription>
           </DialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="conversation-overview-footer">
-            <Button type="button" size="sm" variant="ghost" disabled={withdrawing} onClick={() => setWithdrawOpen(false)}>{t('conversations.keepRequest')}</Button>
-            <Button type="button" size="sm" variant="danger"  disabled={withdrawing} onClick={withdrawRequest}>{t('conversations.withdraw')}</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={transitioning} onClick={() => setWithdrawOpen(false)}>{t('conversations.keepRequest')}</Button>
+            <Button type="button" size="sm" variant="danger"  disabled={transitioning} onClick={withdrawRequest}>{t('conversations.withdraw')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
